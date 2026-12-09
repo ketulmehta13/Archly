@@ -17,7 +17,7 @@ English, review the AI's draft on an ERD canvas, and ship it as a real migration
 - [x] Phase 5: code view, import/export, migration diff
 - [x] Phase 6: auth + projects
 - [x] Phase 7: templates
-- [ ] Phase 8: landing page
+- [x] Phase 8: landing page
 - [ ] Phase 9: linter, ask-the-schema, seed data, sharing, GitHub
 
 ## Development
@@ -50,7 +50,7 @@ A new AI draft opens in review mode: the canvas previews the result with additio
 
 - **Code tab:** live, read-only Monaco view of the schema as SQL DDL (PostgreSQL or MySQL), a Prisma schema or Mongoose models, with copy and download. Generators live in `src/core/codegen/` and are pure functions of the schema.
 - **Migration view:** SQL that moves any saved version to the current schema. Entities are matched by stable id, so renames become `RENAME` statements rather than drop + add. Statements are ordered to run top to bottom (drop FKs/indexes → drop tables → enums → renames → column changes → create tables/indexes → add FKs). Destructive or risky steps are listed as warnings. PostgreSQL output is wrapped in a transaction. Each History entry has a **Migration** shortcut.
-- **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts` or DraftDB `.json`.
+- **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts`, DraftDB `.json`, or the diagram as PNG/SVG. The diagram is rendered from the schema and saved positions by a pure function (`src/lib/erd-svg.ts`), in the current theme.
 - **Import:** paste or drop SQL DDL, a Prisma schema or a DraftDB JSON export (Export → Import…). SQL and Prisma go through `POST /api/import`, which is rate-limited and capped at 512 KB. Input is tokenised and parsed, **never executed**. Statements other than schema definitions (INSERT, SET, GRANT, …) are ignored with a note. The parsed result becomes ops that pass through the normal validator: an op that fails is skipped with a warning instead of failing the import. Importing replaces the schema as one undoable step and saves a version.
 
 ## Templates

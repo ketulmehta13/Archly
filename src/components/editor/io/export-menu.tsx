@@ -1,10 +1,12 @@
 "use client";
 
 import { Download, LayoutTemplate, Upload } from "lucide-react";
+import { toast } from "sonner";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { EXPORT_FORMATS, EXPORT_META, exportSchema } from "@/core/codegen";
-import { downloadText, fileSlug } from "@/lib/download";
+import { downloadBlob, downloadText, fileSlug } from "@/lib/download";
+import { DARK_THEME, LIGHT_THEME, renderErdSvg, svgToPng } from "@/lib/erd-svg";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 
@@ -21,6 +23,26 @@ export function ExportMenu() {
     const meta = EXPORT_META[format];
     const slug = fileSlug(projectName);
     downloadText(`${slug}.${meta.filename.split(".").slice(1).join(".")}`, exportSchema(schema, format), meta.mime);
+  };
+
+  const downloadDiagram = async (kind: "svg" | "png") => {
+    const { schema, positions, projectName } = useWorkspace.getState();
+    if (schema.tables.length === 0 && schema.enums.length === 0) {
+      toast.info("Add a table first: the diagram is empty.");
+      return;
+    }
+    const dark = document.documentElement.classList.contains("dark");
+    const { svg, width, height } = renderErdSvg(schema, positions, {
+      theme: dark ? DARK_THEME : LIGHT_THEME,
+      title: projectName,
+    });
+    const slug = fileSlug(projectName);
+    try {
+      if (kind === "svg") downloadText(`${slug}.svg`, svg, "image/svg+xml");
+      else downloadBlob(`${slug}.png`, await svgToPng(svg, width, height));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't export the diagram.");
+    }
   };
 
   return (
@@ -47,6 +69,14 @@ export function ExportMenu() {
               </span>
             </DropdownMenu.Item>
           ))}
+          <DropdownMenu.Item className={item} onSelect={() => void downloadDiagram("png")}>
+            Diagram (PNG)
+            <span className="font-mono text-[11px] text-muted-foreground">.png</span>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={item} onSelect={() => void downloadDiagram("svg")}>
+            Diagram (SVG)
+            <span className="font-mono text-[11px] text-muted-foreground">.svg</span>
+          </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
           <DropdownMenu.Item className={item} onSelect={() => setImportOpen(true)}>
             <span className="flex items-center gap-2">
