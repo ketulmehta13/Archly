@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { useIsDark } from "@/components/theme";
 import { ConfirmDialog, TooltipProvider } from "@/components/ui/overlays";
 import { dropTableOps } from "@/core/ops/builders";
+import { findTemplate } from "@/core/templates";
 import { runOps } from "@/lib/run-ops";
 import { useChat } from "@/stores/chat";
 import type { ChatMessage } from "@/lib/chat-history";
@@ -18,6 +19,7 @@ import { useWorkspace } from "@/stores/workspace";
 import { SchemaCanvas } from "./canvas/schema-canvas";
 import { ChatPanel } from "./chat/chat-panel";
 import { ImportDialog } from "./io/import-dialog";
+import { applyTemplate, TemplatesDialog } from "./io/templates-dialog";
 import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
 
@@ -96,7 +98,7 @@ export interface InitialProject {
 }
 
 /** The schema editor: the local /try workspace, or a server project when `initial` is given. */
-export function Editor({ initial }: { initial?: InitialProject }) {
+export function Editor({ initial, template }: { initial?: InitialProject; template?: string }) {
   const [hydrated, setHydrated] = useState(false);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const chatOpen = useUi((s) => s.chatOpen);
@@ -130,8 +132,15 @@ export function Editor({ initial }: { initial?: InitialProject }) {
     void Promise.all([useWorkspace.persist.rehydrate(), useChat.persist.rehydrate()]).then(() => {
       pausePersistence(false);
       setHydrated(true);
+      // /try?template=… (from the template gallery): apply straight away on an empty
+      // canvas, otherwise let the user confirm replacing their work.
+      if (template && findTemplate(template)) {
+        if (useWorkspace.getState().schema.tables.length === 0) void applyTemplate(template);
+        else useUi.getState().openTemplates(template);
+        window.history.replaceState(null, "", window.location.pathname);
+      }
     });
-  }, [initial]);
+  }, [initial, template]);
 
   return (
     <ReactFlowProvider>
@@ -172,6 +181,7 @@ export function Editor({ initial }: { initial?: InitialProject }) {
         </div>
         <DeleteConfirm />
         <ImportDialog />
+        <TemplatesDialog />
         <Toaster theme={dark ? "dark" : "light"} position="bottom-center" richColors closeButton />
       </TooltipProvider>
     </ReactFlowProvider>

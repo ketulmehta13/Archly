@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/ui/overlays";
 import { DIALECT_LABEL } from "@/core/schema/dialects";
 import { DIALECTS } from "@/core/schema/types";
 import type { Dialect } from "@/core/schema/types";
+import { findTemplate, TEMPLATES } from "@/core/templates";
 import { api } from "@/lib/project-api";
 import type { ProjectSummary } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
@@ -31,17 +32,23 @@ function relativeTime(ts: number): string {
   return new Date(ts).toLocaleDateString();
 }
 
-function NewProjectForm({ onCancel }: { onCancel?: () => void }) {
+function NewProjectForm({ onCancel, initialTemplate }: { onCancel?: () => void; initialTemplate?: string }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [dialect, setDialect] = useState<Dialect>("postgres");
+  const [template, setTemplate] = useState(initialTemplate ?? "");
   const [busy, setBusy] = useState(false);
+  const templateMeta = findTemplate(template);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const { project } = await api.createProject({ name: name.trim() || "Untitled schema", dialect });
+      const { project } = await api.createProject({
+        name: name.trim() || templateMeta?.name || "Untitled schema",
+        dialect,
+        ...(templateMeta ? { template: templateMeta.id } : {}),
+      });
       router.push(`/p/${project.id}`);
     } catch (err) {
       toast.error(errorText(err));
@@ -58,7 +65,7 @@ function NewProjectForm({ onCancel }: { onCancel?: () => void }) {
           className="h-9"
           autoFocus
           maxLength={80}
-          placeholder="Untitled schema"
+          placeholder={templateMeta?.name ?? "Untitled schema"}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -69,6 +76,17 @@ function NewProjectForm({ onCancel }: { onCancel?: () => void }) {
           {DIALECTS.map((d) => (
             <option key={d} value={d}>
               {DIALECT_LABEL[d]}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="new-template">Start from</Label>
+        <Select id="new-template" className="h-9 w-48" value={template} onChange={(e) => setTemplate(e.target.value)}>
+          <option value="">Blank schema</option>
+          {TEMPLATES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} template
             </option>
           ))}
         </Select>
@@ -200,11 +218,19 @@ function ProjectCard({
   );
 }
 
-export function ProjectsDashboard({ initial, userName }: { initial: ProjectSummary[]; userName: string }) {
+export function ProjectsDashboard({
+  initial,
+  userName,
+  initialTemplate,
+}: {
+  initial: ProjectSummary[];
+  userName: string;
+  initialTemplate?: string;
+}) {
   const router = useRouter();
   const dark = useIsDark();
   const [projects, setProjects] = useState(initial);
-  const [creating, setCreating] = useState(initial.length === 0);
+  const [creating, setCreating] = useState(initial.length === 0 || Boolean(initialTemplate));
   const [pendingDelete, setPendingDelete] = useState<ProjectSummary | null>(null);
 
   const rename = async (p: ProjectSummary, name: string) => {
@@ -282,7 +308,10 @@ export function ProjectsDashboard({ initial, userName }: { initial: ProjectSumma
 
       {creating && (
         <div className="mt-6">
-          <NewProjectForm onCancel={projects.length ? () => setCreating(false) : undefined} />
+          <NewProjectForm
+            initialTemplate={initialTemplate}
+            onCancel={projects.length ? () => setCreating(false) : undefined}
+          />
         </div>
       )}
 
@@ -295,7 +324,11 @@ export function ProjectsDashboard({ initial, userName }: { initial: ProjectSumma
             <Link href="/try" className="text-primary hover:underline">
               scratch editor
             </Link>{" "}
-            and press &ldquo;Save to projects&rdquo;.
+            and press &ldquo;Save to projects&rdquo;. Not sure where to start?{" "}
+            <Link href="/templates" className="text-primary hover:underline">
+              Browse templates
+            </Link>
+            .
           </p>
         </div>
       ) : (

@@ -16,7 +16,7 @@ English, review the AI's draft on an ERD canvas, and ship it as a real migration
 - [x] Phase 4: draft review mode + versions
 - [x] Phase 5: code view, import/export, migration diff
 - [x] Phase 6: auth + projects
-- [ ] Phase 7: templates
+- [x] Phase 7: templates
 - [ ] Phase 8: landing page
 - [ ] Phase 9: linter, ask-the-schema, seed data, sharing, GitHub
 
@@ -52,6 +52,14 @@ A new AI draft opens in review mode: the canvas previews the result with additio
 - **Migration view:** SQL that moves any saved version to the current schema. Entities are matched by stable id, so renames become `RENAME` statements rather than drop + add. Statements are ordered to run top to bottom (drop FKs/indexes → drop tables → enums → renames → column changes → create tables/indexes → add FKs). Destructive or risky steps are listed as warnings. PostgreSQL output is wrapped in a transaction. Each History entry has a **Migration** shortcut.
 - **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts` or DraftDB `.json`.
 - **Import:** paste or drop SQL DDL, a Prisma schema or a DraftDB JSON export (Export → Import…). SQL and Prisma go through `POST /api/import`, which is rate-limited and capped at 512 KB. Input is tokenised and parsed, **never executed**. Statements other than schema definitions (INSERT, SET, GRANT, …) are ignored with a note. The parsed result becomes ops that pass through the normal validator: an op that fails is skipped with a warning instead of failing the import. Importing replaces the schema as one undoable step and saves a version.
+
+## Templates
+
+Five starter schemas: **SaaS multi-tenant**, **e-commerce**, **CRM**, **blog** and **booking system**. Each is written as ops (`src/core/templates/`) and built through `applyOps`, so templates are validated by the same engine as AI and manual edits, and adapt to the dialect (MySQL gets plain timestamps). Every foreign key is indexed, every table has a primary key, and delete rules are deliberate (`restrict` where history matters, `setNull` for optional owners). Tests check every template in both dialects and round-trip each through SQL export → import.
+
+- **/templates:** public gallery. *Open in editor* goes to `/try?template=…`. That applies the template directly on an empty canvas, or asks before replacing your work. *Create a project* opens the new-project form with the template preselected.
+- **In the editor:** the empty canvas offers *Browse templates*, and Export → *Start from a template…* is always available. Applying a template is one undoable step and saves a version.
+- **New project:** pick a template in the form. The server builds it (`POST /api/projects` with `{ template }`), so the client never has to be trusted with the schema.
 
 ## Accounts and projects
 

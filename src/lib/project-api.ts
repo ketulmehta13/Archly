@@ -69,7 +69,7 @@ export const api = {
   logout: () => request<{ ok: true }>("POST", "/api/auth/logout"),
 
   listProjects: () => request<{ projects: ProjectSummary[] }>("GET", "/api/projects"),
-  createProject: (body: { name: string; dialect?: Dialect; schema?: Schema; positions?: Positions }) =>
+  createProject: (body: { name: string; dialect?: Dialect; schema?: Schema; positions?: Positions; template?: string }) =>
     request<{ project: ProjectDTO }>("POST", "/api/projects", body),
   updateProject: (id: string, body: { name?: string; schema?: Schema; positions?: Positions; revision?: number }) =>
     request<{ project: ProjectDTO }>("PATCH", base(id), body),

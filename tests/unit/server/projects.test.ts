@@ -165,6 +165,20 @@ describe("projects", () => {
     expect((await call(projects.GET, "GET", { cookie })).data.projects).toHaveLength(1);
   });
 
+  it("creates a project from a template, built on the server", async () => {
+    const { cookie } = await signUp("ada@example.com");
+    const r = await call(projects.POST, "POST", { cookie, body: { name: "My CRM", dialect: "mysql", template: "crm" } });
+    expect(r.status).toBe(201);
+    expect(r.data.project.dialect).toBe("mysql");
+    expect(r.data.project.schema.tables.map((t: Json) => t.name)).toContain("deals");
+    const v = await call(versions.GET, "GET", { cookie, params: { id: r.data.project.id } });
+    expect(v.data.versions[0]).toMatchObject({ n: 1, label: "Template: CRM", source: "initial" });
+
+    expect((await call(projects.POST, "POST", { cookie, body: { name: "x", template: "nope" } })).status).toBe(400);
+    const both = await call(projects.POST, "POST", { cookie, body: { name: "x", template: "blog", schema: starterSchema() } });
+    expect(both.status).toBe(400);
+  });
+
   it("rejects invalid schemas", async () => {
     const { cookie } = await signUp("ada@example.com");
     const s = starterSchema();

@@ -10,6 +10,9 @@ export default function Home() {
       <header className="flex items-center justify-between px-6 py-4">
         <Logo />
         <div className="flex items-center gap-2">
+          <Link href="/templates" className={buttonVariants({ variant: "ghost", size: "sm", className: "h-8" })}>
+            Templates
+          </Link>
           <Link href="/projects" className={buttonVariants({ variant: "ghost", size: "sm", className: "h-8" })}>
             Sign in
           </Link>

@@ -19,6 +19,11 @@ interface UiState {
   showMigration: (from: number) => void;
   importOpen: boolean;
   setImportOpen: (open: boolean) => void;
+  /** Template gallery: open state and the template shown first. */
+  templatesOpen: boolean;
+  templatePick: string | null;
+  openTemplates: (pick?: string | null) => void;
+  closeTemplates: () => void;
 }
 
 export const useUi = create<UiState>()((set) => ({
@@ -34,4 +39,8 @@ export const useUi = create<UiState>()((set) => ({
   showMigration: (migrationFrom) => set({ migrationFrom, rightTab: "code", inspectorOpen: true }),
   importOpen: false,
   setImportOpen: (importOpen) => set({ importOpen }),
+  templatesOpen: false,
+  templatePick: null,
+  openTemplates: (pick = null) => set({ templatesOpen: true, templatePick: pick }),
+  closeTemplates: () => set({ templatesOpen: false }),
 }));

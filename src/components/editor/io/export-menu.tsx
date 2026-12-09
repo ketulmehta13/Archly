@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Upload } from "lucide-react";
+import { Download, LayoutTemplate, Upload } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { EXPORT_FORMATS, EXPORT_META, exportSchema } from "@/core/codegen";
@@ -14,6 +14,7 @@ const item =
 /** Import / export menu in the top bar. */
 export function ExportMenu() {
   const setImportOpen = useUi((s) => s.setImportOpen);
+  const openTemplates = useUi((s) => s.openTemplates);
 
   const download = (format: (typeof EXPORT_FORMATS)[number]) => {
     const { schema, projectName } = useWorkspace.getState();
@@ -50,6 +51,11 @@ export function ExportMenu() {
           <DropdownMenu.Item className={item} onSelect={() => setImportOpen(true)}>
             <span className="flex items-center gap-2">
               <Upload className="size-4" /> Import…
+            </span>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={item} onSelect={() => openTemplates()}>
+            <span className="flex items-center gap-2">
+              <LayoutTemplate className="size-4" /> Start from a template…
             </span>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

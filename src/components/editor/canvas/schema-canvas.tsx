@@ -12,7 +12,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import type { Connection, EdgeTypes, IsValidConnection, NodeTypes } from "@xyflow/react";
-import { Table2 } from "lucide-react";
+import { LayoutTemplate, Table2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { connectColumnsOps, newTableOp } from "@/core/ops/builders";
 import { buildEdges, buildNodes, columnIdFromHandle } from "@/lib/graph";
@@ -21,6 +21,7 @@ import { autoLayout, placeMissing } from "@/lib/layout";
 import { annotateEdges, annotateNodes, previewOps } from "@/lib/review";
 import { runOps, tryRun } from "@/lib/run-ops";
 import { selectedOps, useChat } from "@/stores/chat";
+import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { Button } from "@/components/ui/button";
 import { ReviewBar } from "../review/review-bar";
@@ -207,14 +208,19 @@ export function SchemaCanvas() {
             <Table2 className="mx-auto size-8 text-primary" aria-hidden />
             <h2 className="mt-3 font-semibold">Your schema is empty</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Add your first table to start drafting. Soon you will be able to just describe it.
+              Start from a template, describe what you need in the AI chat, or add your first table.
             </p>
-            <Button
-              className="mt-4"
-              onClick={() => runOps([newTableOp(useWorkspace.getState().schema, "users")], "Add table")}
-            >
-              Add a table
-            </Button>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => useUi.getState().openTemplates()}>
+                <LayoutTemplate /> Browse templates
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => runOps([newTableOp(useWorkspace.getState().schema, "users")], "Add table")}
+              >
+                Add a table
+              </Button>
+            </div>
           </div>
         </div>
       )}
