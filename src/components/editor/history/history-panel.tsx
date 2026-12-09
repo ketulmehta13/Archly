@@ -7,6 +7,7 @@ import { summarizeDiff } from "@/core/ops/changes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/fields";
 import { cn } from "@/lib/utils";
+import { restoreVersion, saveVersion } from "@/lib/project-actions";
 import { timeAgo } from "@/lib/versions";
 import { useUi } from "@/stores/ui";
 import type { Version, VersionSource } from "@/lib/versions";
@@ -21,7 +22,6 @@ const sourceIcon: Record<VersionSource, typeof Flag> = {
 };
 
 function VersionRow({ v, prev, current }: { v: Version; prev?: Version; current: boolean }) {
-  const restore = useWorkspace((s) => s.restoreVersion);
   const showMigration = useUi((s) => s.showMigration);
   const parts = useMemo(
     () => (prev ? summarizeDiff(prev.schema, v.schema).parts : []),
@@ -65,8 +65,9 @@ function VersionRow({ v, prev, current }: { v: Version; prev?: Version; current:
               size="sm"
               variant="ghost"
               onClick={() => {
-                restore(v.n);
-                toast.success(`Restored v${v.n}`, { description: "Press Ctrl+Z to undo." });
+                void restoreVersion(v.n).then(
+                  (ok) => ok && toast.success(`Restored v${v.n}`, { description: "Press Ctrl+Z to undo." }),
+                );
               }}
             >
               <RotateCcw /> Restore
@@ -85,13 +86,14 @@ export function HistoryPanel() {
   const versions = useWorkspace((s) => s.versions);
   const schema = useWorkspace((s) => s.schema);
   const unsaved = useWorkspace(selectHasUnsavedChanges);
-  const saveVersion = useWorkspace((s) => s.saveVersion);
   const [label, setLabel] = useState("");
 
   const save = () => {
-    saveVersion(label || "Manual checkpoint", "manual");
-    setLabel("");
-    toast.success("Version saved");
+    void saveVersion(label || "Manual checkpoint").then((ok) => {
+      if (!ok) return;
+      setLabel("");
+      toast.success("Version saved");
+    });
   };
 
   return (

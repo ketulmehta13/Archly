@@ -94,7 +94,7 @@ export function DraftCard({ messageId, draft }: { messageId: string; draft: Chat
 
       {pending && (
         <div className="flex flex-wrap gap-2 border-t px-3 py-2">
-          <Button size="sm" disabled={selected === 0} onClick={() => apply(messageId)}>
+          <Button size="sm" disabled={selected === 0} onClick={() => void apply(messageId)}>
             <Check /> Apply{selected < draft.ops.length ? ` ${selected}` : ""}
           </Button>
           {!reviewing && (

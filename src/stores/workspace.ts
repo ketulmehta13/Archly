@@ -36,6 +36,8 @@ export interface HistoryEntry {
 const HISTORY_LIMIT = 100;
 
 export interface WorkspaceState {
+  /** Server project being edited, or null for the local /try workspace. */
+  projectId: string | null;
   projectName: string;
   schema: Schema;
   positions: Positions;
@@ -66,6 +68,13 @@ export interface WorkspaceState {
   restoreVersion: (n: number) => void;
   /** Replaces the whole schema (import) as one undoable step, records a version and re-lays out. */
   replaceSchema: (schema: Schema, label: string, source?: VersionSource) => void;
+  /** Switches to a server project (fresh history; nothing is written to localStorage). */
+  loadProject: (p: { id: string; name: string; schema: Schema; positions: Positions; versions: Version[] }) => void;
+  /** Leaves project mode (before showing the local /try workspace). */
+  detachProject: () => void;
+  /** Takes a schema computed by the server as one undoable step, without a local version. */
+  adoptSchema: (schema: Schema, label: string) => void;
+  setVersions: (versions: Version[]) => void;
 }
 
 /** Drops a selection whose entity no longer exists. */
@@ -82,6 +91,7 @@ function validSelection(schema: Schema, sel: Selection): Selection {
 export const useWorkspace = create<WorkspaceState>()(
   persist(
     (set, get) => ({
+      projectId: null,
       projectName: "Untitled schema",
       schema: starterSchema(),
       positions: {},
@@ -180,6 +190,52 @@ export const useWorkspace = create<WorkspaceState>()(
         });
       },
 
+      loadProject: ({ id, name, schema, positions, versions }) => {
+        const latest = versions.at(-1);
+        // Share the reference so "unsaved changes" is a cheap identity check.
+        const list =
+          latest && deepEqual(latest.schema, schema) ? [...versions.slice(0, -1), { ...latest, schema }] : versions;
+        set((s) => ({
+          projectId: id,
+          projectName: name,
+          schema,
+          positions,
+          past: [],
+          future: [],
+          selection: null,
+          versions: list.length ? list : [initialVersion(schema)],
+          layoutRequest: Object.keys(positions).length ? s.layoutRequest : s.layoutRequest + 1,
+        }));
+      },
+
+      detachProject: () => {
+        if (get().projectId === null) return;
+        const schema = starterSchema();
+        set({
+          projectId: null,
+          projectName: "Untitled schema",
+          schema,
+          positions: {},
+          past: [],
+          future: [],
+          selection: null,
+          versions: [initialVersion(schema)],
+        });
+      },
+
+      adoptSchema: (next, label) => {
+        const { schema, past, selection } = get();
+        if (next === schema) return;
+        set({
+          schema: next,
+          past: [...past, { schema, label, ops: [] }].slice(-HISTORY_LIMIT),
+          future: [],
+          selection: validSelection(next, selection),
+        });
+      },
+
+      setVersions: (versions) => set({ versions }),
+
       replaceSchema: (next, label, source = "import") => {
         const { schema, past, versions, layoutRequest } = get();
         set({
@@ -195,7 +251,10 @@ export const useWorkspace = create<WorkspaceState>()(
     {
       name: "draftdb:try",
       version: 1,
-      storage: guardedLocalStorage((): boolean => useWorkspace.persist.hasHydrated()),
+      // Server projects are never written to localStorage (that's the /try workspace).
+      storage: guardedLocalStorage(
+        (): boolean => useWorkspace.persist.hasHydrated() && useWorkspace.getState().projectId === null,
+      ),
       skipHydration: true,
       partialize: (s) => ({
         projectName: s.projectName,
@@ -211,6 +270,7 @@ export const useWorkspace = create<WorkspaceState>()(
         if (!parsed.success) return current;
         return {
           ...current,
+          projectId: null,
           schema: parsed.data,
           projectName: typeof p.projectName === "string" ? p.projectName : current.projectName,
           positions: p.positions && typeof p.positions === "object" ? p.positions : {},

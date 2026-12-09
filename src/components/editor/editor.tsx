@@ -8,6 +8,10 @@ import { ConfirmDialog, TooltipProvider } from "@/components/ui/overlays";
 import { dropTableOps } from "@/core/ops/builders";
 import { runOps } from "@/lib/run-ops";
 import { useChat } from "@/stores/chat";
+import type { ChatMessage } from "@/lib/chat-history";
+import type { ProjectDTO, VersionDTO } from "@/lib/project-api";
+import { start as startSync, stop as stopSync } from "@/lib/project-sync";
+import { pausePersistence } from "@/lib/storage";
 import { cn, isTypingTarget } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
@@ -85,7 +89,14 @@ function useShortcuts() {
   }, []);
 }
 
-export function Editor() {
+export interface InitialProject {
+  project: ProjectDTO;
+  versions: VersionDTO[];
+  messages: ChatMessage[];
+}
+
+/** The schema editor: the local /try workspace, or a server project when `initial` is given. */
+export function Editor({ initial }: { initial?: InitialProject }) {
   const [hydrated, setHydrated] = useState(false);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const chatOpen = useUi((s) => s.chatOpen);
@@ -94,8 +105,33 @@ export function Editor() {
   useShortcuts();
 
   useEffect(() => {
-    void Promise.all([useWorkspace.persist.rehydrate(), useChat.persist.rehydrate()]).then(() => setHydrated(true));
-  }, []);
+    if (initial) {
+      const { project, versions, messages } = initial;
+      pausePersistence(true);
+      useWorkspace.getState().loadProject({
+        id: project.id,
+        name: project.name,
+        schema: project.schema,
+        positions: project.positions,
+        versions,
+      });
+      useChat.getState().load(messages);
+      pausePersistence(false);
+      startSync(project);
+      setHydrated(true);
+      return () => stopSync();
+    }
+    // Leaving a server project: drop it (without touching saved local data), then load the local workspace.
+    if (useWorkspace.getState().projectId) {
+      pausePersistence(true);
+      useChat.getState().load([]);
+      useWorkspace.getState().detachProject();
+    }
+    void Promise.all([useWorkspace.persist.rehydrate(), useChat.persist.rehydrate()]).then(() => {
+      pausePersistence(false);
+      setHydrated(true);
+    });
+  }, [initial]);
 
   return (
     <ReactFlowProvider>

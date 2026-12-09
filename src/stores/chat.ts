@@ -1,36 +1,24 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { guardedLocalStorage } from "@/lib/storage";
-import { describeOp } from "@/core/ops/describe";
 import type { OpError, OpWarning } from "@/core/ops/issues";
 import { opsSchema } from "@/core/ops/types";
 import type { Op } from "@/core/ops/types";
+import { draftLabel, toHistory } from "@/lib/chat-history";
+import type { ChatDraft, ChatMessage } from "@/lib/chat-history";
+import { applyDraftRemote } from "@/lib/project-actions";
+import { api } from "@/lib/project-api";
+import { flush } from "@/lib/project-sync";
 import { runOps } from "@/lib/run-ops";
 import { useWorkspace } from "./workspace";
+
+export { toHistory } from "@/lib/chat-history";
+export type { ChatDraft, ChatMessage, DraftStatus } from "@/lib/chat-history";
 
 /**
  * AI chat state. Drafts returned by the server are validated but never applied
  * automatically: the user approves (or discards) each one.
  */
-
-export type DraftStatus = "pending" | "applied" | "discarded" | "superseded";
-
-export interface ChatDraft {
-  ops: Op[];
-  warnings: OpWarning[];
-  status: DraftStatus;
-  attempts: number;
-}
-
-export interface ChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  createdAt: number;
-  draft?: ChatDraft;
-  error?: { message: string; errors?: OpError[] };
-  provider?: string;
-}
 
 interface ChatState {
   messages: ChatMessage[];
@@ -43,10 +31,12 @@ interface ChatState {
   exitReview: () => void;
   toggleOp: (index: number) => void;
   send: (text: string) => Promise<void>;
-  /** Applies a pending draft as one undoable step. Returns true on success. */
-  apply: (id: string) => boolean;
+  /** Applies a pending draft as one undoable step. Resolves true on success. */
+  apply: (id: string) => Promise<boolean>;
   discard: (id: string) => void;
   clear: () => void;
+  /** Replaces the conversation (server project chat). */
+  load: (messages: ChatMessage[]) => void;
 }
 
 const MAX_MESSAGES = 60;
@@ -55,25 +45,8 @@ const MAX_MESSAGES = 60;
 export function selectedOps(draft: ChatDraft, excluded: number[]): Op[] {
   return excluded.length ? draft.ops.filter((_, i) => !excluded.includes(i)) : draft.ops;
 }
-const HISTORY_TURNS = 10;
-
 const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random());
-
-/** Turns past messages into model context (replies plus what happened to their ops). */
-export function toHistory(messages: ChatMessage[]): { role: "user" | "assistant"; content: string }[] {
-  return messages
-    .filter((m) => !m.error)
-    .slice(-HISTORY_TURNS)
-    .map((m) => {
-      if (m.role === "user" || !m.draft?.ops.length) return { role: m.role, content: m.content.slice(0, 4000) };
-      const ops = m.draft.ops.map((o) => `- ${describeOp(o)}`).join("\n");
-      return {
-        role: "assistant" as const,
-        content: `${m.content}\n[Proposed ops, ${m.draft.status} by the user:\n${ops}]`.slice(0, 8000),
-      };
-    });
-}
 
 interface DraftResponse {
   ok?: boolean;
@@ -99,6 +72,21 @@ export const useChat = create<ChatState>()(
       const patch = (id: string, fn: (m: ChatMessage) => ChatMessage) =>
         set((s) => ({ messages: s.messages.map((m) => (m.id === id ? fn(m) : m)) }));
 
+      const finish = (reply: ChatMessage) =>
+        set((s) => ({
+          sending: false,
+          ...(reply.draft ? { reviewing: reply.id, excluded: [] } : {}),
+          messages: [
+            // A new draft supersedes any older one still awaiting review.
+            ...s.messages.map((m) =>
+              reply.draft && m.draft?.status === "pending"
+                ? { ...m, draft: { ...m.draft, status: "superseded" as const } }
+                : m,
+            ),
+            reply,
+          ].slice(-MAX_MESSAGES),
+        }));
+
       return {
         messages: [],
         sending: false,
@@ -120,6 +108,25 @@ export const useChat = create<ChatState>()(
           set((s) => ({ messages: [...s.messages, user].slice(-MAX_MESSAGES), sending: true }));
 
           let reply: ChatMessage;
+          const projectId = useWorkspace.getState().projectId;
+          if (projectId) {
+            try {
+              await flush(); // the server drafts against the saved working copy
+              const r = await api.draft(projectId, message);
+              reply = r.assistant;
+              set((s) => ({ messages: s.messages.map((m) => (m.id === user.id ? r.user : m)) }));
+            } catch (e) {
+              reply = {
+                id: newId(),
+                role: "assistant",
+                content: "",
+                createdAt: Date.now(),
+                error: { message: e instanceof Error ? e.message : "Something went wrong." },
+              };
+            }
+            finish(reply);
+            return;
+          }
           try {
             const res = await fetch("/api/ai/draft", {
               method: "POST",
@@ -159,31 +166,26 @@ export const useChat = create<ChatState>()(
             };
           }
 
-          set((s) => ({
-            sending: false,
-            ...(reply.draft ? { reviewing: reply.id, excluded: [] } : {}),
-            messages: [
-              // A new draft supersedes any older one still awaiting review.
-              ...s.messages.map((m) =>
-                reply.draft && m.draft?.status === "pending"
-                  ? { ...m, draft: { ...m.draft, status: "superseded" as const } }
-                  : m,
-              ),
-              reply,
-            ].slice(-MAX_MESSAGES),
-          }));
+          finish(reply);
         },
 
-        apply: (id) => {
+        apply: async (id) => {
           const messages = get().messages;
           const idx = messages.findIndex((m) => m.id === id);
           const msg = messages[idx];
-          if (!msg?.draft || msg.draft.status !== "pending") return false;
-          const request = messages.slice(0, idx).findLast((m) => m.role === "user")?.content ?? "AI draft";
-          const label = `AI: ${request.length > 48 ? `${request.slice(0, 47)}…` : request}`;
+          if (!msg?.draft || msg.draft.status !== "pending" || get().sending) return false;
+          const label = draftLabel(messages.slice(0, idx).findLast((m) => m.role === "user")?.content);
           const ops = selectedOps(msg.draft, get().reviewing === id ? get().excluded : []);
-          if (ops.length === 0 || !runOps(ops, label)) return false;
-          useWorkspace.getState().saveVersion(label, "ai", ops);
+          if (ops.length === 0) return false;
+          if (useWorkspace.getState().projectId) {
+            set({ sending: true });
+            const ok = await applyDraftRemote(id, ops, label);
+            set({ sending: false });
+            if (!ok) return false;
+          } else {
+            if (!runOps(ops, label)) return false;
+            useWorkspace.getState().saveVersion(label, "ai", ops);
+          }
           patch(id, (m) => ({ ...m, draft: m.draft && { ...m.draft, status: "applied" } }));
           if (get().reviewing === id) set({ reviewing: null, excluded: [] });
           return true;
@@ -192,15 +194,28 @@ export const useChat = create<ChatState>()(
         discard: (id) => {
           patch(id, (m) => ({ ...m, draft: m.draft && { ...m.draft, status: "discarded" } }));
           if (get().reviewing === id) set({ reviewing: null, excluded: [] });
+          const projectId = useWorkspace.getState().projectId;
+          if (projectId) void api.discardDraft(projectId, id).catch(() => undefined);
         },
 
-        clear: () => set({ messages: [], reviewing: null, excluded: [] }),
+        clear: () => {
+          set({ messages: [], reviewing: null, excluded: [] });
+          const projectId = useWorkspace.getState().projectId;
+          if (projectId) void api.clearMessages(projectId).catch(() => undefined);
+        },
+
+        load: (messages) => set({ messages: messages.filter(isMessage), reviewing: null, excluded: [], sending: false }),
       };
+
+
     },
     {
       name: "draftdb:try:chat",
       version: 1,
-      storage: guardedLocalStorage((): boolean => useChat.persist.hasHydrated()),
+      // Project chats live on the server; only the /try conversation is kept locally.
+      storage: guardedLocalStorage(
+        (): boolean => useChat.persist.hasHydrated() && useWorkspace.getState().projectId === null,
+      ),
       skipHydration: true,
       partialize: (s) => ({ messages: s.messages }),
       merge: (persisted, current) => {

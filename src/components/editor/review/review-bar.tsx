@@ -63,7 +63,7 @@ export function ReviewBar({
         )}
 
         <span className="ml-auto flex items-center gap-1.5">
-          <Button size="sm" disabled={!preview.ok || selected === 0} onClick={() => apply(messageId)}>
+          <Button size="sm" disabled={!preview.ok || selected === 0} onClick={() => void apply(messageId)}>
             <Check /> Apply {selected === total ? "all" : `${selected} of ${total}`}
           </Button>
           <Button size="sm" variant="outline" onClick={() => discard(messageId)}>

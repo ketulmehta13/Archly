@@ -15,7 +15,7 @@ English, review the AI's draft on an ERD canvas, and ship it as a real migration
 - [x] Phase 3: AI ops + validation + retry
 - [x] Phase 4: draft review mode + versions
 - [x] Phase 5: code view, import/export, migration diff
-- [ ] Phase 6: auth + projects
+- [x] Phase 6: auth + projects
 - [ ] Phase 7: templates
 - [ ] Phase 8: landing page
 - [ ] Phase 9: linter, ask-the-schema, seed data, sharing, GitHub
@@ -52,3 +52,17 @@ A new AI draft opens in review mode: the canvas previews the result with additio
 - **Migration view:** SQL that moves any saved version to the current schema. Entities are matched by stable id, so renames become `RENAME` statements rather than drop + add. Statements are ordered to run top to bottom (drop FKs/indexes → drop tables → enums → renames → column changes → create tables/indexes → add FKs). Destructive or risky steps are listed as warnings. PostgreSQL output is wrapped in a transaction. Each History entry has a **Migration** shortcut.
 - **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts` or DraftDB `.json`.
 - **Import:** paste or drop SQL DDL, a Prisma schema or a DraftDB JSON export (Export → Import…). SQL and Prisma go through `POST /api/import`, which is rate-limited and capped at 512 KB. Input is tokenised and parsed, **never executed**. Statements other than schema definitions (INSERT, SET, GRANT, …) are ignored with a note. The parsed result becomes ops that pass through the normal validator: an op that fails is skipped with a warning instead of failing the import. Importing replaces the schema as one undoable step and saves a version.
+
+## Accounts and projects
+
+- **Accounts:** email + password (`/register`, `/login`). Passwords are hashed with scrypt; sessions are a signed, HttpOnly, SameSite=Lax cookie (Secure in production). Sign-in is rate-limited per IP and per email, and unknown emails take as long as wrong passwords.
+- **Projects** (`/projects`): create, rename, duplicate and delete. Each project (`/p/:id`) stores its working schema, canvas positions, version history and AI chat on the server. Edits autosave (the top bar shows *Saving… / Saved*). Every write carries the project's revision, so a second tab that changed the project gets a conflict and asks you to reload rather than silently overwriting.
+- **Version-creating actions** (apply a draft, save a checkpoint, restore, import) run on the server, which re-validates the ops; the browser adopts the server's result.
+- **/try** stays account-free and keeps its schema in this browser. **Save to projects** copies it into your account.
+- **Security:** every project route checks ownership (a project you don't own returns 404), mutating requests must come from the same origin, AI drafting is rate-limited per user, and API keys never reach the browser.
+
+| Variable | Purpose |
+| --- | --- |
+| `MONGODB_URI` | MongoDB connection string. Required in production. In development, data goes to `./.data/draftdb.json` when unset |
+| `AUTH_SECRET` | 32+ character secret for signing sessions. Required in production (`openssl rand -base64 48`) |
+| `DRAFTDB_STORE` | `memory` keeps data in memory only (tests) |

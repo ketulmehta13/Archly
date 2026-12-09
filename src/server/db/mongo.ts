@@ -1,0 +1,183 @@
+import mongoose, { Schema as MSchema } from "mongoose";
+import type { Model } from "mongoose";
+import { DuplicateKeyError } from "./types";
+import type { Collection, Db, FindOptions } from "./types";
+
+/**
+ * MongoDB store via Mongoose. Records keep their app-generated id as `_id`.
+ * The connection is cached on globalThis so dev hot reloads and serverless
+ * invocations reuse it.
+ */
+
+const Mixed = MSchema.Types.Mixed;
+const base = { _id: { type: String, required: true }, createdAt: { type: Number, required: true } };
+const opts = { versionKey: false as const, minimize: false, strict: true };
+
+const definitions = {
+  User: new MSchema(
+    {
+      ...base,
+      email: { type: String, required: true, unique: true },
+      name: { type: String, required: true },
+      passwordHash: { type: String, required: true },
+    },
+    opts,
+  ),
+  Project: new MSchema(
+    {
+      ...base,
+      ownerId: { type: String, required: true, index: true },
+      name: { type: String, required: true },
+      dialect: { type: String, required: true },
+      currentSchema: { type: Mixed, required: true },
+      positions: { type: Mixed, default: {} },
+      currentVersion: { type: Number, required: true },
+      latestVersion: { type: Number, required: true },
+      redo: { type: [Number], default: [] },
+      revision: { type: Number, required: true },
+      updatedAt: { type: Number, required: true },
+    },
+    opts,
+  ),
+  Version: new MSchema(
+    {
+      ...base,
+      projectId: { type: String, required: true },
+      n: { type: Number, required: true },
+      label: { type: String, required: true },
+      source: { type: String, required: true },
+      parent: { type: Number, default: null },
+      schema: { type: Mixed, required: true },
+      ops: { type: Mixed, default: [] },
+      authorId: { type: String, default: null },
+    },
+    opts,
+  ).index({ projectId: 1, n: 1 }, { unique: true }),
+  ChatMessage: new MSchema(
+    {
+      ...base,
+      projectId: { type: String, required: true, index: true },
+      role: { type: String, required: true },
+      content: { type: String, default: "" },
+      draft: { type: Mixed },
+      error: { type: Mixed },
+      provider: { type: String },
+    },
+    opts,
+  ),
+  Share: new MSchema(
+    {
+      ...base,
+      projectId: { type: String, required: true, index: true },
+      token: { type: String, required: true, unique: true },
+      role: { type: String, required: true },
+      createdBy: { type: String, required: true },
+      revokedAt: { type: Number, default: null },
+    },
+    opts,
+  ),
+  Comment: new MSchema(
+    {
+      ...base,
+      projectId: { type: String, required: true, index: true },
+      authorId: { type: String, default: null },
+      authorName: { type: String, required: true },
+      target: { type: String, default: null },
+      body: { type: String, required: true },
+    },
+    opts,
+  ),
+};
+
+type Row = { id: string };
+
+const toQuery = (filter: object) => {
+  const { id, ...rest } = filter as Row;
+  return Object.fromEntries(
+    Object.entries(id !== undefined ? { _id: id, ...rest } : rest).filter(([, v]) => v !== undefined),
+  );
+};
+
+const fromDoc = <T>(doc: unknown): T => {
+  const { _id, ...rest } = doc as { _id: string };
+  return { id: _id, ...rest } as T;
+};
+
+function isDuplicate(e: unknown): string | null {
+  const err = e as { code?: number; keyValue?: Record<string, unknown> };
+  return err?.code === 11000 ? Object.keys(err.keyValue ?? { key: 1 })[0]! : null;
+}
+
+class MongoCollection<T extends Row> implements Collection<T> {
+  constructor(private readonly model: Model<unknown>) {}
+
+  async findOne(filter: Partial<T>) {
+    const doc = await this.model.findOne(toQuery(filter)).lean();
+    return doc ? fromDoc<T>(doc) : null;
+  }
+
+  async find(filter: Partial<T>, options: FindOptions<T> = {}) {
+    let q = this.model.find(toQuery(filter));
+    if (options.sort) q = q.sort({ [String(options.sort.field)]: options.sort.dir });
+    if (options.limit !== undefined) q = q.limit(options.limit);
+    return (await q.lean()).map((d) => fromDoc<T>(d));
+  }
+
+  count(filter: Partial<T>) {
+    return this.model.countDocuments(toQuery(filter));
+  }
+
+  async insert(doc: T) {
+    const { id, ...rest } = doc;
+    try {
+      await this.model.create({ _id: id, ...rest });
+    } catch (e) {
+      const key = isDuplicate(e);
+      if (key) throw new DuplicateKeyError(key);
+      throw e;
+    }
+    return doc;
+  }
+
+  async update(filter: Partial<T>, patch: Partial<T>) {
+    const { id: _ignored, ...set } = patch as Row;
+    void _ignored;
+    try {
+      const doc = await this.model
+        .findOneAndUpdate(toQuery(filter), { $set: set }, { returnDocument: "after" })
+        .lean();
+      return doc ? fromDoc<T>(doc) : null;
+    } catch (e) {
+      const key = isDuplicate(e);
+      if (key) throw new DuplicateKeyError(key);
+      throw e;
+    }
+  }
+
+  async deleteMany(filter: Partial<T>) {
+    return (await this.model.deleteMany(toQuery(filter))).deletedCount ?? 0;
+  }
+}
+
+const globalCache = globalThis as unknown as { __draftdbMongo?: Promise<typeof mongoose> };
+
+export async function createMongoDb(uri: string): Promise<Db> {
+  globalCache.__draftdbMongo ??= mongoose.connect(uri, { serverSelectionTimeoutMS: 8000, maxPoolSize: 10 });
+  try {
+    await globalCache.__draftdbMongo;
+  } catch (e) {
+    globalCache.__draftdbMongo = undefined;
+    throw e;
+  }
+  const model = (name: keyof typeof definitions) =>
+    (mongoose.models[name] ?? mongoose.model(name, definitions[name])) as Model<unknown>;
+  return {
+    kind: "mongo",
+    users: new MongoCollection(model("User")),
+    projects: new MongoCollection(model("Project")),
+    versions: new MongoCollection(model("Version")),
+    messages: new MongoCollection(model("ChatMessage")),
+    shares: new MongoCollection(model("Share")),
+    comments: new MongoCollection(model("Comment")),
+  };
+}

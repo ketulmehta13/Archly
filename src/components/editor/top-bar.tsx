@@ -28,6 +28,7 @@ import { runOps } from "@/lib/run-ops";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { selectCanRedo, selectCanUndo, useWorkspace } from "@/stores/workspace";
+import { AccountArea } from "./account-area";
 import { CommitInput } from "./inspector/controls";
 import { ExportMenu } from "./io/export-menu";
 
@@ -171,7 +172,7 @@ export function TopBar() {
       </ToolButton>
 
       <div className="ml-auto flex items-center gap-1">
-        <span className="hidden text-xs text-muted-foreground xl:inline">Saved in this browser</span>
+        <AccountArea />
         <ExportMenu />
         <ToolButton
           label="Toggle inspector"

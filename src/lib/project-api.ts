@@ -1,0 +1,95 @@
+import type { Op } from "@/core/ops/types";
+import type { OpWarning } from "@/core/ops/issues";
+import type { Dialect, Schema } from "@/core/schema/types";
+import type { ChatMessage } from "./chat-history";
+import type { Positions } from "./graph";
+import type { Version, VersionSource } from "./versions";
+
+/** Browser-side client for the project API (shapes mirror src/server/projects/service.ts). */
+
+export interface ProjectDTO {
+  id: string;
+  name: string;
+  dialect: Dialect;
+  schema: Schema;
+  positions: Positions;
+  currentVersion: number;
+  latestVersion: number;
+  revision: number;
+  canRedo: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  dialect: Dialect;
+  tables: number;
+  relations: number;
+  currentVersion: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type VersionDTO = Version & { parent: number | null };
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Couldn't reach the server. Check your connection.");
+  }
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status}).`);
+  return data;
+}
+
+const base = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
+
+type Committed = { project: ProjectDTO; version: VersionDTO | null; warnings: OpWarning[] };
+
+export const api = {
+  me: () => request<{ user: { id: string; email: string; name: string } | null }>("GET", "/api/auth"),
+  logout: () => request<{ ok: true }>("POST", "/api/auth/logout"),
+
+  listProjects: () => request<{ projects: ProjectSummary[] }>("GET", "/api/projects"),
+  createProject: (body: { name: string; dialect?: Dialect; schema?: Schema; positions?: Positions }) =>
+    request<{ project: ProjectDTO }>("POST", "/api/projects", body),
+  updateProject: (id: string, body: { name?: string; schema?: Schema; positions?: Positions; revision?: number }) =>
+    request<{ project: ProjectDTO }>("PATCH", base(id), body),
+  deleteProject: (id: string) => request<{ ok: true }>("DELETE", base(id)),
+  duplicateProject: (id: string) => request<{ project: ProjectDTO }>("POST", `${base(id)}/duplicate`),
+
+  draft: (id: string, message: string) =>
+    request<{ user: ChatMessage; assistant: ChatMessage }>("POST", `${base(id)}/ai/draft`, { message }),
+  apply: (id: string, body: { ops: Op[]; messageId?: string; revision?: number }) =>
+    request<Committed>("POST", `${base(id)}/apply`, body),
+  manual: (
+    id: string,
+    body: { label: string; ops?: Op[]; schema?: Schema; source?: Extract<VersionSource, "manual" | "import">; revision?: number },
+  ) => request<Committed>("POST", `${base(id)}/manual`, body),
+  restore: (id: string, n: number, revision?: number) =>
+    request<{ project: ProjectDTO; version: VersionDTO }>("POST", `${base(id)}/versions/${n}/restore`, { revision }),
+  versions: (id: string) => request<{ versions: VersionDTO[] }>("GET", `${base(id)}/versions`),
+  discardDraft: (id: string, messageId: string) =>
+    request<{ message: ChatMessage }>("PATCH", `${base(id)}/messages/${encodeURIComponent(messageId)}`, {
+      status: "discarded",
+    }),
+  clearMessages: (id: string) => request<{ ok: true }>("DELETE", `${base(id)}/messages`),
+};

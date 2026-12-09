@@ -59,11 +59,11 @@ export function clientIp(req: Request): string {
   return req.headers.get("x-real-ip") ?? "local";
 }
 
-export function enforceRateLimit(limiter: RateLimiter, key: string): void {
+export function enforceRateLimit(limiter: RateLimiter, key: string, what = "AI requests"): void {
   const r = limiter.check(key);
   if (!r.ok) {
     const seconds = Math.max(1, Math.ceil(r.retryAfterMs / 1000));
-    throw new HttpError(429, `Too many AI requests. Try again in ${seconds}s.`, undefined, {
+    throw new HttpError(429, `Too many ${what}. Try again in ${seconds}s.`, undefined, {
       "Retry-After": String(seconds),
     });
   }

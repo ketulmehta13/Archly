@@ -1,0 +1,47 @@
+import { describeOp } from "@/core/ops/describe";
+import type { OpError, OpWarning } from "@/core/ops/issues";
+import type { Op } from "@/core/ops/types";
+
+/** Chat message shape shared by the client store and the server (project chat). */
+
+export type DraftStatus = "pending" | "applied" | "discarded" | "superseded";
+
+export interface ChatDraft {
+  ops: Op[];
+  warnings: OpWarning[];
+  status: DraftStatus;
+  attempts: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: number;
+  draft?: ChatDraft;
+  error?: { message: string; errors?: OpError[] };
+  provider?: string;
+}
+
+const HISTORY_TURNS = 10;
+
+/** Turns past messages into model context (replies plus what happened to their ops). */
+export function toHistory(messages: ChatMessage[]): { role: "user" | "assistant"; content: string }[] {
+  return messages
+    .filter((m) => !m.error)
+    .slice(-HISTORY_TURNS)
+    .map((m) => {
+      if (m.role === "user" || !m.draft?.ops.length) return { role: m.role, content: m.content.slice(0, 4000) };
+      const ops = m.draft.ops.map((o) => `- ${describeOp(o)}`).join("\n");
+      return {
+        role: "assistant" as const,
+        content: `${m.content}\n[Proposed ops, ${m.draft.status} by the user:\n${ops}]`.slice(0, 8000),
+      };
+    });
+}
+
+/** "AI: <request>" label for the version an applied draft creates. */
+export function draftLabel(request: string | undefined): string {
+  const r = (request ?? "AI draft").trim() || "AI draft";
+  return `AI: ${r.length > 48 ? `${r.slice(0, 47)}…` : r}`;
+}

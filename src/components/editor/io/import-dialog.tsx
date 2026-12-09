@@ -11,6 +11,7 @@ import { DIALECTS } from "@/core/schema/types";
 import type { Dialect, Schema } from "@/core/schema/types";
 import { validateSchema } from "@/core/schema/validate";
 import { schemaSchema } from "@/core/schema/zod";
+import { importSchema } from "@/lib/project-actions";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
@@ -87,7 +88,8 @@ export function ImportDialog() {
         schema = body.schema;
         warnings = body.warnings ?? [];
       }
-      useWorkspace.getState().replaceSchema(schema, `Imported ${FORMAT_LABEL[format]} (${schema.tables.length} tables)`);
+      const ok = await importSchema(schema, `Imported ${FORMAT_LABEL[format]} (${schema.tables.length} tables)`);
+      if (!ok) return;
       setOpen(false);
       setSource("");
       toast.success(`Imported ${schema.tables.length} tables`, {

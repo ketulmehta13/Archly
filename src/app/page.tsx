@@ -9,7 +9,12 @@ export default function Home() {
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-center justify-between px-6 py-4">
         <Logo />
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <Link href="/projects" className={buttonVariants({ variant: "ghost", size: "sm", className: "h-8" })}>
+            Sign in
+          </Link>
+          <ThemeToggle />
+        </div>
       </header>
       <main className="mx-auto flex max-w-2xl flex-1 flex-col items-center justify-center px-6 text-center">
         <p className="rounded-full border px-3 py-1 text-xs text-muted-foreground">Draft → Review → Ship</p>
