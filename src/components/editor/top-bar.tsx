@@ -8,6 +8,7 @@ import {
   PanelRight,
   Redo2,
   Shuffle,
+  Sparkles,
   TableProperties,
   Undo2,
 } from "lucide-react";
@@ -83,6 +84,8 @@ export function TopBar() {
   const collapse = useWorkspace((s) => s.collapseJunctions);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const setInspectorOpen = useUi((s) => s.setInspectorOpen);
+  const chatOpen = useUi((s) => s.chatOpen);
+  const setChatOpen = useUi((s) => s.setChatOpen);
   const ws = useWorkspace.getState;
 
   const addTable = () => {
@@ -105,6 +108,9 @@ export function TopBar() {
       <Link href="/" aria-label="DraftDB home" className="mr-1 rounded-md p-1 hover:bg-muted">
         <LogoMark className="size-6" />
       </Link>
+      <ToolButton label="Toggle AI chat" pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)}>
+        <Sparkles />
+      </ToolButton>
       <CommitInput
         aria-label="Project name"
         className="h-8 w-48 border-transparent bg-transparent font-medium hover:border-input"

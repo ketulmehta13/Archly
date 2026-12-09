@@ -1,0 +1,47 @@
+import type { Schema } from "@/core/schema/types";
+
+/**
+ * Provider-agnostic LLM interface. A provider turns a system prompt plus a
+ * conversation into raw text that should contain `{ reply, ops }` JSON;
+ * parsing and validation happen in `draft.ts`, never in a provider.
+ */
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface CompletionRequest {
+  system: string;
+  messages: ChatTurn[];
+  /** JSON Schema of the expected output, for providers with structured output. */
+  outputSchema: Record<string, unknown>;
+  /** Structured view of the request. Only the offline mock provider reads it. */
+  context: { schema: Schema; request: string; attempt: number };
+  signal?: AbortSignal;
+}
+
+export interface AiProvider {
+  readonly name: "anthropic" | "gemini" | "mock";
+  readonly model: string;
+  complete(req: CompletionRequest): Promise<string>;
+}
+
+/** The provider call itself failed (network, HTTP error, empty response). */
+export class AiProviderError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = "AiProviderError";
+  }
+}
+
+/** The server is not configured for AI (no key, unknown provider). */
+export class AiConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AiConfigError";
+  }
+}

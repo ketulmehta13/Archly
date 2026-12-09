@@ -1,0 +1,169 @@
+"use client";
+
+import { AlertCircle, ArrowUp, Loader2, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/fields";
+import { Tooltip } from "@/components/ui/overlays";
+import { cn } from "@/lib/utils";
+import { useChat } from "@/stores/chat";
+import type { ChatMessage } from "@/stores/chat";
+import { DraftCard } from "./draft-card";
+
+const SUGGESTIONS = [
+  "Build a blog with posts, comments and tags",
+  "Add phone and avatar_url to users",
+  "Users have many addresses",
+  "Add soft delete to every table",
+];
+
+function Message({ m }: { m: ChatMessage }) {
+  if (m.role === "user")
+    return (
+      <div className="ml-8 self-end rounded-lg rounded-br-sm bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground">
+        {m.content}
+      </div>
+    );
+
+  return (
+    <div className="mr-4 text-sm">
+      {m.content && <p className="whitespace-pre-wrap">{m.content}</p>}
+      {m.error && (
+        <div className="mt-1 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
+          <p className="flex items-center gap-1.5 font-medium text-destructive">
+            <AlertCircle className="size-3.5" aria-hidden /> {m.error.message}
+          </p>
+          {m.error.errors && m.error.errors.length > 0 && (
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-muted-foreground">
+              {m.error.errors.slice(0, 5).map((e, i) => (
+                <li key={i}>{e.message}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {m.draft && <DraftCard messageId={m.id} draft={m.draft} />}
+    </div>
+  );
+}
+
+export function ChatPanel() {
+  const messages = useChat((s) => s.messages);
+  const sending = useChat((s) => s.sending);
+  const send = useChat((s) => s.send);
+  const clear = useChat((s) => s.clear);
+  const [text, setText] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mock = messages.findLast((m) => m.role === "assistant")?.provider === "mock";
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages.length, sending]);
+
+  const submit = (value = text) => {
+    if (!value.trim() || sending) return;
+    setText("");
+    void send(value);
+    inputRef.current?.focus();
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
+        <Sparkles className="size-4 text-primary" aria-hidden />
+        <h2 className="text-sm font-semibold">Draft with AI</h2>
+        {mock && (
+          <span
+            className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase"
+            title="No API key configured: using the offline rule-based drafter"
+          >
+            Mock
+          </span>
+        )}
+        <div className="ml-auto">
+          {messages.length > 0 && (
+            <Tooltip content="Clear conversation">
+              <Button variant="ghost" size="icon-sm" aria-label="Clear conversation" onClick={clear}>
+                <Trash2 />
+              </Button>
+            </Tooltip>
+          )}
+        </div>
+      </div>
+
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4" aria-live="polite">
+        {messages.length === 0 && (
+          <div className="text-sm text-muted-foreground">
+            <p>
+              Describe what you need in plain English. The AI proposes changes; nothing touches your schema until you
+              apply them.
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => submit(s)}
+                  className="rounded-lg border bg-background px-3 py-2 text-left text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-muted"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {messages.map((m) => (
+          <Message key={m.id} m={m} />
+        ))}
+        {sending && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden /> Drafting changes…
+          </p>
+        )}
+      </div>
+
+      <form
+        className="shrink-0 border-t p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className="relative">
+          <textarea
+            ref={inputRef}
+            aria-label="Describe a schema change"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            maxLength={2000}
+            rows={3}
+            placeholder="e.g. Add a reviews table linked to products and users"
+            className={cn(
+              "w-full resize-none rounded-lg border border-input bg-background px-3 py-2 pr-11 text-sm outline-none",
+              "placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            )}
+          />
+          <Button
+            type="submit"
+            size="icon-sm"
+            aria-label="Send"
+            disabled={!text.trim() || sending}
+            className="absolute right-2 bottom-2.5"
+          >
+            <ArrowUp />
+          </Button>
+        </div>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">
+          <Kbd>Enter</Kbd> to send · <Kbd>Shift</Kbd> <Kbd>Enter</Kbd> for a new line
+        </p>
+      </form>
+    </div>
+  );
+}

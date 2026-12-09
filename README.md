@@ -12,7 +12,7 @@ English, review the AI's draft on an ERD canvas, and ship it as a real migration
 
 - [x] Phase 1: schema model, `applyOps` engine, validation, tests
 - [x] Phase 2: ERD canvas + manual editing
-- [ ] Phase 3: AI ops + validation + retry
+- [x] Phase 3: AI ops + validation + retry
 - [ ] Phase 4: draft review mode + versions
 - [ ] Phase 5: code view, import/export, migration diff
 - [ ] Phase 6: auth + projects
@@ -28,3 +28,16 @@ npm run dev        # http://localhost:3000/try
 npm test           # unit tests
 npm run check      # lint + typecheck + tests
 ```
+
+## AI drafting
+
+The chat panel sends your request and the current schema to `POST /api/ai/draft`. The model may only return `{ reply, ops }`; ops are validated with the same engine as manual edits, and on failure the exact errors are sent back to the model (up to 2 retries). Nothing is applied until you click **Apply**, and every applied draft is one undoable step.
+
+| Variable | Purpose |
+| --- | --- |
+| `AI_PROVIDER` | `anthropic` or `gemini` (defaults to whichever key is set) |
+| `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Provider key, read on the server only |
+| `AI_MODEL` | Optional model override |
+| `MOCK_AI` | `1` forces the offline rule-based drafter |
+
+With no key in development, the offline drafter is used automatically, so the app works out of the box. AI requests are rate-limited per client (10/minute, 200/day).

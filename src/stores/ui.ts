@@ -8,6 +8,8 @@ interface UiState {
   requestDelete: (target: Selection) => void;
   inspectorOpen: boolean;
   setInspectorOpen: (open: boolean) => void;
+  chatOpen: boolean;
+  setChatOpen: (open: boolean) => void;
 }
 
 export const useUi = create<UiState>()((set) => ({
@@ -15,4 +17,6 @@ export const useUi = create<UiState>()((set) => ({
   requestDelete: (pendingDelete) => set({ pendingDelete }),
   inspectorOpen: true,
   setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
+  chatOpen: true,
+  setChatOpen: (chatOpen) => set({ chatOpen }),
 }));

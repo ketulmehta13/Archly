@@ -8,9 +8,11 @@ import { ConfirmDialog, TooltipProvider } from "@/components/ui/overlays";
 import { dropTableOps } from "@/core/ops/builders";
 import { runOps } from "@/lib/run-ops";
 import { isTypingTarget } from "@/lib/utils";
+import { useChat } from "@/stores/chat";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { SchemaCanvas } from "./canvas/schema-canvas";
+import { ChatPanel } from "./chat/chat-panel";
 import { InspectorPanel } from "./inspector/inspector-panel";
 import { TopBar } from "./top-bar";
 
@@ -84,11 +86,12 @@ function useShortcuts() {
 export function Editor() {
   const [hydrated, setHydrated] = useState(false);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
+  const chatOpen = useUi((s) => s.chatOpen);
   const dark = useIsDark();
   useShortcuts();
 
   useEffect(() => {
-    void Promise.resolve(useWorkspace.persist.rehydrate()).then(() => setHydrated(true));
+    void Promise.all([useWorkspace.persist.rehydrate(), useChat.persist.rehydrate()]).then(() => setHydrated(true));
   }, []);
 
   return (
@@ -97,6 +100,14 @@ export function Editor() {
         <div className="flex h-dvh flex-col bg-background">
           <TopBar />
           <div className="relative flex min-h-0 flex-1">
+            {chatOpen && hydrated && (
+              <aside
+                aria-label="AI chat"
+                className="w-[360px] shrink-0 border-r bg-card max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-10 max-lg:shadow-xl"
+              >
+                <ChatPanel />
+              </aside>
+            )}
             <main className="relative min-w-0 flex-1 bg-canvas" aria-busy={!hydrated}>
               {hydrated ? (
                 <SchemaCanvas />
