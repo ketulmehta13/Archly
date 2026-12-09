@@ -1,7 +1,9 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { guardedLocalStorage } from "@/lib/storage";
 import { applyOps } from "@/core/ops/apply";
 import type { ApplyResult } from "@/core/ops/apply";
+import { opsSchema } from "@/core/ops/types";
 import type { Op } from "@/core/ops/types";
 import { schemaSchema } from "@/core/schema/zod";
 import type { Dialect, Id, Schema } from "@/core/schema/types";
@@ -9,6 +11,9 @@ import { validateSchema } from "@/core/schema/validate";
 import type { SchemaIssue } from "@/core/schema/validate";
 import type { Positions } from "@/lib/graph";
 import { starterSchema } from "@/lib/starter";
+import { appendVersion, initialVersion } from "@/lib/versions";
+import type { Version, VersionSource } from "@/lib/versions";
+import { deepEqual } from "@/core/util";
 
 /**
  * Workspace store. The schema JSON is the single source of truth: canvas,
@@ -40,6 +45,8 @@ export interface WorkspaceState {
   collapseJunctions: boolean;
   /** Incremented to ask the canvas to re-run auto-layout. */
   layoutRequest: number;
+  /** Named, persistent checkpoints (newest last). */
+  versions: Version[];
 
   /** Applies a batch of ops as one undoable step. Returns the result for error display. */
   dispatch: (ops: Op[], label: string) => ApplyResult;
@@ -53,6 +60,10 @@ export interface WorkspaceState {
   toggleCollapseJunctions: () => void;
   requestLayout: () => void;
   reset: (schema: Schema, projectName?: string) => void;
+  /** Checkpoints the current schema. No-op when nothing changed since the latest version. */
+  saveVersion: (label: string, source?: VersionSource, ops?: Op[]) => void;
+  /** Restores a version as one undoable step and records it as a new version. */
+  restoreVersion: (n: number) => void;
 }
 
 /** Drops a selection whose entity no longer exists. */
@@ -77,6 +88,7 @@ export const useWorkspace = create<WorkspaceState>()(
       selection: null,
       collapseJunctions: false,
       layoutRequest: 0,
+      versions: [initialVersion(starterSchema())],
 
       dispatch: (ops, label) => {
         const { schema, past, selection } = get();
@@ -145,19 +157,38 @@ export const useWorkspace = create<WorkspaceState>()(
           past: [],
           future: [],
           selection: null,
+          versions: [initialVersion(schema)],
           ...(projectName ? { projectName } : {}),
         }),
+
+      saveVersion: (label, source = "manual", ops = []) =>
+        set((s) => ({ versions: appendVersion(s.versions, { schema: s.schema, label, source, ops }) })),
+
+      restoreVersion: (n) => {
+        const { versions, schema, past, selection } = get();
+        const v = versions.find((x) => x.n === n);
+        if (!v || v.schema === schema) return;
+        const label = `Restore v${n}`;
+        set({
+          schema: v.schema,
+          past: [...past, { schema, label, ops: [] }].slice(-HISTORY_LIMIT),
+          future: [],
+          selection: validSelection(v.schema, selection),
+          versions: appendVersion(versions, { schema: v.schema, label: `Restored v${n}: ${v.label}`, source: "restore" }),
+        });
+      },
     }),
     {
       name: "draftdb:try",
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: guardedLocalStorage((): boolean => useWorkspace.persist.hasHydrated()),
       skipHydration: true,
       partialize: (s) => ({
         projectName: s.projectName,
         schema: s.schema,
         positions: s.positions,
         collapseJunctions: s.collapseJunctions,
+        versions: s.versions,
       }),
       // Never trust persisted data: fall back to the starter on any mismatch.
       merge: (persisted, current) => {
@@ -170,11 +201,36 @@ export const useWorkspace = create<WorkspaceState>()(
           projectName: typeof p.projectName === "string" ? p.projectName : current.projectName,
           positions: p.positions && typeof p.positions === "object" ? p.positions : {},
           collapseJunctions: Boolean(p.collapseJunctions),
+          versions: restoreVersions(p.versions, parsed.data),
         };
       },
     },
   ),
 );
 
+/** Validates persisted versions; keeps reference equality with the live schema when unchanged. */
+function restoreVersions(raw: unknown, schema: Schema): Version[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const versions: Version[] = [];
+  for (const v of list) {
+    const parsed = schemaSchema.safeParse((v as Version | null)?.schema);
+    const ops = opsSchema.safeParse((v as Version).ops ?? []);
+    if (!parsed.success || !ops.success || typeof (v as Version).n !== "number") continue;
+    versions.push({
+      n: (v as Version).n,
+      label: String((v as Version).label ?? ""),
+      source: (v as Version).source ?? "manual",
+      createdAt: Number((v as Version).createdAt) || Date.now(),
+      schema: parsed.data,
+      ops: ops.data,
+    });
+  }
+  if (versions.length === 0) return [initialVersion(schema)];
+  const latest = versions.at(-1)!;
+  if (deepEqual(latest.schema, schema)) versions[versions.length - 1] = { ...latest, schema };
+  return versions;
+}
+
+export const selectHasUnsavedChanges = (s: WorkspaceState) => s.versions.at(-1)?.schema !== s.schema;
 export const selectCanUndo = (s: WorkspaceState) => s.past.length > 0;
 export const selectCanRedo = (s: WorkspaceState) => s.future.length > 0;

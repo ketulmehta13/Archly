@@ -1,0 +1,51 @@
+"use client";
+
+import { cn } from "@/lib/utils";
+import { useUi } from "@/stores/ui";
+import type { RightTab } from "@/stores/ui";
+import { selectHasUnsavedChanges, useWorkspace } from "@/stores/workspace";
+import { HistoryPanel } from "./history/history-panel";
+import { InspectorPanel } from "./inspector/inspector-panel";
+
+const TABS: { id: RightTab; label: string }[] = [
+  { id: "inspect", label: "Inspect" },
+  { id: "history", label: "History" },
+];
+
+/** Right-hand panel: inspector and version history as tabs. */
+export function SidePanel() {
+  const tab = useUi((s) => s.rightTab);
+  const setTab = useUi((s) => s.setRightTab);
+  const unsaved = useWorkspace(selectHasUnsavedChanges);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div role="tablist" aria-label="Side panel" className="flex h-11 shrink-0 items-end gap-1 border-b px-2">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            type="button"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "relative -mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors",
+              tab === t.id
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+            {t.id === "history" && unsaved && (
+              <span className="size-1.5 rounded-full bg-modified" title="Unsaved changes since the last version" />
+            )}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+        {tab === "inspect" && <InspectorPanel />}
+        {tab === "history" && <HistoryPanel />}
+      </div>
+    </div>
+  );
+}

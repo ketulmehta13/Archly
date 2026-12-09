@@ -13,7 +13,7 @@ English, review the AI's draft on an ERD canvas, and ship it as a real migration
 - [x] Phase 1: schema model, `applyOps` engine, validation, tests
 - [x] Phase 2: ERD canvas + manual editing
 - [x] Phase 3: AI ops + validation + retry
-- [ ] Phase 4: draft review mode + versions
+- [x] Phase 4: draft review mode + versions
 - [ ] Phase 5: code view, import/export, migration diff
 - [ ] Phase 6: auth + projects
 - [ ] Phase 7: templates
@@ -41,3 +41,7 @@ The chat panel sends your request and the current schema to `POST /api/ai/draft`
 | `MOCK_AI` | `1` forces the offline rule-based drafter |
 
 With no key in development, the offline drafter is used automatically, so the app works out of the box. AI requests are rate-limited per client (10/minute, 200/day).
+
+## Draft review and versions
+
+A new AI draft opens in review mode: the canvas previews the result with additions in green, removals in red (struck through) and modifications in amber. Untick individual changes to apply only part of a draft; the preview re-validates the remaining ops and is recomputed against your latest edits. Applying a draft is one undoable step and saves a version. The **History** tab lists versions with a change summary; restoring a version is undoable and recorded as a new version.

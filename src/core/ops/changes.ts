@@ -65,3 +65,74 @@ export function diffSchemas(before: Schema, after: Schema): SchemaChanges {
 export function isEmptyChange(c: SchemaChanges): boolean {
   return Object.values(c).every((m) => Object.keys(m).length === 0);
 }
+
+export interface ChangeSummary {
+  added: number;
+  removed: number;
+  modified: number;
+  /** e.g. ["+2 tables", "~1 column", "−1 relation"]. */
+  parts: string[];
+}
+
+const ENTITY_LABEL: Record<keyof SchemaChanges, [string, string]> = {
+  tables: ["table", "tables"],
+  columns: ["column", "columns"],
+  relations: ["relation", "relations"],
+  indexes: ["index", "indexes"],
+  enums: ["enum", "enums"],
+};
+
+const SIGN: Record<ChangeKind, string> = { added: "+", removed: "−", modified: "~" };
+
+/**
+ * Counts for badges and one-line summaries ("+2 tables · ~1 column"). Unlike
+ * the raw diff, it counts a table as modified only when the table itself
+ * changed (name, comment, primary key), and ignores the columns and indexes of
+ * tables that were added or dropped wholesale, so nothing is double-counted.
+ */
+export function summarizeDiff(before: Schema, after: Schema, changes = diffSchemas(before, after)): ChangeSummary {
+  const out: ChangeSummary = { added: 0, removed: 0, modified: 0, parts: [] };
+  const beforeTables = new Map(before.tables.map((t) => [t.id, t]));
+  const afterTables = new Map(after.tables.map((t) => [t.id, t]));
+  const inBoth = (tableId: Id) => beforeTables.has(tableId) && afterTables.has(tableId);
+  const ownerOf = (schema: Schema, kind: "columns" | "indexes") => {
+    const m = new Map<Id, Id>();
+    for (const t of schema.tables) for (const x of t[kind]) m.set(x.id, t.id);
+    return m;
+  };
+
+  const tables: ChangeMap = {};
+  for (const [id, kind] of Object.entries(changes.tables)) {
+    if (kind !== "modified") tables[id] = kind;
+    else {
+      const a = beforeTables.get(id)!;
+      const b = afterTables.get(id)!;
+      if (a.name !== b.name || a.comment !== b.comment || !deepEqual(a.primaryKey, b.primaryKey)) tables[id] = kind;
+    }
+  }
+  const scoped = (kind: "columns" | "indexes") => {
+    const owners = new Map([...ownerOf(before, kind), ...ownerOf(after, kind)]);
+    return Object.fromEntries(
+      Object.entries(changes[kind]).filter(([id]) => inBoth(owners.get(id) ?? "")),
+    ) as ChangeMap;
+  };
+  const counted: SchemaChanges = {
+    tables,
+    columns: scoped("columns"),
+    relations: changes.relations,
+    indexes: scoped("indexes"),
+    enums: changes.enums,
+  };
+
+  for (const key of Object.keys(ENTITY_LABEL) as (keyof SchemaChanges)[]) {
+    const counts: Record<ChangeKind, number> = { added: 0, removed: 0, modified: 0 };
+    for (const kind of Object.values(counted[key])) counts[kind]++;
+    for (const kind of ["added", "modified", "removed"] as const) {
+      const n = counts[kind];
+      if (!n) continue;
+      out[kind] += n;
+      out.parts.push(`${SIGN[kind]}${n} ${ENTITY_LABEL[key][n === 1 ? 0 : 1]}`);
+    }
+  }
+  return out;
+}

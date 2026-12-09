@@ -61,9 +61,16 @@ export function placeMissing(schema: Schema, positions: Positions, anchor?: Posi
   const maxX = placed.length ? Math.max(...placed.map((p) => p.x)) + TABLE_WIDTH + 80 : 0;
   const minY = placed.length ? Math.min(...placed.map((p) => p.y)) : 0;
   const next = { ...positions };
-  let y = anchor?.y ?? minY;
+  const top = anchor?.y ?? minY;
+  let x = anchor?.x ?? maxX;
+  let y = top;
   for (const id of missing) {
-    next[id] = { x: anchor?.x ?? maxX, y };
+    // Wrap into a new column instead of growing one very tall stack.
+    if (y - top > 1400) {
+      x += TABLE_WIDTH + 80;
+      y = top;
+    }
+    next[id] = { x, y };
     const t = schema.tables.find((t) => t.id === id);
     y += (t ? tableHeight(t.columns.length) : enumHeight(schema.enums.find((e) => e.id === id)?.values.length ?? 1)) + 40;
   }

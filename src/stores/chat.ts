@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { guardedLocalStorage } from "@/lib/storage";
 import { describeOp } from "@/core/ops/describe";
 import type { OpError, OpWarning } from "@/core/ops/issues";
 import { opsSchema } from "@/core/ops/types";
@@ -34,6 +35,13 @@ export interface ChatMessage {
 interface ChatState {
   messages: ChatMessage[];
   sending: boolean;
+  /** Message whose draft is previewed on the canvas. */
+  reviewing: string | null;
+  /** Indexes of ops the user unticked in the reviewed draft. */
+  excluded: number[];
+  startReview: (id: string) => void;
+  exitReview: () => void;
+  toggleOp: (index: number) => void;
   send: (text: string) => Promise<void>;
   /** Applies a pending draft as one undoable step. Returns true on success. */
   apply: (id: string) => boolean;
@@ -42,6 +50,11 @@ interface ChatState {
 }
 
 const MAX_MESSAGES = 60;
+
+/** The draft ops the user kept ticked. */
+export function selectedOps(draft: ChatDraft, excluded: number[]): Op[] {
+  return excluded.length ? draft.ops.filter((_, i) => !excluded.includes(i)) : draft.ops;
+}
 const HISTORY_TURNS = 10;
 
 const newId = () =>
@@ -89,6 +102,15 @@ export const useChat = create<ChatState>()(
       return {
         messages: [],
         sending: false,
+        reviewing: null,
+        excluded: [],
+
+        startReview: (id) => set({ reviewing: id, excluded: [] }),
+        exitReview: () => set({ reviewing: null, excluded: [] }),
+        toggleOp: (index) =>
+          set((s) => ({
+            excluded: s.excluded.includes(index) ? s.excluded.filter((i) => i !== index) : [...s.excluded, index],
+          })),
 
         send: async (text) => {
           const message = text.trim();
@@ -139,6 +161,7 @@ export const useChat = create<ChatState>()(
 
           set((s) => ({
             sending: false,
+            ...(reply.draft ? { reviewing: reply.id, excluded: [] } : {}),
             messages: [
               // A new draft supersedes any older one still awaiting review.
               ...s.messages.map((m) =>
@@ -158,22 +181,26 @@ export const useChat = create<ChatState>()(
           if (!msg?.draft || msg.draft.status !== "pending") return false;
           const request = messages.slice(0, idx).findLast((m) => m.role === "user")?.content ?? "AI draft";
           const label = `AI: ${request.length > 48 ? `${request.slice(0, 47)}…` : request}`;
-          if (!runOps(msg.draft.ops, label)) return false;
-          // New tables would land off-screen: re-run layout (which also fits the view).
-          if (msg.draft.ops.some((o) => o.op === "addTable")) useWorkspace.getState().requestLayout();
+          const ops = selectedOps(msg.draft, get().reviewing === id ? get().excluded : []);
+          if (ops.length === 0 || !runOps(ops, label)) return false;
+          useWorkspace.getState().saveVersion(label, "ai", ops);
           patch(id, (m) => ({ ...m, draft: m.draft && { ...m.draft, status: "applied" } }));
+          if (get().reviewing === id) set({ reviewing: null, excluded: [] });
           return true;
         },
 
-        discard: (id) => patch(id, (m) => ({ ...m, draft: m.draft && { ...m.draft, status: "discarded" } })),
+        discard: (id) => {
+          patch(id, (m) => ({ ...m, draft: m.draft && { ...m.draft, status: "discarded" } }));
+          if (get().reviewing === id) set({ reviewing: null, excluded: [] });
+        },
 
-        clear: () => set({ messages: [] }),
+        clear: () => set({ messages: [], reviewing: null, excluded: [] }),
       };
     },
     {
       name: "draftdb:try:chat",
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: guardedLocalStorage((): boolean => useChat.persist.hasHydrated()),
       skipHydration: true,
       partialize: (s) => ({ messages: s.messages }),
       merge: (persisted, current) => {

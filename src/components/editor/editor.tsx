@@ -13,7 +13,7 @@ import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { SchemaCanvas } from "./canvas/schema-canvas";
 import { ChatPanel } from "./chat/chat-panel";
-import { InspectorPanel } from "./inspector/inspector-panel";
+import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
 
 function DeleteConfirm() {
@@ -75,7 +75,8 @@ function useShortcuts() {
         e.preventDefault();
         useUi.getState().requestDelete(ws.selection.kind === "enum" ? ws.selection : { kind: "table", id: ws.selection.id });
       } else if (e.key === "Escape") {
-        ws.select(null);
+        if (useChat.getState().reviewing) useChat.getState().exitReview();
+        else ws.select(null);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -119,10 +120,10 @@ export function Editor() {
             </main>
             {inspectorOpen && hydrated && (
               <aside
-                aria-label="Inspector"
-                className="w-[340px] shrink-0 overflow-y-auto border-l bg-card max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-10 max-lg:shadow-xl"
+                aria-label="Side panel"
+                className="w-[340px] shrink-0 border-l bg-card max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-10 max-lg:shadow-xl"
               >
-                <InspectorPanel />
+                <SidePanel />
               </aside>
             )}
           </div>

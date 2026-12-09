@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Check, Eye, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { describeOp, opTone } from "@/core/ops/describe";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,9 @@ const toneIcon = {
   change: <Pencil className="size-3 text-modified" aria-hidden />,
 };
 
+/** Stable empty selection: a fresh [] per render would loop the store subscription. */
+const NONE: number[] = [];
+
 const statusLabel: Record<ChatDraft["status"], string> = {
   pending: "Awaiting review",
   applied: "Applied",
@@ -23,13 +26,19 @@ const statusLabel: Record<ChatDraft["status"], string> = {
 export function DraftCard({ messageId, draft }: { messageId: string; draft: ChatDraft }) {
   const apply = useChat((s) => s.apply);
   const discard = useChat((s) => s.discard);
+  const startReview = useChat((s) => s.startReview);
+  const toggleOp = useChat((s) => s.toggleOp);
+  const reviewing = useChat((s) => s.reviewing === messageId);
+  const excluded = useChat((s) => (s.reviewing === messageId ? s.excluded : NONE));
   const pending = draft.status === "pending";
+  const selected = draft.ops.length - excluded.length;
 
   return (
     <div
       className={cn(
         "mt-2 rounded-lg border bg-background/60 text-xs",
         pending ? "border-primary/40" : "opacity-75",
+        reviewing && "ring-2 ring-primary/30",
       )}
     >
       <div className="flex items-center justify-between border-b px-3 py-1.5">
@@ -38,7 +47,7 @@ export function DraftCard({ messageId, draft }: { messageId: string; draft: Chat
         </span>
         <span className="flex items-center gap-1 text-muted-foreground">
           {draft.status === "applied" && <Check className="size-3 text-added" aria-hidden />}
-          {statusLabel[draft.status]}
+          {reviewing ? "Previewing on canvas" : statusLabel[draft.status]}
           {draft.attempts > 1 && (
             <span
               title="The first attempt failed validation and was corrected automatically"
@@ -51,12 +60,25 @@ export function DraftCard({ messageId, draft }: { messageId: string; draft: Chat
       </div>
 
       <ul className="max-h-56 space-y-1 overflow-y-auto px-3 py-2 font-mono text-[11px]">
-        {draft.ops.map((op, i) => (
-          <li key={i} className="flex items-start gap-1.5">
-            <span className="mt-0.5">{toneIcon[opTone(op)]}</span>
-            <span className="break-words">{describeOp(op)}</span>
-          </li>
-        ))}
+        {draft.ops.map((op, i) => {
+          const off = excluded.includes(i);
+          return (
+            <li key={i} className={cn("flex items-start gap-1.5", off && "opacity-50")}>
+              {reviewing && pending ? (
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-3 accent-[var(--primary)]"
+                  checked={!off}
+                  onChange={() => toggleOp(i)}
+                  aria-label={`Include: ${describeOp(op)}`}
+                />
+              ) : (
+                <span className="mt-0.5">{toneIcon[opTone(op)]}</span>
+              )}
+              <span className={cn("break-words", off && "line-through")}>{describeOp(op)}</span>
+            </li>
+          );
+        })}
       </ul>
 
       {draft.warnings.length > 0 && (
@@ -71,10 +93,15 @@ export function DraftCard({ messageId, draft }: { messageId: string; draft: Chat
       )}
 
       {pending && (
-        <div className="flex gap-2 border-t px-3 py-2">
-          <Button size="sm" onClick={() => apply(messageId)}>
-            <Check /> Apply
+        <div className="flex flex-wrap gap-2 border-t px-3 py-2">
+          <Button size="sm" disabled={selected === 0} onClick={() => apply(messageId)}>
+            <Check /> Apply{selected < draft.ops.length ? ` ${selected}` : ""}
           </Button>
+          {!reviewing && (
+            <Button size="sm" variant="outline" onClick={() => startReview(messageId)}>
+              <Eye /> Preview on canvas
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={() => discard(messageId)}>
             <X /> Discard
           </Button>

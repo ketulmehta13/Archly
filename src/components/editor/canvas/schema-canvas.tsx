@@ -18,9 +18,12 @@ import { connectColumnsOps, newTableOp } from "@/core/ops/builders";
 import { buildEdges, buildNodes, columnIdFromHandle } from "@/lib/graph";
 import type { SchemaNode } from "@/lib/graph";
 import { autoLayout, placeMissing } from "@/lib/layout";
+import { annotateEdges, annotateNodes, previewOps } from "@/lib/review";
 import { runOps, tryRun } from "@/lib/run-ops";
+import { selectedOps, useChat } from "@/stores/chat";
 import { useWorkspace } from "@/stores/workspace";
 import { Button } from "@/components/ui/button";
+import { ReviewBar } from "../review/review-bar";
 import { EnumNode } from "./enum-node";
 import { EdgeMarkers, RelationEdge } from "./relation-edge";
 import { TableNode } from "./table-node";
@@ -38,19 +41,38 @@ export function SchemaCanvas() {
   const select = useWorkspace((s) => s.select);
   const rf = useReactFlow();
 
+  // Draft review: preview the reviewed draft on top of the live schema.
+  const reviewing = useChat((s) => s.reviewing);
+  const excluded = useChat((s) => s.excluded);
+  const reviewDraft = useChat((s) => s.messages.find((m) => m.id === s.reviewing)?.draft);
+  const preview = useMemo(
+    () => (reviewing && reviewDraft ? previewOps(schema, selectedOps(reviewDraft, excluded)) : null),
+    [reviewing, reviewDraft, excluded, schema],
+  );
+  const review = preview?.ok ? preview : null;
+  const displaySchema = review ? review.merged : schema;
+  const displayPositions = useMemo(
+    () => (review ? placeMissing(review.merged, positions) : positions),
+    [review, positions],
+  );
+
   const opts = useMemo(() => ({ collapseJunctions }), [collapseJunctions]);
   const [nodes, setNodes] = useState<SchemaNode[]>([]);
   const [connecting, setConnecting] = useState(false);
 
   // Derive nodes from the schema; the store's selection is the source of truth.
   useEffect(() => {
-    setNodes(
-      buildNodes(schema, positions, opts).map((n) => ({ ...n, selected: selection?.id === n.id })),
-    );
-  }, [schema, positions, opts, selection]);
+    const built = buildNodes(displaySchema, displayPositions, opts);
+    const annotated = review ? annotateNodes(built, review.changes) : built;
+    setNodes(annotated.map((n) => ({ ...n, selected: selection?.id === n.id })));
+  }, [displaySchema, displayPositions, opts, selection, review]);
 
   // Fit only once the laid-out positions have reached React Flow's nodes.
   const pendingFit = useRef(false);
+  // Bring the whole draft into view when a review starts.
+  useEffect(() => {
+    if (reviewing) pendingFit.current = true;
+  }, [reviewing]);
   useEffect(() => {
     if (!pendingFit.current || nodes.length === 0) return;
     pendingFit.current = false;
@@ -84,8 +106,9 @@ export function SchemaCanvas() {
 
   const edges = useMemo(() => {
     const boxes = new Map(nodes.map((n) => [n.id, { x: n.position.x, width: n.width ?? 0 }]));
-    return buildEdges(schema, boxes, opts);
-  }, [nodes, schema, opts]);
+    const built = buildEdges(displaySchema, boxes, opts);
+    return review ? annotateEdges(built, review.changes) : built;
+  }, [nodes, displaySchema, opts, review]);
 
   const onNodesChange = useCallback((changes: NodeChangeset<SchemaNode>) => {
     // Selection is driven by clicks → store, and deletes by our own confirm
@@ -130,6 +153,14 @@ export function SchemaCanvas() {
   return (
     <div className="relative h-full w-full">
       <EdgeMarkers />
+      {reviewing && reviewDraft && preview && (
+        <ReviewBar
+          messageId={reviewing}
+          preview={preview}
+          selected={reviewDraft.ops.length - excluded.length}
+          total={reviewDraft.ops.length}
+        />
+      )}
       <ReactFlow<SchemaNode>
         nodes={nodes}
         edges={edges}
@@ -146,6 +177,8 @@ export function SchemaCanvas() {
         onConnectEnd={() => setConnecting(false)}
         isValidConnection={isValidConnection}
         connectionMode={ConnectionMode.Loose}
+        nodesDraggable={!review}
+        nodesConnectable={!review}
         deleteKeyCode={null}
         selectionKeyCode={null}
         multiSelectionKeyCode={null}
