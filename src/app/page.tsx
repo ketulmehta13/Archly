@@ -8,6 +8,7 @@ import {
   History,
   LayoutTemplate,
   MessageSquareText,
+  MessagesSquare,
   Network,
   PlayCircle,
   Rocket,
@@ -91,6 +92,11 @@ const FEATURES = [
     icon: Dices,
     title: "Seed data in one click",
     body: "Realistic rows that respect your keys, enums and lengths, as SQL inserts or JSON, ordered so they load cleanly.",
+  },
+  {
+    icon: MessagesSquare,
+    title: "Share and review",
+    body: "Send a read-only or comment link. Reviewers leave notes on specific tables; you see them next to the diagram.",
   },
 ];
 

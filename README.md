@@ -73,6 +73,17 @@ Switch the chat to **Ask SQL** and ask a question in plain English ("how many or
 
 **Export → Seed data…** generates realistic fake rows for every table (`src/core/seed/`, pure and deterministic: the same schema and seed give the same rows; **Shuffle** picks another seed). Values follow column names and types (emails, names, prices, slugs, enums, timestamps with `updated_at` after `created_at`…), foreign keys point at generated parent rows, unique and composite keys are respected, nullable columns are sometimes `NULL`, and string lengths are honoured. Tables are ordered parents first so the multi-row `INSERT`s run top to bottom; download as `.sql` or `.json`. Tests check every template in both dialects for FK, uniqueness, enum and NOT NULL integrity.
 
+## Sharing and comments
+
+In a project, **Share** creates links: *can view* (diagram, SQL and comments, read-only) or *can comment*. Links are unguessable 192-bit tokens at `/s/<token>`; they show the latest saved schema, never allow edits, are excluded from search engines, and can be revoked at any time (a revoked or unknown token is a plain 404). Reviewers click a table on the diagram to read or add comments on it; guests give a display name, signed-in users comment as themselves and can delete their own comments. The owner sees every comment in the editor's **Comments** tab (filtered to the selected table) and can reply or delete. Every owner route checks ownership; link routes check the token and role; commenting is rate-limited per client.
+
+| Route | Who |
+| --- | --- |
+| `GET/POST /api/projects/:id/shares`, `DELETE …/shares/:shareId` | owner |
+| `GET/POST /api/projects/:id/comments`, `DELETE …/comments/:commentId` | owner |
+| `GET /api/share/:token`, `POST /api/share/:token/comments` | anyone with the link (comment role to post) |
+| `DELETE /api/share/:token/comments/:commentId` | signed-in comment author |
+
 ## Schema linter
 
 The **Lint** tab reviews the schema as you edit (`src/core/lint/`, pure and tested). Warnings: tables without a primary key, foreign keys with no index that leads with them, and names that break the schema's majority style (snake_case vs camelCase). Suggestions: redundant indexes, tables without `created_at`, nullable `slug`/`status`/`title` columns, mixed singular/plural table names, repeating groups (`phone1`, `phone2`) and lists stored as text (`tag_ids`). Safe fixes (indexes, timestamps) apply in one undoable step; **Fix with AI** sends a precise request to the chat so the change arrives as a draft you review.

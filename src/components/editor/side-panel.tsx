@@ -5,6 +5,7 @@ import { useUi } from "@/stores/ui";
 import type { RightTab } from "@/stores/ui";
 import { selectHasUnsavedChanges, useWorkspace } from "@/stores/workspace";
 import { CodePanel } from "./code/code-panel";
+import { CommentsPanel, useCommentCount } from "./comments/comments-panel";
 import { HistoryPanel } from "./history/history-panel";
 import { InspectorPanel } from "./inspector/inspector-panel";
 import { LintPanel, useLint } from "./lint/lint-panel";
@@ -13,6 +14,7 @@ const TABS: { id: RightTab; label: string }[] = [
   { id: "inspect", label: "Inspect" },
   { id: "code", label: "Code" },
   { id: "lint", label: "Lint" },
+  { id: "comments", label: "Comments" },
   { id: "history", label: "History" },
 ];
 
@@ -22,11 +24,15 @@ export function SidePanel() {
   const setTab = useUi((s) => s.setRightTab);
   const unsaved = useWorkspace(selectHasUnsavedChanges);
   const warnings = useLint().filter((i) => i.severity === "warning").length;
+  const projectId = useWorkspace((s) => s.projectId);
+  const comments = useCommentCount();
+  // Comments live on the server: the tab only exists for saved projects.
+  const tabs = projectId ? TABS : TABS.filter((t) => t.id !== "comments");
 
   return (
     <div className="flex h-full flex-col">
-      <div role="tablist" aria-label="Side panel" className="flex h-11 shrink-0 items-end gap-1 border-b px-2">
-        {TABS.map((t) => (
+      <div role="tablist" aria-label="Side panel" className="flex h-11 shrink-0 items-end gap-0.5 overflow-x-auto border-b px-1.5">
+        {tabs.map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -34,7 +40,7 @@ export function SidePanel() {
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              "relative -mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors",
+              "relative -mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium transition-colors",
               tab === t.id
                 ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -49,6 +55,9 @@ export function SidePanel() {
                 {warnings}
               </span>
             )}
+            {t.id === "comments" && comments > 0 && (
+              <span className="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">{comments}</span>
+            )}
             {t.id === "history" && unsaved && (
               <span className="size-1.5 rounded-full bg-modified" title="Unsaved changes since the last version" />
             )}
@@ -59,6 +68,7 @@ export function SidePanel() {
         {tab === "inspect" && <InspectorPanel />}
         {tab === "code" && <CodePanel />}
         {tab === "lint" && <LintPanel />}
+        {tab === "comments" && <CommentsPanel />}
         {tab === "history" && <HistoryPanel />}
       </div>
     </div>

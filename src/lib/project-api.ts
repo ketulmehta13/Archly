@@ -34,6 +34,25 @@ export interface ProjectSummary {
 
 export type VersionDTO = Version & { parent: number | null };
 
+export type ShareRole = "view" | "comment";
+export interface ShareDTO {
+  id: string;
+  token: string;
+  role: ShareRole;
+  createdAt: number;
+}
+
+export interface CommentDTO {
+  id: string;
+  authorName: string;
+  /** The requester wrote it, or owns the project: they may delete it. */
+  mine: boolean;
+  /** Table or column id, or null for the whole schema. */
+  target: string | null;
+  body: string;
+  createdAt: number;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -92,4 +111,24 @@ export const api = {
       status: "discarded",
     }),
   clearMessages: (id: string) => request<{ ok: true }>("DELETE", `${base(id)}/messages`),
+
+  shares: (id: string) => request<{ shares: ShareDTO[] }>("GET", `${base(id)}/shares`),
+  createShare: (id: string, role: ShareRole) => request<{ share: ShareDTO }>("POST", `${base(id)}/shares`, { role }),
+  revokeShare: (id: string, shareId: string) =>
+    request<{ ok: true }>("DELETE", `${base(id)}/shares/${encodeURIComponent(shareId)}`),
+  comments: (id: string) => request<{ comments: CommentDTO[] }>("GET", `${base(id)}/comments`),
+  addComment: (id: string, body: { target: string | null; body: string }) =>
+    request<{ comment: CommentDTO }>("POST", `${base(id)}/comments`, body),
+  deleteComment: (id: string, commentId: string) =>
+    request<{ ok: true }>("DELETE", `${base(id)}/comments/${encodeURIComponent(commentId)}`),
+};
+
+const shareBase = (token: string) => `/api/share/${encodeURIComponent(token)}`;
+
+/** Calls made from a share link (no project id, only the token). */
+export const shareApi = {
+  addComment: (token: string, body: { target: string | null; body: string; authorName?: string }) =>
+    request<{ comment: CommentDTO }>("POST", `${shareBase(token)}/comments`, body),
+  deleteComment: (token: string, commentId: string) =>
+    request<{ ok: true }>("DELETE", `${shareBase(token)}/comments/${encodeURIComponent(commentId)}`),
 };

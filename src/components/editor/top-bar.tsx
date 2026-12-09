@@ -31,6 +31,7 @@ import { selectCanRedo, selectCanUndo, useWorkspace } from "@/stores/workspace";
 import { AccountArea } from "./account-area";
 import { CommitInput } from "./inspector/controls";
 import { ExportMenu } from "./io/export-menu";
+import { ShareButton } from "./share/share-dialog";
 
 function ToolButton({
   label,
@@ -173,6 +174,7 @@ export function TopBar() {
 
       <div className="ml-auto flex items-center gap-1">
         <AccountArea />
+        <ShareButton />
         <ExportMenu />
         <ToolButton
           label="Toggle inspector"

@@ -150,7 +150,7 @@ export function renderErdSvg(
     const y = b.y + oy;
     const fks = new Set(schema.relations.filter((r) => r.from.tableId === table.id).flatMap((r) => r.from.columnIds));
     parts.push(
-      `<g>`,
+      `<g data-table-id="${escapeXml(table.id)}">`,
       `<rect x="${x}" y="${y}" width="${b.width}" height="${b.height}" rx="10" fill="${t.card}" stroke="${t.border}"/>`,
       `<path d="M ${x} ${y + HEADER_HEIGHT} V ${y + 10} a 10 10 0 0 1 10 -10 H ${x + b.width - 10} a 10 10 0 0 1 10 10 V ${y + HEADER_HEIGHT} Z" fill="${t.header}" stroke="${t.border}"/>`,
       `<text x="${x + 14}" y="${y + 25}" font-family="${MONO}" font-size="13" font-weight="600" fill="${t.text}">${escapeXml(clip(table.name, 30))}</text>`,
