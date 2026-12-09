@@ -7,7 +7,7 @@ import type { AiProvider, CompletionRequest } from "./types";
  * retry loop (Gemini's response-schema dialect is narrower than our ops).
  */
 
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];

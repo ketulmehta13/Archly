@@ -139,7 +139,7 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 | `AI_PROVIDER` | no | `anthropic` or `gemini`; defaults to whichever key is set |
 | `ANTHROPIC_API_KEY` | for AI | Anthropic key (server only) |
 | `GEMINI_API_KEY` | for AI | Google Gemini key (server only) |
-| `AI_MODEL` | no | Model override (defaults: `claude-opus-5-5` / `gemini-2.5-flash`) |
+| `AI_MODEL` | no | Model override (defaults: `claude-opus-5-5` / `gemini-3.5-flash-lite`) |
 | `MOCK_AI` | no | `1` forces the offline rule-based drafter. Used automatically in development without a key |
 | `APP_BASE_URL` | no | Public URL, accepted as a same-origin host behind proxies |
 | `LIVE_IMPORT_ALLOW_PRIVATE` | no | `1` lets live database import reach private / loopback hosts in production (always allowed in development) |
@@ -179,7 +179,7 @@ It writes `evals/results/<provider>.md` and `.json`. `EVAL_FILTER=blog` runs a s
 | --- | --- | --- | --- | --- |
 | Offline mock (rule-based baseline) | 60% | 60% | 42.9% | 67.3% |
 | Claude (`claude-opus-5-5`) | *run `npm run eval` with `ANTHROPIC_API_KEY` set* | | | |
-| Gemini (`gemini-2.5-flash`) | *run `npm run eval` with `GEMINI_API_KEY` set* | | | |
+| Gemini (`gemini-3.5-flash-lite`) | *run `npm run eval` with `GEMINI_API_KEY` set* | | | |
 
 The mock is a regex-based drafter for offline development, and its row is a floor: it fails on phrasing it has no rule for. Run the eval with a real key to fill in the model rows (`evals/results/mock.md` has the per-case breakdown).
 
