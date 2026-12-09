@@ -7,10 +7,12 @@ import { selectHasUnsavedChanges, useWorkspace } from "@/stores/workspace";
 import { CodePanel } from "./code/code-panel";
 import { HistoryPanel } from "./history/history-panel";
 import { InspectorPanel } from "./inspector/inspector-panel";
+import { LintPanel, useLint } from "./lint/lint-panel";
 
 const TABS: { id: RightTab; label: string }[] = [
   { id: "inspect", label: "Inspect" },
   { id: "code", label: "Code" },
+  { id: "lint", label: "Lint" },
   { id: "history", label: "History" },
 ];
 
@@ -19,6 +21,7 @@ export function SidePanel() {
   const tab = useUi((s) => s.rightTab);
   const setTab = useUi((s) => s.setRightTab);
   const unsaved = useWorkspace(selectHasUnsavedChanges);
+  const warnings = useLint().filter((i) => i.severity === "warning").length;
 
   return (
     <div className="flex h-full flex-col">
@@ -38,6 +41,14 @@ export function SidePanel() {
             )}
           >
             {t.label}
+            {t.id === "lint" && warnings > 0 && (
+              <span
+                className="rounded-full bg-modified/15 px-1.5 text-[10px] font-semibold text-modified"
+                aria-label={`${warnings} warnings`}
+              >
+                {warnings}
+              </span>
+            )}
             {t.id === "history" && unsaved && (
               <span className="size-1.5 rounded-full bg-modified" title="Unsaved changes since the last version" />
             )}
@@ -47,6 +58,7 @@ export function SidePanel() {
       <div role="tabpanel" className={cn("min-h-0 flex-1", tab === "code" ? "overflow-hidden" : "overflow-y-auto")}>
         {tab === "inspect" && <InspectorPanel />}
         {tab === "code" && <CodePanel />}
+        {tab === "lint" && <LintPanel />}
         {tab === "history" && <HistoryPanel />}
       </div>
     </div>

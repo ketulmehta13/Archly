@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { Selection } from "./workspace";
 
-export type RightTab = "inspect" | "code" | "history";
+export type RightTab = "inspect" | "code" | "lint" | "history";
 
 /** Ephemeral UI state that is not part of the schema or history. */
 interface UiState {

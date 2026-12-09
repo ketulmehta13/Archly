@@ -11,6 +11,7 @@ import {
   Rocket,
   SearchCheck,
   ShieldCheck,
+  Stethoscope,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -73,6 +74,11 @@ const FEATURES = [
     icon: FileInput,
     title: "Bring your schema",
     body: "Paste SQL DDL or a Prisma schema. It is parsed, never executed, and checked by the same validator as every other edit.",
+  },
+  {
+    icon: Stethoscope,
+    title: "A schema linter",
+    body: "Unindexed foreign keys, missing keys and timestamps, naming drift and repeating groups, with one-click safe fixes or a fix drafted by AI.",
   },
 ];
 
