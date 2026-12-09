@@ -88,6 +88,17 @@ In a project, **Share** creates links: *can view* (diagram, SQL and comments, re
 
 In a project, **Export → Open GitHub PR…** opens a pull request containing a timestamped migration (`migrations/<UTC stamp>_<project>.sql`, from any saved version or from an empty database to the current schema) and the regenerated `prisma/schema.prisma`. The dialog previews the statement count and risky steps first. The server (`POST /api/projects/:id/github`, owner only, rate-limited) branches from the base branch (the default branch unless given), commits each file (updating it if it exists) and opens the PR with a summary and the migration warnings. Authentication is a fine-grained personal access token with *Contents* and *Pull requests* write access to that repository: it is sent once, used only for that request, and never stored, logged or returned. The client talks to a fixed host (`api.github.com`), and the repository, branch and file paths are validated (no `..`).
 
+## Live database import
+
+**Export → Import… → Live PostgreSQL** reads an existing database's schema (signed-in users; `POST /api/import/postgres`, rate-limited per user and IP). The server (`src/server/introspect/postgres.ts`):
+
+- builds the client config field by field from the `postgres://` URL (host, port, user, password, database, `sslmode`), so `options=` and socket hosts are never passed through;
+- resolves the host once and refuses private, loopback, link-local, CGNAT and metadata addresses (SSRF protection), then connects to that checked IP with TLS (SNI and certificate checks use the original host name with `sslmode=verify-full`);
+- runs inside `BEGIN TRANSACTION READ ONLY` with an 8 s connect and 10 s statement timeout, and only queries `pg_catalog` with bound parameters: never table data;
+- renders the catalog (enums, tables, columns, identity/serial defaults, keys, foreign keys, indexes, column comments) as DDL and passes it through the same SQL importer and validator as pasted SQL.
+
+The connection string is used for that one request; it is never stored, logged or included in errors. Private hosts are allowed in development, or in production with `LIVE_IMPORT_ALLOW_PRIVATE=1`.
+
 ## Schema linter
 
 The **Lint** tab reviews the schema as you edit (`src/core/lint/`, pure and tested). Warnings: tables without a primary key, foreign keys with no index that leads with them, and names that break the schema's majority style (snake_case vs camelCase). Suggestions: redundant indexes, tables without `created_at`, nullable `slug`/`status`/`title` columns, mixed singular/plural table names, repeating groups (`phone1`, `phone2`) and lists stored as text (`tag_ids`). Safe fixes (indexes, timestamps) apply in one undoable step; **Fix with AI** sends a precise request to the chat so the change arrives as a draft you review.

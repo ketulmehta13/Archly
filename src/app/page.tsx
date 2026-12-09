@@ -76,7 +76,7 @@ const FEATURES = [
   {
     icon: FileInput,
     title: "Bring your schema",
-    body: "Paste SQL DDL or a Prisma schema. It is parsed, never executed, and checked by the same validator as every other edit.",
+    body: "Paste SQL DDL or a Prisma schema, or read a live Postgres catalog over a read-only connection. Checked by the same validator as every other edit.",
   },
   {
     icon: Stethoscope,
