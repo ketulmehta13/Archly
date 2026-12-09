@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowUp, Loader2, Sparkles, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowUp, Crosshair, Loader2, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/fields";
@@ -8,6 +8,7 @@ import { Tooltip } from "@/components/ui/overlays";
 import { cn } from "@/lib/utils";
 import { useChat } from "@/stores/chat";
 import type { ChatMessage } from "@/stores/chat";
+import { useWorkspace } from "@/stores/workspace";
 import { DraftCard } from "./draft-card";
 
 const SUGGESTIONS = [
@@ -56,15 +57,21 @@ export function ChatPanel() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const mock = messages.findLast((m) => m.role === "assistant")?.provider === "mock";
+  const selectedTable = useWorkspace((s) =>
+    s.selection?.kind === "table" ? s.schema.tables.find((t) => t.id === s.selection?.id)?.name : undefined,
+  );
+  // Selecting a table scopes the chat to it, unless the user widened the scope for that table.
+  const [unscoped, setUnscoped] = useState<string | null>(null);
+  const focus = selectedTable && unscoped !== selectedTable ? selectedTable : undefined;
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length, sending]);
 
-  const submit = (value = text) => {
+  const submit = (value = text, scope = focus) => {
     if (!value.trim() || sending) return;
     setText("");
-    void send(value);
+    void send(value, scope);
     inputRef.current?.focus();
   };
 
@@ -104,7 +111,7 @@ export function ChatPanel() {
                 <button
                   key={s}
                   type="button"
-                  onClick={() => submit(s)}
+                  onClick={() => submit(s, undefined)}
                   className="rounded-lg border bg-background px-3 py-2 text-left text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-muted"
                 >
                   {s}
@@ -130,6 +137,35 @@ export function ChatPanel() {
           submit();
         }}
       >
+        {selectedTable && (
+          <div className="mb-2 flex items-center gap-1.5 text-xs">
+            {focus ? (
+              <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-primary/40 bg-primary/5 py-0.5 pr-0.5 pl-1.5 text-primary">
+                <Crosshair className="size-3 shrink-0" aria-hidden />
+                <span className="truncate">
+                  Only <span className="font-mono">{focus}</span>
+                </span>
+                <button
+                  type="button"
+                  aria-label="Edit the whole schema instead"
+                  title="Edit the whole schema instead"
+                  onClick={() => setUnscoped(focus)}
+                  className="rounded p-0.5 hover:bg-primary/10"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setUnscoped(null)}
+                className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-0.5 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+              >
+                <Crosshair className="size-3" aria-hidden /> Limit to <span className="font-mono">{selectedTable}</span>
+              </button>
+            )}
+          </div>
+        )}
         <div className="relative">
           <textarea
             ref={inputRef}
@@ -144,7 +180,9 @@ export function ChatPanel() {
             }}
             maxLength={2000}
             rows={3}
-            placeholder="e.g. Add a reviews table linked to products and users"
+            placeholder={
+              focus ? `e.g. Add a status column to ${focus}` : "e.g. Add a reviews table linked to products and users"
+            }
             className={cn(
               "w-full resize-none rounded-lg border border-input bg-background px-3 py-2 pr-11 text-sm outline-none",
               "placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",

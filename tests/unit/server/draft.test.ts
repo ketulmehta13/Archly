@@ -101,3 +101,43 @@ describe("draftWithRetry", () => {
     await expect(draftWithRetry({ provider, schema: starterSchema(), request: "x" })).rejects.toThrow("boom");
   });
 });
+
+describe("draftWithRetry with a focused table", () => {
+  const ordersOnly = JSON.stringify({
+    reply: "Added a note.",
+    ops: [{ op: "addColumn", table: "orders", column: { name: "note", type: { kind: "text" }, nullable: true } }],
+  });
+
+  it("tells the model about the scope and rejects out-of-scope ops", async () => {
+    const { provider, calls } = scripted([valid, ordersOnly]);
+    const r = await draftWithRetry({ provider, schema: starterSchema(), request: "add a note", focus: "orders" });
+    expect(r.ok).toBe(true);
+    expect(calls[0]!.messages.at(-1)!.content).toContain('selected the table "orders"');
+    expect(calls[1]!.messages.at(-1)!.content).toContain("OUT_OF_SCOPE");
+  });
+
+  it("fails cleanly when the model keeps editing other tables", async () => {
+    const { provider } = scripted([valid]);
+    const r = await draftWithRetry({ provider, schema: starterSchema(), request: "x", focus: "orders", maxRetries: 1 });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors[0]!.code).toBe("OUT_OF_SCOPE");
+  });
+});
+
+describe("token usage", () => {
+  it("sums usage reported by the provider across retries", async () => {
+    let n = 0;
+    const provider: AiProvider = {
+      name: "mock",
+      model: "usage",
+      complete(req) {
+        req.onUsage?.({ inputTokens: 100, outputTokens: 20, cachedTokens: 50 });
+        return Promise.resolve(n++ === 0 ? unknownTable : valid);
+      },
+    };
+    const r = await draftWithRetry({ provider, schema: starterSchema(), request: "add phone to users" });
+    expect(r.ok).toBe(true);
+    expect(r.usage).toEqual({ inputTokens: 200, outputTokens: 40, cachedTokens: 100 });
+  });
+});

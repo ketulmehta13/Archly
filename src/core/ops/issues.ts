@@ -36,6 +36,8 @@ export const ERROR_CODES = [
   "FK_TARGET_NOT_UNIQUE",
   "FK_ACTION_INVALID",
   "DANGLING_REFERENCE",
+  // request-level checks
+  "OUT_OF_SCOPE",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

@@ -19,6 +19,15 @@ export interface CompletionRequest {
   /** Structured view of the request. Only the offline mock provider reads it. */
   context: { schema: Schema; request: string; attempt: number };
   signal?: AbortSignal;
+  /** Called by providers that report token usage, once per completion. */
+  onUsage?: (usage: TokenUsage) => void;
+}
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  /** Prompt tokens served from cache, when the provider reports it. */
+  cachedTokens?: number;
 }
 
 export interface AiProvider {

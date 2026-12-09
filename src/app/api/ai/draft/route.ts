@@ -23,6 +23,8 @@ const bodySchema = z.strictObject({
     .array(z.strictObject({ role: z.enum(["user", "assistant"]), content: z.string().max(8000) }))
     .max(20)
     .default([]),
+  /** Selected table: limits the draft to that table. */
+  focus: z.string().trim().min(1).max(128).optional(),
 });
 
 export async function POST(req: Request): Promise<Response> {
@@ -35,6 +37,8 @@ export async function POST(req: Request): Promise<Response> {
     const problems = validateSchema(body.schema);
     if (problems.length)
       throw new HttpError(400, "The current schema is invalid.", problems.slice(0, 10).map((p) => p.message));
+    if (body.focus && !body.schema.tables.some((t) => t.name === body.focus))
+      throw new HttpError(400, `Table '${body.focus}' is not in the schema.`);
 
     let provider;
     try {
@@ -52,6 +56,7 @@ export async function POST(req: Request): Promise<Response> {
         schema: body.schema,
         request: body.message,
         history: body.history,
+        focus: body.focus,
         signal,
       });
     } catch (e) {
@@ -69,7 +74,7 @@ export async function POST(req: Request): Promise<Response> {
       throw e;
     }
 
-    const meta = { provider: provider.name, model: provider.model, attempts: result.attempts.length };
+    const meta = { provider: provider.name, model: provider.model, attempts: result.attempts.length, usage: result.usage };
     if (!result.ok)
       return json(
         {

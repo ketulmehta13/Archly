@@ -421,8 +421,11 @@ export async function draftForProject(
   message: string,
   provider: AiProvider,
   signal?: AbortSignal,
+  focus?: string,
 ): Promise<{ user: ChatMessage; assistant: ChatMessage }> {
   const project = await ownedProject(db, user.id, id);
+  if (focus && !project.currentSchema.tables.some((t) => t.name === focus))
+    throw new HttpError(400, `Table '${focus}' is not in the schema.`);
   const recent = await db.messages.find({ projectId: project.id }, { sort: { field: "createdAt", dir: -1 }, limit: 30 });
   recent.reverse();
 
@@ -431,6 +434,7 @@ export async function draftForProject(
     schema: project.currentSchema,
     request: message,
     history: toHistory(recent.map(toMessageDTO)),
+    focus,
     signal,
   });
 

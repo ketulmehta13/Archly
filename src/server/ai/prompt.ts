@@ -3,6 +3,7 @@ import { aiDraftResponseSchema } from "@/core/ops/types";
 import { schemaToText } from "@/core/schema/describe";
 import { DIALECT_LABEL } from "@/core/schema/dialects";
 import type { Dialect, Schema } from "@/core/schema/types";
+import { scopeInstruction } from "@/core/ops/scope";
 import type { ChatTurn } from "./types";
 
 /**
@@ -88,8 +89,9 @@ Example. Request: "users can write posts". Response:
 }
 
 /** The request turn: current schema plus the user's message. */
-export function buildRequestTurn(schema: Schema, request: string): string {
-  return `Current schema:\n${schemaToText(schema)}\n\nRequest: ${request}`;
+export function buildRequestTurn(schema: Schema, request: string, focus?: string): string {
+  const scope = focus ? `\n\n${scopeInstruction(focus)}` : "";
+  return `Current schema:\n${schemaToText(schema)}${scope}\n\nRequest: ${request}`;
 }
 
 /** Feedback turn after a failed attempt. */
@@ -97,8 +99,8 @@ export function buildRetryTurn(problems: string): string {
   return `Your previous response could not be applied:\n${problems}\n\nReturn the corrected complete JSON object {"reply","ops"} for the original request. The current schema is unchanged.`;
 }
 
-export function buildMessages(schema: Schema, request: string, history: ChatTurn[]): ChatTurn[] {
-  return [...history, { role: "user", content: buildRequestTurn(schema, request) }];
+export function buildMessages(schema: Schema, request: string, history: ChatTurn[], focus?: string): ChatTurn[] {
+  return [...history, { role: "user", content: buildRequestTurn(schema, request, focus) }];
 }
 
 let cachedJsonSchema: Record<string, unknown> | undefined;

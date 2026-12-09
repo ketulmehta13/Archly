@@ -30,7 +30,8 @@ interface ChatState {
   startReview: (id: string) => void;
   exitReview: () => void;
   toggleOp: (index: number) => void;
-  send: (text: string) => Promise<void>;
+  /** Sends a request. `focus` (a table name) limits the draft to that table. */
+  send: (text: string, focus?: string) => Promise<void>;
   /** Applies a pending draft as one undoable step. Resolves true on success. */
   apply: (id: string) => Promise<boolean>;
   discard: (id: string) => void;
@@ -100,7 +101,7 @@ export const useChat = create<ChatState>()(
             excluded: s.excluded.includes(index) ? s.excluded.filter((i) => i !== index) : [...s.excluded, index],
           })),
 
-        send: async (text) => {
+        send: async (text, focus) => {
           const message = text.trim();
           if (!message || get().sending) return;
           const history = toHistory(get().messages);
@@ -112,7 +113,7 @@ export const useChat = create<ChatState>()(
           if (projectId) {
             try {
               await flush(); // the server drafts against the saved working copy
-              const r = await api.draft(projectId, message);
+              const r = await api.draft(projectId, message, focus);
               reply = r.assistant;
               set((s) => ({ messages: s.messages.map((m) => (m.id === user.id ? r.user : m)) }));
             } catch (e) {
@@ -131,7 +132,7 @@ export const useChat = create<ChatState>()(
             const res = await fetch("/api/ai/draft", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ schema: useWorkspace.getState().schema, message, history }),
+              body: JSON.stringify({ schema: useWorkspace.getState().schema, message, history, focus }),
             });
             const data = (await res.json().catch(() => ({}))) as DraftResponse;
             const ops = opsSchema.safeParse(data.ops ?? []);

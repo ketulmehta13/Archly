@@ -40,6 +40,10 @@ The chat panel sends your request and the current schema to `POST /api/ai/draft`
 | `AI_MODEL` | Optional model override |
 | `MOCK_AI` | `1` forces the offline rule-based drafter |
 
+**Scoped edits:** with a table selected, the chat is limited to that table (shown as an "Only `orders`" chip; click × to edit the whole schema). The model is told the scope, and the server rejects drafts that change other existing tables (`src/core/ops/scope.ts`), feeding the violations back like any other validation error. New tables linked to the selected one are allowed.
+
+**Token usage:** every AI request logs one line, summed over retries: `[ai] usage {"kind","provider","model","ok","attempts","inputTokens","outputTokens","cachedTokens"}`. The anonymous draft endpoint also returns `usage` in its response.
+
 With no key in development, the offline drafter is used automatically, so the app works out of the box. AI requests are rate-limited per client (10/minute, 200/day).
 
 ## Draft review and versions

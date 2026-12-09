@@ -61,7 +61,16 @@ export function createAnthropicProvider(apiKey: string, model = DEFAULT_ANTHROPI
         throw new AiProviderError(`Anthropic returned ${res.status}: ${detail.slice(0, 300)}`, res.status);
       }
 
-      const data = (await res.json()) as { content?: AnthropicContentBlock[] };
+      const data = (await res.json()) as {
+        content?: AnthropicContentBlock[];
+        usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number };
+      };
+      if (data.usage)
+        req.onUsage?.({
+          inputTokens: data.usage.input_tokens ?? 0,
+          outputTokens: data.usage.output_tokens ?? 0,
+          cachedTokens: data.usage.cache_read_input_tokens ?? 0,
+        });
       const blocks = data.content ?? [];
       const tool = blocks.find((b) => b.type === "tool_use" && b.name === TOOL_NAME);
       if (tool) return JSON.stringify(tool.input ?? {});

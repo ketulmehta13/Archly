@@ -1,11 +1,12 @@
 import { checkDraft } from "@/core/ops/draft";
 import { formatIssuesForLlm } from "@/core/ops/issues";
 import type { OpError, OpWarning } from "@/core/ops/issues";
+import { scopeViolations } from "@/core/ops/scope";
 import type { Op } from "@/core/ops/types";
 import type { Schema } from "@/core/schema/types";
 import { extractJson } from "./json";
 import { buildMessages, buildRetryTurn, buildSystemPrompt, draftJsonSchema } from "./prompt";
-import type { AiProvider, ChatTurn } from "./types";
+import type { AiProvider, ChatTurn, TokenUsage } from "./types";
 
 /**
  * The AI drafting loop: ask the model for `{ reply, ops }`, validate the ops
@@ -21,6 +22,8 @@ export interface DraftRequest {
   schema: Schema;
   request: string;
   history?: ChatTurn[];
+  /** Name of the selected table: the draft may only change that table (see core/ops/scope). */
+  focus?: string;
   maxRetries?: number;
   signal?: AbortSignal;
 }
@@ -39,20 +42,39 @@ export type DraftResult =
       ops: Op[];
       warnings: OpWarning[];
       attempts: AttemptLog[];
+      usage: TokenUsage;
     }
   | {
       ok: false;
       reply?: string;
       errors: OpError[];
       attempts: AttemptLog[];
+      usage: TokenUsage;
     };
 
+/** One structured log line per AI request (summed over retries), for cost tracking. */
+export function logUsage(provider: AiProvider, kind: string, ok: boolean, attempts: number, usage: TokenUsage): void {
+  console.info(
+    `[ai] usage ${JSON.stringify({ kind, provider: provider.name, model: provider.model, ok, attempts, ...usage })}`,
+  );
+}
+
 export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> {
-  const { provider, schema, request } = input;
+  const { provider, schema, request, focus } = input;
   const maxRetries = input.maxRetries ?? DEFAULT_MAX_RETRIES;
   const system = buildSystemPrompt(schema.dialect);
   const outputSchema = draftJsonSchema();
-  let messages = buildMessages(schema, request, input.history ?? []);
+  let messages = buildMessages(schema, request, input.history ?? [], focus);
+  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
+  const onUsage = (u: TokenUsage) => {
+    usage.inputTokens += u.inputTokens;
+    usage.outputTokens += u.outputTokens;
+    usage.cachedTokens = (usage.cachedTokens ?? 0) + (u.cachedTokens ?? 0);
+  };
+  const done = <T extends { ok: boolean; attempts: AttemptLog[] }>(r: T): T & { usage: TokenUsage } => {
+    logUsage(provider, "draft", r.ok, r.attempts.length, usage);
+    return { ...r, usage };
+  };
   const attempts: AttemptLog[] = [];
   let lastErrors: OpError[] = [];
   let lastReply: string | undefined;
@@ -64,6 +86,7 @@ export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> 
       outputSchema,
       context: { schema, request, attempt },
       signal: input.signal,
+      onUsage,
     });
 
     let problems: string;
@@ -73,13 +96,14 @@ export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> 
       lastErrors = [{ opIndex: -1, path: "(root)", code: "INVALID_SHAPE", message: json.error }];
     } else {
       const check = checkDraft(schema, json.value);
-      if (check.ok) {
+      const outOfScope = check.ok && focus ? scopeViolations(schema, check.ops, focus) : [];
+      if (check.ok && outOfScope.length === 0) {
         attempts.push({ attempt, ok: true });
-        return { ok: true, reply: check.reply, ops: check.ops, warnings: check.warnings, attempts };
+        return done({ ok: true as const, reply: check.reply, ops: check.ops, warnings: check.warnings, attempts });
       }
-      lastErrors = check.errors;
+      lastErrors = check.ok ? outOfScope : check.errors;
       lastReply = check.reply ?? lastReply;
-      problems = formatIssuesForLlm(check.errors);
+      problems = formatIssuesForLlm(lastErrors);
     }
 
     attempts.push({ attempt, ok: false, problems });
@@ -90,5 +114,5 @@ export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> 
     ];
   }
 
-  return { ok: false, reply: lastReply, errors: lastErrors, attempts };
+  return done({ ok: false as const, reply: lastReply, errors: lastErrors, attempts });
 }

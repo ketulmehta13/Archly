@@ -18,13 +18,14 @@ const perDay = createRateLimiter({ limit: 200, windowMs: 24 * 60 * 60_000 });
 
 const bodySchema = z.strictObject({
   message: z.string().trim().min(1, "Message is empty.").max(2000, "Message is too long (max 2000 characters)."),
+  focus: z.string().trim().min(1).max(128).optional(),
 });
 
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const { user, db } = await authed(req);
   enforceRateLimit(perMinute, user.id);
   enforceRateLimit(perDay, user.id);
-  const { message } = await readJson(req, bodySchema, 16_000);
+  const { message, focus } = await readJson(req, bodySchema, 16_000);
 
   let provider;
   try {
@@ -36,7 +37,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
 
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(100_000)]);
   try {
-    return json(await draftForProject(db, user, id, message, provider, signal));
+    return json(await draftForProject(db, user, id, message, provider, signal, focus));
   } catch (e) {
     if (e instanceof AiProviderError) {
       console.error(`[ai] ${provider.name} failed:`, e.message);

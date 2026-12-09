@@ -12,6 +12,7 @@ export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number };
 }
 
 export function createGeminiProvider(apiKey: string, model = DEFAULT_GEMINI_MODEL): AiProvider {
@@ -47,6 +48,12 @@ export function createGeminiProvider(apiKey: string, model = DEFAULT_GEMINI_MODE
       }
 
       const data = (await res.json()) as GeminiResponse;
+      if (data.usageMetadata)
+        req.onUsage?.({
+          inputTokens: data.usageMetadata.promptTokenCount ?? 0,
+          outputTokens: data.usageMetadata.candidatesTokenCount ?? 0,
+          cachedTokens: data.usageMetadata.cachedContentTokenCount ?? 0,
+        });
       if (data.promptFeedback?.blockReason)
         throw new AiProviderError(`Gemini blocked the request (${data.promptFeedback.blockReason}).`);
       const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
