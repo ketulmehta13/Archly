@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -67,76 +67,86 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
   const altHref = target === "/projects" ? copy.altHref : `${copy.altHref}?next=${encodeURIComponent(target)}`;
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">
-      <h1 className="text-xl font-semibold tracking-tight">{copy.title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Your projects, versions and AI chats are saved to your account.</p>
+    <div className="w-full max-w-sm">
+      <Link
+        href="/"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> Back to home
+      </Link>
+      <form onSubmit={(e) => void submit(e)} className="w-full rounded-xl border bg-card p-6 shadow-sm">
+        <h1 className="text-xl font-semibold tracking-tight">{copy.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Your projects, versions and AI chats are saved to your account.
+        </p>
 
-      <div className="mt-5 space-y-3">
-        {mode === "register" && (
+        <div className="mt-5 space-y-3">
+          {mode === "register" && (
+            <div className="space-y-1">
+              <Label htmlFor="name">Name (optional)</Label>
+              <Input
+                id="name"
+                className="h-9"
+                autoComplete="name"
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+          )}
           <div className="space-y-1">
-            <Label htmlFor="name">Name (optional)</Label>
+            <Label htmlFor="email">Email</Label>
             <Input
-              id="name"
+              id="email"
+              type="email"
               className="h-9"
-              autoComplete="name"
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              required
+              autoComplete="email"
+              maxLength={254}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
           </div>
+          <div className="space-y-1">
+            <Label htmlFor="password">Password</Label>
+            <Input
+              id="password"
+              type="password"
+              className="h-9"
+              required
+              minLength={mode === "register" ? 8 : undefined}
+              maxLength={200}
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            {mode === "register" && <p className="text-xs text-muted-foreground">At least 8 characters.</p>}
+          </div>
+        </div>
+
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
+          </p>
         )}
-        <div className="space-y-1">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            className="h-9"
-            required
-            autoComplete="email"
-            maxLength={254}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            type="password"
-            className="h-9"
-            required
-            minLength={mode === "register" ? 8 : undefined}
-            maxLength={200}
-            autoComplete={mode === "register" ? "new-password" : "current-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {mode === "register" && <p className="text-xs text-muted-foreground">At least 8 characters.</p>}
-        </div>
-      </div>
 
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {error}
+        <Button type="submit" className="mt-5 w-full" disabled={busy}>
+          {busy && <Loader2 className="animate-spin" />} {copy.action}
+        </Button>
+
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          {copy.alt}{" "}
+          <Link href={altHref} className="font-medium text-primary hover:underline">
+            {copy.altLink}
+          </Link>
         </p>
-      )}
-
-      <Button type="submit" className="mt-5 w-full" disabled={busy}>
-        {busy && <Loader2 className="animate-spin" />} {copy.action}
-      </Button>
-
-      <p className="mt-4 text-center text-sm text-muted-foreground">
-        {copy.alt}{" "}
-        <Link href={altHref} className="font-medium text-primary hover:underline">
-          {copy.altLink}
-        </Link>
-      </p>
-      <p className="mt-2 text-center text-xs text-muted-foreground">
-        Or{" "}
-        <Link href="/try" className="hover:underline">
-          try the editor without an account
-        </Link>
-      </p>
-    </form>
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          Or{" "}
+          <Link href="/try" className="hover:underline">
+            try the editor without an account
+          </Link>
+        </p>
+      </form>
+    </div>
   );
 }
