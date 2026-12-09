@@ -1,0 +1,926 @@
+{
+  "summary": {
+    "provider": "mock",
+    "model": "mock-rules-v1",
+    "cases": 35,
+    "validity": 60,
+    "firstTryValidity": 60,
+    "accuracy": 42.9,
+    "checkAccuracy": 67.3,
+    "avgAttempts": 1,
+    "avgMs": 7,
+    "inputTokens": 0,
+    "outputTokens": 0
+  },
+  "results": [
+    {
+      "id": "starter-add-columns",
+      "prompt": "Add phone and avatar_url to users",
+      "ms": 22,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column users.phone|phone_number",
+          "pass": true
+        },
+        {
+          "label": "column users.avatar_url",
+          "pass": true
+        },
+        {
+          "label": "unchanged products",
+          "pass": true
+        },
+        {
+          "label": "op addColumn",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "starter-reviews-table",
+      "prompt": "Add a reviews table with rating and body, linked to products and users",
+      "ms": 17,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table reviews",
+          "pass": true
+        },
+        {
+          "label": "column reviews.rating",
+          "pass": true
+        },
+        {
+          "label": "column reviews.body",
+          "pass": true
+        },
+        {
+          "label": "relation reviews.*->products",
+          "pass": false
+        },
+        {
+          "label": "relation reviews.*->users",
+          "pass": false
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "starter-has-many",
+      "prompt": "Users have many addresses",
+      "ms": 16,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table addresses",
+          "pass": true
+        },
+        {
+          "label": "relation addresses.*->users",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "starter-rename-table",
+      "prompt": "Rename products to items",
+      "ms": 15,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table items",
+          "pass": true
+        },
+        {
+          "label": "no table products",
+          "pass": true
+        },
+        {
+          "label": "relation order_items.*->items",
+          "pass": true
+        },
+        {
+          "label": "op renameTable",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "starter-drop-table",
+      "prompt": "Drop the order_items table",
+      "ms": 15,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table orders",
+          "pass": true
+        },
+        {
+          "label": "table products",
+          "pass": true
+        },
+        {
+          "label": "no table order_items",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "starter-timestamps",
+      "prompt": "Add timestamps to every table",
+      "ms": 14,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column users.updated_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column products.created_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column products.updated_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column orders.updated_at:timestamp",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "starter-soft-delete",
+      "prompt": "Add soft delete to every table",
+      "ms": 14,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column users.deleted_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column products.deleted_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column orders.deleted_at:timestamp",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "starter-many-to-many",
+      "prompt": "Add categories; products and categories are many-to-many",
+      "ms": 14,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table categories",
+          "pass": true
+        },
+        {
+          "label": "junction products+categories",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "starter-index",
+      "prompt": "Add an index on orders.created_at",
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "index orders(created_at)",
+          "pass": false
+        },
+        {
+          "label": "unchanged users",
+          "pass": true
+        },
+        {
+          "label": "unchanged products",
+          "pass": true
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "starter-coupons",
+      "prompt": "Add a coupons table with a unique code, percent_off and expires_at",
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table coupons",
+          "pass": true
+        },
+        {
+          "label": "column coupons.code",
+          "pass": false
+        },
+        {
+          "label": "column coupons.percent_off",
+          "pass": true
+        },
+        {
+          "label": "column coupons.expires_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "index !coupons(code)",
+          "pass": false
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "starter-enum-column",
+      "prompt": "Add a category enum with values electronics, books and clothing, and a category column on products that uses it",
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column products.category:enum",
+          "pass": false
+        },
+        {
+          "label": "enum value *:electronics",
+          "pass": false
+        },
+        {
+          "label": "enum value *:books",
+          "pass": false
+        },
+        {
+          "label": "enum value *:clothing",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "starter-focus-users",
+      "prompt": "Add a phone number",
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column users.phone|phone_number",
+          "pass": false
+        },
+        {
+          "label": "unchanged products",
+          "pass": true
+        },
+        {
+          "label": "unchanged orders",
+          "pass": true
+        },
+        {
+          "label": "unchanged order_items",
+          "pass": true
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "starter-focus-orders",
+      "prompt": "Add a notes column",
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column orders.notes",
+          "pass": false
+        },
+        {
+          "label": "unchanged users",
+          "pass": true
+        },
+        {
+          "label": "unchanged products",
+          "pass": true
+        },
+        {
+          "label": "unchanged order_items",
+          "pass": true
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "empty-blog",
+      "prompt": "Build a blog with posts, comments and tags",
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table posts",
+          "pass": true
+        },
+        {
+          "label": "table comments",
+          "pass": true
+        },
+        {
+          "label": "table tags",
+          "pass": true
+        },
+        {
+          "label": "relation comments.*->posts",
+          "pass": true
+        },
+        {
+          "label": "junction posts+tags",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "empty-todo",
+      "prompt": "Create a todo app with users, lists and todos. Each list belongs to a user and has many todos.",
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table users",
+          "pass": false
+        },
+        {
+          "label": "table lists",
+          "pass": false
+        },
+        {
+          "label": "table todos",
+          "pass": true
+        },
+        {
+          "label": "relation lists.*->users",
+          "pass": false
+        },
+        {
+          "label": "relation todos.*->lists",
+          "pass": false
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "empty-events",
+      "prompt": "I need a table for events with title, starts_at, ends_at and location",
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table events",
+          "pass": true
+        },
+        {
+          "label": "column events.title",
+          "pass": true
+        },
+        {
+          "label": "column events.starts_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column events.ends_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column events.location",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "blog-likes",
+      "prompt": "Add a likes table so users can like posts",
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table likes|post_likes",
+          "pass": false
+        },
+        {
+          "label": "relation likes|post_likes.*->users",
+          "pass": false
+        },
+        {
+          "label": "relation likes|post_likes.*->posts",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "blog-rename-column",
+      "prompt": "Rename the bio column on users to about",
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column users.about",
+          "pass": false
+        },
+        {
+          "label": "no column users.bio",
+          "pass": false
+        },
+        {
+          "label": "op renameColumn",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "blog-drop-column",
+      "prompt": "Remove the excerpt column from posts",
+      "ms": 7,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column posts.body",
+          "pass": true
+        },
+        {
+          "label": "column posts.title",
+          "pass": true
+        },
+        {
+          "label": "no column posts.excerpt",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "blog-enum-value",
+      "prompt": "Add an unlisted value to the post status enum",
+      "ms": 7,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "enum value post_status:unlisted",
+          "pass": false
+        },
+        {
+          "label": "unchanged users",
+          "pass": true
+        },
+        {
+          "label": "unchanged comments",
+          "pass": true
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "blog-view-count",
+      "prompt": "Add view_count to posts as an integer defaulting to 0",
+      "ms": 6,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column posts.view_count:int|bigint",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "saas-feature-flags",
+      "prompt": "Add a feature_flags table per organization with key and enabled",
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table feature_flags",
+          "pass": false
+        },
+        {
+          "label": "column feature_flags.key",
+          "pass": false
+        },
+        {
+          "label": "column feature_flags.enabled:boolean",
+          "pass": false
+        },
+        {
+          "label": "relation feature_flags.*->organizations",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "saas-api-key-creator",
+      "prompt": "Track which user created each API key",
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "relation api_keys.*->users",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "saas-trial",
+      "prompt": "Add a trial_ends_at timestamp to subscriptions",
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column subscriptions.trial_ends_at:timestamp",
+          "pass": false
+        },
+        {
+          "label": "unchanged organizations",
+          "pass": true
+        },
+        {
+          "label": "unchanged plans",
+          "pass": true
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "saas-drop-invitations",
+      "prompt": "We don't need invitations anymore, drop that table",
+      "ms": 10,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table memberships",
+          "pass": true
+        },
+        {
+          "label": "table organizations",
+          "pass": true
+        },
+        {
+          "label": "no table invitations",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "ecommerce-wishlist",
+      "prompt": "Add a wishlist: customers can save many products, and products can be on many wishlists",
+      "ms": 9,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table wishlists|wishlist|wishlist_items|wishlist_products|customer_wishlists",
+          "pass": false
+        },
+        {
+          "label": "junction customers+products",
+          "pass": true
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "ecommerce-weight",
+      "prompt": "Add a weight_grams column to product_variants",
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column product_variants.weight_grams",
+          "pass": true
+        },
+        {
+          "label": "unchanged products",
+          "pass": true
+        },
+        {
+          "label": "unchanged orders",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "ecommerce-unique-index",
+      "prompt": "Add a unique index on payments (provider, provider_ref)",
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "index !payments(provider,provider_ref)",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "ecommerce-drop-reviews",
+      "prompt": "Drop the reviews table",
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table products",
+          "pass": true
+        },
+        {
+          "label": "table customers",
+          "pass": true
+        },
+        {
+          "label": "no table reviews",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "crm-linkedin",
+      "prompt": "Add linkedin_url to contacts",
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column contacts.linkedin_url",
+          "pass": true
+        },
+        {
+          "label": "unchanged companies",
+          "pass": true
+        },
+        {
+          "label": "unchanged deals",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "crm-lost-reason",
+      "prompt": "Add a lost_reason text field to deals",
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column deals.lost_reason",
+          "pass": false
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "crm-pipelines",
+      "prompt": "Add a pipelines table with a name; every deal belongs to a pipeline",
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table pipelines",
+          "pass": true
+        },
+        {
+          "label": "column pipelines.name",
+          "pass": true
+        },
+        {
+          "label": "relation deals.*->pipelines",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "booking-reviews",
+      "prompt": "Add a reviews table where customers rate a booking from 1 to 5 with an optional comment",
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table reviews|booking_reviews",
+          "pass": false
+        },
+        {
+          "label": "relation reviews|booking_reviews.*->bookings",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "booking-rename-staff",
+      "prompt": "Rename the staff table to employees",
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table employees",
+          "pass": true
+        },
+        {
+          "label": "no table staff",
+          "pass": true
+        },
+        {
+          "label": "relation bookings.*->employees",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "booking-cancelled-at",
+      "prompt": "Add a cancelled_at timestamp to bookings",
+      "ms": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column bookings.cancelled_at:timestamp",
+          "pass": false
+        },
+        {
+          "label": "unchanged customers",
+          "pass": true
+        },
+        {
+          "label": "unchanged services",
+          "pass": true
+        }
+      ],
+      "pass": false
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+[
+  {
+    "id": "starter-add-columns",
+    "base": "starter",
+    "prompt": "Add phone and avatar_url to users",
+    "expect": {
+      "columns": ["users.phone|phone_number", "users.avatar_url"],
+      "unchanged": ["products"],
+      "ops": ["addColumn"]
+    }
+  },
+  {
+    "id": "starter-reviews-table",
+    "base": "starter",
+    "prompt": "Add a reviews table with rating and body, linked to products and users",
+    "expect": {
+      "tables": ["reviews"],
+      "columns": ["reviews.rating", "reviews.body"],
+      "relations": ["reviews.*->products", "reviews.*->users"]
+    }
+  },
+  {
+    "id": "starter-has-many",
+    "base": "starter",
+    "prompt": "Users have many addresses",
+    "expect": { "tables": ["addresses"], "relations": ["addresses.*->users"] }
+  },
+  {
+    "id": "starter-rename-table",
+    "base": "starter",
+    "prompt": "Rename products to items",
+    "expect": {
+      "tables": ["items"],
+      "absentTables": ["products"],
+      "relations": ["order_items.*->items"],
+      "ops": ["renameTable"]
+    }
+  },
+  {
+    "id": "starter-drop-table",
+    "base": "starter",
+    "prompt": "Drop the order_items table",
+    "expect": { "absentTables": ["order_items"], "tables": ["orders", "products"] }
+  },
+  {
+    "id": "starter-timestamps",
+    "base": "starter",
+    "prompt": "Add timestamps to every table",
+    "expect": {
+      "columns": [
+        "users.updated_at:timestamp",
+        "products.created_at:timestamp",
+        "products.updated_at:timestamp",
+        "orders.updated_at:timestamp"
+      ]
+    }
+  },
+  {
+    "id": "starter-soft-delete",
+    "base": "starter",
+    "prompt": "Add soft delete to every table",
+    "expect": {
+      "columns": ["users.deleted_at:timestamp", "products.deleted_at:timestamp", "orders.deleted_at:timestamp"]
+    }
+  },
+  {
+    "id": "starter-many-to-many",
+    "base": "starter",
+    "prompt": "Add categories; products and categories are many-to-many",
+    "expect": { "tables": ["categories"], "junctions": ["products+categories"] }
+  },
+  {
+    "id": "starter-index",
+    "base": "starter",
+    "prompt": "Add an index on orders.created_at",
+    "expect": { "indexes": ["orders(created_at)"], "unchanged": ["users", "products"] }
+  },
+  {
+    "id": "starter-coupons",
+    "base": "starter",
+    "prompt": "Add a coupons table with a unique code, percent_off and expires_at",
+    "expect": {
+      "tables": ["coupons"],
+      "columns": ["coupons.code", "coupons.percent_off", "coupons.expires_at:timestamp"],
+      "indexes": ["!coupons(code)"]
+    }
+  },
+  {
+    "id": "starter-enum-column",
+    "base": "starter",
+    "prompt": "Add a category enum with values electronics, books and clothing, and a category column on products that uses it",
+    "expect": { "enumValues": ["*:electronics", "*:books", "*:clothing"], "columns": ["products.category:enum"] }
+  },
+  {
+    "id": "starter-focus-users",
+    "base": "starter",
+    "focus": "users",
+    "prompt": "Add a phone number",
+    "expect": { "columns": ["users.phone|phone_number"], "unchanged": ["products", "orders", "order_items"] }
+  },
+  {
+    "id": "starter-focus-orders",
+    "base": "starter",
+    "focus": "orders",
+    "prompt": "Add a notes column",
+    "expect": { "columns": ["orders.notes"], "unchanged": ["users", "products", "order_items"] }
+  },
+  {
+    "id": "empty-blog",
+    "base": "empty",
+    "prompt": "Build a blog with posts, comments and tags",
+    "expect": {
+      "tables": ["posts", "comments", "tags"],
+      "relations": ["comments.*->posts"],
+      "junctions": ["posts+tags"]
+    }
+  },
+  {
+    "id": "empty-todo",
+    "base": "empty",
+    "prompt": "Create a todo app with users, lists and todos. Each list belongs to a user and has many todos.",
+    "expect": { "tables": ["users", "lists", "todos"], "relations": ["lists.*->users", "todos.*->lists"] }
+  },
+  {
+    "id": "empty-events",
+    "base": "empty",
+    "prompt": "I need a table for events with title, starts_at, ends_at and location",
+    "expect": {
+      "tables": ["events"],
+      "columns": ["events.title", "events.starts_at:timestamp", "events.ends_at:timestamp", "events.location"]
+    }
+  },
+  {
+    "id": "blog-likes",
+    "base": "blog",
+    "prompt": "Add a likes table so users can like posts",
+    "expect": {
+      "tables": ["likes|post_likes"],
+      "relations": ["likes|post_likes.*->users", "likes|post_likes.*->posts"]
+    }
+  },
+  {
+    "id": "blog-rename-column",
+    "base": "blog",
+    "prompt": "Rename the bio column on users to about",
+    "expect": { "columns": ["users.about"], "absentColumns": ["users.bio"], "ops": ["renameColumn"] }
+  },
+  {
+    "id": "blog-drop-column",
+    "base": "blog",
+    "prompt": "Remove the excerpt column from posts",
+    "expect": { "absentColumns": ["posts.excerpt"], "columns": ["posts.body", "posts.title"] }
+  },
+  {
+    "id": "blog-enum-value",
+    "base": "blog",
+    "prompt": "Add an unlisted value to the post status enum",
+    "expect": { "enumValues": ["post_status:unlisted"], "unchanged": ["users", "comments"] }
+  },
+  {
+    "id": "blog-view-count",
+    "base": "blog",
+    "prompt": "Add view_count to posts as an integer defaulting to 0",
+    "expect": { "columns": ["posts.view_count:int|bigint"] }
+  },
+  {
+    "id": "saas-feature-flags",
+    "base": "saas",
+    "prompt": "Add a feature_flags table per organization with key and enabled",
+    "expect": {
+      "tables": ["feature_flags"],
+      "columns": ["feature_flags.key", "feature_flags.enabled:boolean"],
+      "relations": ["feature_flags.*->organizations"]
+    }
+  },
+  {
+    "id": "saas-api-key-creator",
+    "base": "saas",
+    "prompt": "Track which user created each API key",
+    "expect": { "relations": ["api_keys.*->users"] }
+  },
+  {
+    "id": "saas-trial",
+    "base": "saas",
+    "prompt": "Add a trial_ends_at timestamp to subscriptions",
+    "expect": { "columns": ["subscriptions.trial_ends_at:timestamp"], "unchanged": ["organizations", "plans"] }
+  },
+  {
+    "id": "saas-drop-invitations",
+    "base": "saas",
+    "prompt": "We don't need invitations anymore, drop that table",
+    "expect": { "absentTables": ["invitations"], "tables": ["memberships", "organizations"] }
+  },
+  {
+    "id": "ecommerce-wishlist",
+    "base": "ecommerce",
+    "prompt": "Add a wishlist: customers can save many products, and products can be on many wishlists",
+    "expect": {
+      "tables": ["wishlists|wishlist|wishlist_items|wishlist_products|customer_wishlists"],
+      "junctions": ["customers+products"]
+    }
+  },
+  {
+    "id": "ecommerce-weight",
+    "base": "ecommerce",
+    "prompt": "Add a weight_grams column to product_variants",
+    "expect": { "columns": ["product_variants.weight_grams"], "unchanged": ["products", "orders"] }
+  },
+  {
+    "id": "ecommerce-unique-index",
+    "base": "ecommerce",
+    "prompt": "Add a unique index on payments (provider, provider_ref)",
+    "expect": { "indexes": ["!payments(provider,provider_ref)"] }
+  },
+  {
+    "id": "ecommerce-drop-reviews",
+    "base": "ecommerce",
+    "prompt": "Drop the reviews table",
+    "expect": { "absentTables": ["reviews"], "tables": ["products", "customers"] }
+  },
+  {
+    "id": "crm-linkedin",
+    "base": "crm",
+    "prompt": "Add linkedin_url to contacts",
+    "expect": { "columns": ["contacts.linkedin_url"], "unchanged": ["companies", "deals"] }
+  },
+  {
+    "id": "crm-lost-reason",
+    "base": "crm",
+    "prompt": "Add a lost_reason text field to deals",
+    "expect": { "columns": ["deals.lost_reason"] }
+  },
+  {
+    "id": "crm-pipelines",
+    "base": "crm",
+    "prompt": "Add a pipelines table with a name; every deal belongs to a pipeline",
+    "expect": { "tables": ["pipelines"], "columns": ["pipelines.name"], "relations": ["deals.*->pipelines"] }
+  },
+  {
+    "id": "booking-reviews",
+    "base": "booking",
+    "prompt": "Add a reviews table where customers rate a booking from 1 to 5 with an optional comment",
+    "expect": { "tables": ["reviews|booking_reviews"], "relations": ["reviews|booking_reviews.*->bookings"] }
+  },
+  {
+    "id": "booking-rename-staff",
+    "base": "booking",
+    "prompt": "Rename the staff table to employees",
+    "expect": { "tables": ["employees"], "absentTables": ["staff"], "relations": ["bookings.*->employees"] }
+  },
+  {
+    "id": "booking-cancelled-at",
+    "base": "booking",
+    "prompt": "Add a cancelled_at timestamp to bookings",
+    "expect": { "columns": ["bookings.cancelled_at:timestamp"], "unchanged": ["customers", "services"] }
+  }
+]
