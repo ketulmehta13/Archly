@@ -19,6 +19,7 @@ import { useWorkspace } from "@/stores/workspace";
 import { SchemaCanvas } from "./canvas/schema-canvas";
 import { ChatPanel } from "./chat/chat-panel";
 import { ImportDialog } from "./io/import-dialog";
+import { SeedDialog } from "./io/seed-dialog";
 import { applyTemplate, TemplatesDialog } from "./io/templates-dialog";
 import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
@@ -182,6 +183,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
         <DeleteConfirm />
         <ImportDialog />
         <TemplatesDialog />
+        <SeedDialog />
         <Toaster theme={dark ? "dark" : "light"} position="bottom-center" richColors closeButton />
       </TooltipProvider>
     </ReactFlowProvider>

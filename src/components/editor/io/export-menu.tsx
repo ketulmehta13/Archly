@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, LayoutTemplate, Upload } from "lucide-react";
+import { Dices, Download, LayoutTemplate, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ const item =
 export function ExportMenu() {
   const setImportOpen = useUi((s) => s.setImportOpen);
   const openTemplates = useUi((s) => s.openTemplates);
+  const setSeedOpen = useUi((s) => s.setSeedOpen);
 
   const download = (format: (typeof EXPORT_FORMATS)[number]) => {
     const { schema, projectName } = useWorkspace.getState();
@@ -76,6 +77,12 @@ export function ExportMenu() {
           <DropdownMenu.Item className={item} onSelect={() => void downloadDiagram("svg")}>
             Diagram (SVG)
             <span className="font-mono text-[11px] text-muted-foreground">.svg</span>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={item} onSelect={() => setSeedOpen(true)}>
+            <span className="flex items-center gap-2">
+              <Dices className="size-4" /> Seed data…
+            </span>
+            <span className="font-mono text-[11px] text-muted-foreground">.sql .json</span>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
           <DropdownMenu.Item className={item} onSelect={() => setImportOpen(true)}>

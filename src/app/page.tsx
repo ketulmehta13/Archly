@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Code2,
   DatabaseZap,
+  Dices,
   FileInput,
   GitCompareArrows,
   History,
@@ -85,6 +86,11 @@ const FEATURES = [
     icon: DatabaseZap,
     title: "Ask the schema",
     body: "Ask a question in plain English and get a read-only SQL query that is checked against your real tables and columns.",
+  },
+  {
+    icon: Dices,
+    title: "Seed data in one click",
+    body: "Realistic rows that respect your keys, enums and lengths, as SQL inserts or JSON, ordered so they load cleanly.",
   },
 ];
 

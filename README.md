@@ -69,6 +69,10 @@ Five starter schemas: **SaaS multi-tenant**, **e-commerce**, **CRM**, **blog** a
 
 Switch the chat to **Ask SQL** and ask a question in plain English ("how many orders does each user have?"). `POST /api/ai/ask` returns one SQL query written against the current schema with a short explanation. The answer is checked before you see it (`src/core/query/check.ts`): a single read-only `SELECT`/`WITH` statement, and every table and qualified column must exist (with "did you mean" hints fed back to the model on retry). Queries are never executed. Rate-limited like drafting.
 
+## Seed data
+
+**Export → Seed data…** generates realistic fake rows for every table (`src/core/seed/`, pure and deterministic: the same schema and seed give the same rows; **Shuffle** picks another seed). Values follow column names and types (emails, names, prices, slugs, enums, timestamps with `updated_at` after `created_at`…), foreign keys point at generated parent rows, unique and composite keys are respected, nullable columns are sometimes `NULL`, and string lengths are honoured. Tables are ordered parents first so the multi-row `INSERT`s run top to bottom; download as `.sql` or `.json`. Tests check every template in both dialects for FK, uniqueness, enum and NOT NULL integrity.
+
 ## Schema linter
 
 The **Lint** tab reviews the schema as you edit (`src/core/lint/`, pure and tested). Warnings: tables without a primary key, foreign keys with no index that leads with them, and names that break the schema's majority style (snake_case vs camelCase). Suggestions: redundant indexes, tables without `created_at`, nullable `slug`/`status`/`title` columns, mixed singular/plural table names, repeating groups (`phone1`, `phone2`) and lists stored as text (`tag_ids`). Safe fixes (indexes, timestamps) apply in one undoable step; **Fix with AI** sends a precise request to the chat so the change arrives as a draft you review.
