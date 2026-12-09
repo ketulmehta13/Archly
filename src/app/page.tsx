@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   Code2,
+  DatabaseZap,
   FileInput,
   GitCompareArrows,
   History,
@@ -79,6 +80,11 @@ const FEATURES = [
     icon: Stethoscope,
     title: "A schema linter",
     body: "Unindexed foreign keys, missing keys and timestamps, naming drift and repeating groups, with one-click safe fixes or a fix drafted by AI.",
+  },
+  {
+    icon: DatabaseZap,
+    title: "Ask the schema",
+    body: "Ask a question in plain English and get a read-only SQL query that is checked against your real tables and columns.",
   },
 ];
 

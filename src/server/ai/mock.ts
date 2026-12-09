@@ -1,8 +1,8 @@
 import { dropColumnOps, dropTableOps, typeToInput } from "@/core/ops/builders";
 import type { ColumnSpec, ColumnTypeInput, Op } from "@/core/ops/types";
 import { junctionInfo } from "@/core/schema/cardinality";
-import { sameName, singularize } from "@/core/schema/naming";
-import type { Schema } from "@/core/schema/types";
+import { isReservedWord, sameName, singularize } from "@/core/schema/naming";
+import type { Schema, Table } from "@/core/schema/types";
 import type { AiProvider, CompletionRequest } from "./types";
 
 /**
@@ -350,11 +350,102 @@ export function mockDraft(schema: Schema, request: string): { reply: string; ops
   };
 }
 
+/**
+ * Offline "Ask the schema": finds the tables named in the question, joins the
+ * first two along their relation, and handles counts and "latest".
+ */
+export function mockAsk(schema: Schema, question: string): { sql: string; explanation: string } {
+  if (schema.tables.length === 0) return { sql: "SELECT 1;", explanation: "The schema has no tables yet." };
+  const quote = (name: string) =>
+    /^[a-z_][a-z0-9_]*$/.test(name) && !isReservedWord(name)
+      ? name
+      : schema.dialect === "mysql"
+        ? `\`${name}\``
+        : `"${name}"`;
+  const words = question.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const terms = [...words.slice(0, -1).map((w, i) => `${w}_${words[i + 1]}`), ...words];
+  const mentioned: Table[] = [];
+  for (const w of terms)
+    for (const t of schema.tables)
+      if (!mentioned.includes(t) && [w, pluralize(w), singularize(w)].some((c) => sameName(t.name, c)))
+        mentioned.push(t);
+  // Keep the order the tables appear in the question.
+  mentioned.sort(
+    (a, b) => question.toLowerCase().indexOf(singularize(a.name)) - question.toLowerCase().indexOf(singularize(b.name)),
+  );
+
+  const main = mentioned[0] ?? schema.tables[0]!;
+  const unmatched =
+    mentioned.length === 0
+      ? " No table in the question matched, so this uses the first table. The mock AI only matches table names; set an API key for real answers."
+      : "";
+  const other = mentioned[1];
+  const col = (t: Table, id: string | undefined) => t.columns.find((c) => c.id === id)?.name ?? "id";
+  const pk = (t: Table) => col(t, t.primaryKey[0]);
+  const label = (t: Table) => t.columns.find((c) => /^(name|title|email|username|slug)$/.test(c.name))?.name;
+  const counting = /\b(how many|count|number of)\b/i.test(question);
+  const latest = /\b(latest|recent|newest|last)\b/i.test(question) && main.columns.some((c) => c.name === "created_at");
+  const rel = other
+    ? schema.relations.find(
+        (r) =>
+          (r.from.tableId === main.id && r.to.tableId === other.id) ||
+          (r.from.tableId === other.id && r.to.tableId === main.id),
+      )
+    : undefined;
+  const a = main.name[0]!;
+  const b = other && other.name[0] === a ? `${other.name[0]}2` : (other?.name[0] ?? "b");
+
+  if (other && rel) {
+    const alias = (id: string) => (id === main.id ? a : b);
+    const fromT = rel.from.tableId === main.id ? main : other;
+    const toT = rel.from.tableId === main.id ? other : main;
+    const on = `${alias(fromT.id)}.${quote(col(fromT, rel.from.columnIds[0]))} = ${alias(toT.id)}.${quote(col(toT, rel.to.columnIds[0]))}`;
+    const otherCols = [`${b}.${quote(pk(other))}`, ...(label(other) ? [`${b}.${quote(label(other)!)}`] : [])];
+    if (counting) {
+      const total = `${main.name}_count`;
+      return {
+        sql: [
+          `SELECT ${otherCols.join(", ")}, COUNT(${a}.${quote(pk(main))}) AS ${quote(total)}`,
+          `FROM ${quote(other.name)} ${b}`,
+          `LEFT JOIN ${quote(main.name)} ${a} ON ${on}`,
+          `GROUP BY ${otherCols.join(", ")}`,
+          `ORDER BY ${quote(total)} DESC`,
+          "LIMIT 20;",
+        ].join("\n"),
+        explanation: `Counts ${main.name} for each ${singularize(other.name)}, joined along ${rel.name}. (Mock AI)`,
+      };
+    }
+    return {
+      sql: [
+        `SELECT ${a}.*, ${otherCols.at(-1)!}`,
+        `FROM ${quote(main.name)} ${a}`,
+        `JOIN ${quote(other.name)} ${b} ON ${on}`,
+        ...(latest ? [`ORDER BY ${a}.created_at DESC`] : []),
+        "LIMIT 50;",
+      ].join("\n"),
+      explanation: `Lists ${main.name} with their ${singularize(other.name)}, joined along ${rel.name}. (Mock AI)`,
+    };
+  }
+  if (counting)
+    return {
+      sql: `SELECT COUNT(*) AS total\nFROM ${quote(main.name)};`,
+      explanation: `Counts the rows in ${main.name}.${unmatched || " (Mock AI)"}`,
+    };
+  return {
+    sql: [`SELECT *`, `FROM ${quote(main.name)}`, ...(latest ? ["ORDER BY created_at DESC"] : []), "LIMIT 50;"].join(
+      "\n",
+    ),
+    explanation: `${latest ? "The most recent" : "Rows from"} ${main.name}. The mock AI only matches table names; set an API key for real answers.`,
+  };
+}
+
 export function createMockProvider(): AiProvider {
   return {
     name: "mock",
     model: "mock-rules-v1",
     complete(req: CompletionRequest): Promise<string> {
+      if (req.context.task === "ask")
+        return Promise.resolve(JSON.stringify(mockAsk(req.context.schema, req.context.request)));
       return Promise.resolve(JSON.stringify(mockDraft(req.context.schema, req.context.request)));
     },
   };

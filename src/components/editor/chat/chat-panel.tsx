@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { useChat } from "@/stores/chat";
 import type { ChatMessage } from "@/stores/chat";
 import { useWorkspace } from "@/stores/workspace";
+import { useUi } from "@/stores/ui";
+import { AskPanel } from "./ask-panel";
 import { DraftCard } from "./draft-card";
 
 const SUGGESTIONS = [
@@ -53,6 +55,8 @@ export function ChatPanel() {
   const sending = useChat((s) => s.sending);
   const send = useChat((s) => s.send);
   const clear = useChat((s) => s.clear);
+  const mode = useUi((s) => s.chatMode);
+  const setMode = useUi((s) => s.setChatMode);
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -65,7 +69,10 @@ export function ChatPanel() {
   const focus = selectedTable && unscoped !== selectedTable ? selectedTable : undefined;
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+    listRef.current?.scrollTo({
+      top: listRef.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [messages.length, sending]);
 
   const submit = (value = text, scope = focus) => {
@@ -79,7 +86,29 @@ export function ChatPanel() {
     <div className="flex h-full flex-col">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
         <Sparkles className="size-4 text-primary" aria-hidden />
-        <h2 className="text-sm font-semibold">Draft with AI</h2>
+        <h2 className="sr-only">AI assistant</h2>
+        <div role="tablist" aria-label="AI mode" className="flex rounded-md bg-muted p-0.5 text-xs font-medium">
+          {(
+            [
+              ["draft", "Draft changes"],
+              ["ask", "Ask SQL"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={mode === id}
+              onClick={() => setMode(id)}
+              className={cn(
+                "rounded px-2 py-1 transition-colors",
+                mode === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {mock && (
           <span
             className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase"
@@ -89,7 +118,7 @@ export function ChatPanel() {
           </span>
         )}
         <div className="ml-auto">
-          {messages.length > 0 && (
+          {mode === "draft" && messages.length > 0 && (
             <Tooltip content="Clear conversation">
               <Button variant="ghost" size="icon-sm" aria-label="Clear conversation" onClick={clear}>
                 <Trash2 />
@@ -99,109 +128,122 @@ export function ChatPanel() {
         </div>
       </div>
 
-      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4" aria-live="polite">
-        {messages.length === 0 && (
-          <div className="text-sm text-muted-foreground">
-            <p>
-              Describe what you need in plain English. The AI proposes changes; nothing touches your schema until you
-              apply them.
-            </p>
-            <div className="mt-4 flex flex-col gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => submit(s, undefined)}
-                  className="rounded-lg border bg-background px-3 py-2 text-left text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-muted"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {messages.map((m) => (
-          <Message key={m.id} m={m} />
-        ))}
-        {sending && (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden /> Drafting changes…
-          </p>
-        )}
-      </div>
-
-      <form
-        className="shrink-0 border-t p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        {selectedTable && (
-          <div className="mb-2 flex items-center gap-1.5 text-xs">
-            {focus ? (
-              <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-primary/40 bg-primary/5 py-0.5 pr-0.5 pl-1.5 text-primary">
-                <Crosshair className="size-3 shrink-0" aria-hidden />
-                <span className="truncate">
-                  Only <span className="font-mono">{focus}</span>
-                </span>
-                <button
-                  type="button"
-                  aria-label="Edit the whole schema instead"
-                  title="Edit the whole schema instead"
-                  onClick={() => setUnscoped(focus)}
-                  className="rounded p-0.5 hover:bg-primary/10"
-                >
-                  <X className="size-3" />
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setUnscoped(null)}
-                className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-0.5 text-muted-foreground hover:border-primary/50 hover:text-foreground"
-              >
-                <Crosshair className="size-3" aria-hidden /> Limit to <span className="font-mono">{selectedTable}</span>
-              </button>
-            )}
-          </div>
-        )}
-        <div className="relative">
-          <textarea
-            ref={inputRef}
-            aria-label="Describe a schema change"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            maxLength={2000}
-            rows={3}
-            placeholder={
-              focus ? `e.g. Add a status column to ${focus}` : "e.g. Add a reviews table linked to products and users"
-            }
-            className={cn(
-              "w-full resize-none rounded-lg border border-input bg-background px-3 py-2 pr-11 text-sm outline-none",
-              "placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
-            )}
-          />
-          <Button
-            type="submit"
-            size="icon-sm"
-            aria-label="Send"
-            disabled={!text.trim() || sending}
-            className="absolute right-2 bottom-2.5"
+      {mode === "ask" ? (
+        <AskPanel />
+      ) : (
+        <>
+          <div
+            ref={listRef}
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4"
+            aria-live="polite"
           >
-            <ArrowUp />
-          </Button>
-        </div>
-        <p className="mt-1.5 text-[11px] text-muted-foreground">
-          <Kbd>Enter</Kbd> to send · <Kbd>Shift</Kbd> <Kbd>Enter</Kbd> for a new line
-        </p>
-      </form>
+            {messages.length === 0 && (
+              <div className="text-sm text-muted-foreground">
+                <p>
+                  Describe what you need in plain English. The AI proposes changes; nothing touches your schema until
+                  you apply them.
+                </p>
+                <div className="mt-4 flex flex-col gap-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => submit(s, undefined)}
+                      className="rounded-lg border bg-background px-3 py-2 text-left text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-muted"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {messages.map((m) => (
+              <Message key={m.id} m={m} />
+            ))}
+            {sending && (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin" aria-hidden /> Drafting changes…
+              </p>
+            )}
+          </div>
+
+          <form
+            className="shrink-0 border-t p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            {selectedTable && (
+              <div className="mb-2 flex items-center gap-1.5 text-xs">
+                {focus ? (
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-primary/40 bg-primary/5 py-0.5 pr-0.5 pl-1.5 text-primary">
+                    <Crosshair className="size-3 shrink-0" aria-hidden />
+                    <span className="truncate">
+                      Only <span className="font-mono">{focus}</span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Edit the whole schema instead"
+                      title="Edit the whole schema instead"
+                      onClick={() => setUnscoped(focus)}
+                      className="rounded p-0.5 hover:bg-primary/10"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setUnscoped(null)}
+                    className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-0.5 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                  >
+                    <Crosshair className="size-3" aria-hidden /> Limit to{" "}
+                    <span className="font-mono">{selectedTable}</span>
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="relative">
+              <textarea
+                ref={inputRef}
+                aria-label="Describe a schema change"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+                maxLength={2000}
+                rows={3}
+                placeholder={
+                  focus
+                    ? `e.g. Add a status column to ${focus}`
+                    : "e.g. Add a reviews table linked to products and users"
+                }
+                className={cn(
+                  "w-full resize-none rounded-lg border border-input bg-background px-3 py-2 pr-11 text-sm outline-none",
+                  "placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                )}
+              />
+              <Button
+                type="submit"
+                size="icon-sm"
+                aria-label="Send"
+                disabled={!text.trim() || sending}
+                className="absolute right-2 bottom-2.5"
+              >
+                <ArrowUp />
+              </Button>
+            </div>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
+              <Kbd>Enter</Kbd> to send · <Kbd>Shift</Kbd> <Kbd>Enter</Kbd> for a new line
+            </p>
+          </form>
+        </>
+      )}
     </div>
   );
 }

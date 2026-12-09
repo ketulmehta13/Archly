@@ -9,7 +9,10 @@ import type { AiProvider, CompletionRequest } from "./types";
 
 const ENDPOINT = "https://api.anthropic.com/v1/messages";
 export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
-const TOOL_NAME = "propose_schema_ops";
+const TOOLS = {
+  draft: { name: "propose_schema_ops", description: "Propose the reply and the list of schema ops for the user to review." },
+  ask: { name: "answer_with_sql", description: "Answer the question with one read-only SQL query and a short explanation." },
+} as const;
 
 interface AnthropicContentBlock {
   type: string;
@@ -23,6 +26,7 @@ export function createAnthropicProvider(apiKey: string, model = DEFAULT_ANTHROPI
     name: "anthropic",
     model,
     async complete(req: CompletionRequest): Promise<string> {
+      const tool = TOOLS[req.context.task ?? "draft"];
       const body = {
         model,
         max_tokens: 8192,
@@ -31,13 +35,9 @@ export function createAnthropicProvider(apiKey: string, model = DEFAULT_ANTHROPI
         system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
         messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
         tools: [
-          {
-            name: TOOL_NAME,
-            description: "Propose the reply and the list of schema ops for the user to review.",
-            input_schema: req.outputSchema,
-          },
+          { name: tool.name, description: tool.description, input_schema: req.outputSchema },
         ],
-        tool_choice: { type: "tool", name: TOOL_NAME },
+        tool_choice: { type: "tool", name: tool.name },
       };
 
       let res: Response;
@@ -72,8 +72,8 @@ export function createAnthropicProvider(apiKey: string, model = DEFAULT_ANTHROPI
           cachedTokens: data.usage.cache_read_input_tokens ?? 0,
         });
       const blocks = data.content ?? [];
-      const tool = blocks.find((b) => b.type === "tool_use" && b.name === TOOL_NAME);
-      if (tool) return JSON.stringify(tool.input ?? {});
+      const call = blocks.find((b) => b.type === "tool_use" && b.name === tool.name);
+      if (call) return JSON.stringify(call.input ?? {});
       const text = blocks
         .filter((b) => b.type === "text")
         .map((b) => b.text ?? "")

@@ -12,6 +12,9 @@ interface UiState {
   setInspectorOpen: (open: boolean) => void;
   chatOpen: boolean;
   setChatOpen: (open: boolean) => void;
+  /** Left panel mode: draft schema changes, or ask for SQL. */
+  chatMode: "draft" | "ask";
+  setChatMode: (mode: "draft" | "ask") => void;
   rightTab: RightTab;
   setRightTab: (tab: RightTab) => void;
   /** Version number the Code tab's migration view diffs against the current schema. */
@@ -33,6 +36,8 @@ export const useUi = create<UiState>()((set) => ({
   setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
   chatOpen: true,
   setChatOpen: (chatOpen) => set({ chatOpen }),
+  chatMode: "draft",
+  setChatMode: (chatMode) => set({ chatMode, chatOpen: true }),
   rightTab: "inspect",
   setRightTab: (rightTab) => set({ rightTab, inspectorOpen: true }),
   migrationFrom: null,

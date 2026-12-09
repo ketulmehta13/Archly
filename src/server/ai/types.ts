@@ -17,7 +17,7 @@ export interface CompletionRequest {
   /** JSON Schema of the expected output, for providers with structured output. */
   outputSchema: Record<string, unknown>;
   /** Structured view of the request. Only the offline mock provider reads it. */
-  context: { schema: Schema; request: string; attempt: number };
+  context: { schema: Schema; request: string; attempt: number; task?: "draft" | "ask" };
   signal?: AbortSignal;
   /** Called by providers that report token usage, once per completion. */
   onUsage?: (usage: TokenUsage) => void;

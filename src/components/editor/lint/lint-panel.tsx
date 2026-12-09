@@ -23,7 +23,7 @@ function IssueRow({ issue, busy }: { issue: LintIssue; busy: boolean }) {
   const warning = issue.severity === "warning";
 
   const askAi = () => {
-    useUi.getState().setChatOpen(true);
+    useUi.getState().setChatMode("draft");
     void useChat.getState().send(issue.aiPrompt);
   };
 
