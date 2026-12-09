@@ -4,15 +4,17 @@ import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import type { RightTab } from "@/stores/ui";
 import { selectHasUnsavedChanges, useWorkspace } from "@/stores/workspace";
+import { CodePanel } from "./code/code-panel";
 import { HistoryPanel } from "./history/history-panel";
 import { InspectorPanel } from "./inspector/inspector-panel";
 
 const TABS: { id: RightTab; label: string }[] = [
   { id: "inspect", label: "Inspect" },
+  { id: "code", label: "Code" },
   { id: "history", label: "History" },
 ];
 
-/** Right-hand panel: inspector and version history as tabs. */
+/** Right-hand panel: inspector, generated code and version history as tabs. */
 export function SidePanel() {
   const tab = useUi((s) => s.rightTab);
   const setTab = useUi((s) => s.setRightTab);
@@ -42,8 +44,9 @@ export function SidePanel() {
           </button>
         ))}
       </div>
-      <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+      <div role="tabpanel" className={cn("min-h-0 flex-1", tab === "code" ? "overflow-hidden" : "overflow-y-auto")}>
         {tab === "inspect" && <InspectorPanel />}
+        {tab === "code" && <CodePanel />}
         {tab === "history" && <HistoryPanel />}
       </div>
     </div>

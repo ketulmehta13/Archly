@@ -14,6 +14,11 @@ interface UiState {
   setChatOpen: (open: boolean) => void;
   rightTab: RightTab;
   setRightTab: (tab: RightTab) => void;
+  /** Version number the Code tab's migration view diffs against the current schema. */
+  migrationFrom: number | null;
+  showMigration: (from: number) => void;
+  importOpen: boolean;
+  setImportOpen: (open: boolean) => void;
 }
 
 export const useUi = create<UiState>()((set) => ({
@@ -25,4 +30,8 @@ export const useUi = create<UiState>()((set) => ({
   setChatOpen: (chatOpen) => set({ chatOpen }),
   rightTab: "inspect",
   setRightTab: (rightTab) => set({ rightTab, inspectorOpen: true }),
+  migrationFrom: null,
+  showMigration: (migrationFrom) => set({ migrationFrom, rightTab: "code", inspectorOpen: true }),
+  importOpen: false,
+  setImportOpen: (importOpen) => set({ importOpen }),
 }));

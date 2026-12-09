@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { selectCanRedo, selectCanUndo, useWorkspace } from "@/stores/workspace";
 import { CommitInput } from "./inspector/controls";
+import { ExportMenu } from "./io/export-menu";
 
 function ToolButton({
   label,
@@ -170,7 +171,8 @@ export function TopBar() {
       </ToolButton>
 
       <div className="ml-auto flex items-center gap-1">
-        <span className="hidden text-xs text-muted-foreground md:inline">Saved in this browser</span>
+        <span className="hidden text-xs text-muted-foreground xl:inline">Saved in this browser</span>
+        <ExportMenu />
         <ToolButton
           label="Toggle inspector"
           pressed={inspectorOpen}

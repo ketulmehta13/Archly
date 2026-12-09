@@ -1,6 +1,6 @@
 "use client";
 
-import { Flag, History, RotateCcw, Save, Sparkles, UserRound } from "lucide-react";
+import { FileCode2, Flag, History, RotateCcw, Save, Sparkles, Upload, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { summarizeDiff } from "@/core/ops/changes";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/fields";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/versions";
+import { useUi } from "@/stores/ui";
 import type { Version, VersionSource } from "@/lib/versions";
 import { selectHasUnsavedChanges, useWorkspace } from "@/stores/workspace";
 
@@ -16,11 +17,12 @@ const sourceIcon: Record<VersionSource, typeof Flag> = {
   ai: Sparkles,
   manual: UserRound,
   restore: RotateCcw,
-  import: Save,
+  import: Upload,
 };
 
 function VersionRow({ v, prev, current }: { v: Version; prev?: Version; current: boolean }) {
   const restore = useWorkspace((s) => s.restoreVersion);
+  const showMigration = useUi((s) => s.showMigration);
   const parts = useMemo(
     () => (prev ? summarizeDiff(prev.schema, v.schema).parts : []),
     [prev, v.schema],
@@ -58,17 +60,21 @@ function VersionRow({ v, prev, current }: { v: Version; prev?: Version; current:
           )}
         </div>
         {!current && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="opacity-70 group-hover:opacity-100"
-            onClick={() => {
-              restore(v.n);
-              toast.success(`Restored v${v.n}`, { description: "Press Ctrl+Z to undo." });
-            }}
-          >
-            <RotateCcw /> Restore
-          </Button>
+          <div className="flex shrink-0 flex-col items-end gap-0.5 opacity-70 group-hover:opacity-100">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                restore(v.n);
+                toast.success(`Restored v${v.n}`, { description: "Press Ctrl+Z to undo." });
+              }}
+            >
+              <RotateCcw /> Restore
+            </Button>
+            <Button size="sm" variant="ghost" title={`Migration SQL from v${v.n} to the current schema`} onClick={() => showMigration(v.n)}>
+              <FileCode2 /> Migration
+            </Button>
+          </div>
         )}
       </div>
     </li>

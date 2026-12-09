@@ -7,12 +7,13 @@ import { useIsDark } from "@/components/theme";
 import { ConfirmDialog, TooltipProvider } from "@/components/ui/overlays";
 import { dropTableOps } from "@/core/ops/builders";
 import { runOps } from "@/lib/run-ops";
-import { isTypingTarget } from "@/lib/utils";
 import { useChat } from "@/stores/chat";
+import { cn, isTypingTarget } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { SchemaCanvas } from "./canvas/schema-canvas";
 import { ChatPanel } from "./chat/chat-panel";
+import { ImportDialog } from "./io/import-dialog";
 import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
 
@@ -88,6 +89,7 @@ export function Editor() {
   const [hydrated, setHydrated] = useState(false);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const chatOpen = useUi((s) => s.chatOpen);
+  const rightTab = useUi((s) => s.rightTab);
   const dark = useIsDark();
   useShortcuts();
 
@@ -121,7 +123,11 @@ export function Editor() {
             {inspectorOpen && hydrated && (
               <aside
                 aria-label="Side panel"
-                className="w-[340px] shrink-0 border-l bg-card max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-10 max-lg:shadow-xl"
+                className={cn(
+                  "shrink-0 border-l bg-card transition-[width] duration-150",
+                  rightTab === "code" ? "w-[min(560px,45vw)]" : "w-[340px]",
+                  "max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-10 max-lg:shadow-xl",
+                )}
               >
                 <SidePanel />
               </aside>
@@ -129,6 +135,7 @@ export function Editor() {
           </div>
         </div>
         <DeleteConfirm />
+        <ImportDialog />
         <Toaster theme={dark ? "dark" : "light"} position="bottom-center" richColors closeButton />
       </TooltipProvider>
     </ReactFlowProvider>

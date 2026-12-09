@@ -64,6 +64,8 @@ export interface WorkspaceState {
   saveVersion: (label: string, source?: VersionSource, ops?: Op[]) => void;
   /** Restores a version as one undoable step and records it as a new version. */
   restoreVersion: (n: number) => void;
+  /** Replaces the whole schema (import) as one undoable step, records a version and re-lays out. */
+  replaceSchema: (schema: Schema, label: string, source?: VersionSource) => void;
 }
 
 /** Drops a selection whose entity no longer exists. */
@@ -175,6 +177,18 @@ export const useWorkspace = create<WorkspaceState>()(
           future: [],
           selection: validSelection(v.schema, selection),
           versions: appendVersion(versions, { schema: v.schema, label: `Restored v${n}: ${v.label}`, source: "restore" }),
+        });
+      },
+
+      replaceSchema: (next, label, source = "import") => {
+        const { schema, past, versions, layoutRequest } = get();
+        set({
+          schema: next,
+          past: [...past, { schema, label, ops: [] }].slice(-HISTORY_LIMIT),
+          future: [],
+          selection: null,
+          versions: appendVersion(versions, { schema: next, label, source }),
+          layoutRequest: layoutRequest + 1,
         });
       },
     }),
