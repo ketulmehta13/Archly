@@ -2,11 +2,271 @@
 
 **AI drafts your schema. You approve it.**
 
-DraftDB is an AI-powered database schema designer. Describe a change in plain
-English, review the AI's draft on an ERD canvas, and ship it as a real migration.
+[![CI](https://github.com/ketulmehta13/DraftDB/actions/workflows/ci.yml/badge.svg)](https://github.com/ketulmehta13/DraftDB/actions/workflows/ci.yml)
 
-> Under active development. A full README (architecture, setup, environment
-> variables, eval results) lands as the remaining phases are completed.
+DraftDB is an AI database schema designer. Describe a change in plain English, review the AI's draft on an ERD canvas, and ship it as a real migration: SQL, Prisma or a GitHub pull request.
+
+<!-- Screenshot placeholder: replace with docs/screenshots/editor.png (editor with a draft in review mode). -->
+> 📸 *Screenshot: the editor with an AI draft in review mode (`docs/screenshots/editor.png`).*
+
+## The problem
+
+Designing a schema with an LLM usually means pasting DDL into a chat and getting a whole new schema back. That makes it hard to see what changed, easy to lose an index or a foreign key, and impossible to trust as a migration. Visual ERD tools have the opposite problem: every change is manual.
+
+DraftDB keeps the schema as structured data and has the AI propose **small, typed edits (ops)** against it. Each op is validated by the same engine as a manual edit, previewed as a diff on the canvas, and applied only when you approve it. The result is always a valid schema with a version history, a precise migration and nothing silently rewritten.
+
+## Features
+
+- **AI drafting with review.** Plain-English requests become validated ops. Invalid drafts are sent back to the model with the exact errors, and a draft is shown as a green/red/amber diff before anything changes. You can apply part of a draft, and every apply is one undoable step.
+- **Scoped edits.** Select a table and the AI may only change that table; this is enforced on the server.
+- **ERD canvas.** React Flow canvas with drag-to-relate, inline renames, auto-layout and undo/redo.
+- **Code and migrations.** Live SQL (PostgreSQL / MySQL), Prisma and Mongoose output, plus rename-aware migration diffs between any two versions.
+- **Import.** Paste SQL DDL or Prisma, or read a **live PostgreSQL database** over a read-only connection.
+- **Ask the schema.** Get a checked, read-only SQL query for a plain-English question.
+- **Schema linter.** Missing keys, unindexed foreign keys, naming drift and more, with one-click fixes or *Fix with AI*.
+- **Seed data.** Deterministic, realistic rows that respect foreign keys, unique constraints and enums.
+- **Share and review.** View-only or comment links; reviewers comment on specific tables.
+- **GitHub PRs.** Open a pull request with a timestamped migration and the regenerated `schema.prisma`.
+- **Templates, accounts and projects.** Five starter schemas, server-side projects with versions, autosave and conflict detection, and an account-free `/try` editor.
+
+## Screenshots
+
+<!-- Replace these placeholders with real captures in docs/screenshots/. -->
+| | |
+| --- | --- |
+| 📸 *Draft review on the canvas* (`docs/screenshots/review.png`) | 📸 *Code view and migration diff* (`docs/screenshots/code.png`) |
+| 📸 *Schema linter* (`docs/screenshots/lint.png`) | 📸 *Shared link with comments* (`docs/screenshots/share.png`) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI["Editor UI<br/>React Flow canvas, chat, code, lint"]
+    Store["Zustand stores<br/>workspace · chat · ui"]
+    Core1["core (shared)<br/>applyOps · validate · codegen · lint · seed"]
+    UI --> Store --> Core1
+  end
+
+  subgraph "Next.js server (App Router route handlers)"
+    API["/api/* routes<br/>auth · same-origin · rate limits · zod"]
+    AI["server/ai<br/>prompt → provider → validate → retry"]
+    Proj["server/projects<br/>ownership · revisions · versions · shares"]
+    Core2["core (shared)<br/>the same pure engine"]
+    Intro["server/introspect<br/>read-only Postgres catalog"]
+    GH["server/github<br/>branch · commit · PR"]
+    API --> AI & Proj & Intro & GH
+    AI --> Core2
+    Proj --> Core2
+  end
+
+  Store -- "fetch (JSON)" --> API
+  AI -- "API key stays here" --> LLM[("Anthropic / Gemini<br/>or offline mock")]
+  Proj --> DB[("MongoDB<br/>or JSON file in dev")]
+  Intro --> PG[("Your PostgreSQL<br/>read-only")]
+  GH --> GitHub[("api.github.com")]
+```
+
+The core idea is that **`src/core` is a pure, framework-free engine** that runs unchanged in the browser and on the server. Manual edits, AI drafts, templates, imports and restores are all expressed as the same `Op` list and go through `applyOps`, so there is one validator and one source of truth.
+
+| Path | What lives there |
+| --- | --- |
+| `src/core/schema` | Schema types, zod schemas, dialect rules, validation |
+| `src/core/ops` | Op definitions, `applyOps`, draft checking, scope rules, change descriptions |
+| `src/core/codegen` | SQL / Prisma / Mongoose generators and the migration diff |
+| `src/core/import` | SQL and Prisma parsers (tokenised, never executed) |
+| `src/core/lint`, `query`, `seed`, `templates` | Linter, SQL checker for Ask, seed generator, starter schemas |
+| `src/server/ai` | Prompt building, Anthropic / Gemini / mock providers, retry loop, usage logging |
+| `src/server/{auth,db,projects}` | Sessions, storage adapters (MongoDB / file / memory), project service |
+| `src/server/github.ts`, `src/server/introspect` | GitHub PR client, live Postgres introspection |
+| `src/app` | Pages and API route handlers |
+| `src/components`, `src/stores`, `src/lib` | UI, client state, client helpers |
+| `evals`, `tests/unit`, `tests/e2e` | AI eval set, Vitest unit tests, Playwright end-to-end tests |
+
+## How AI editing works
+
+```mermaid
+sequenceDiagram
+  participant U as You
+  participant C as Chat (browser)
+  participant S as /api/ai/draft
+  participant M as Model
+  participant E as core: checkDraft / applyOps
+
+  U->>C: "Users have many addresses"
+  C->>S: request + current schema (+ selected table)
+  S->>M: system prompt + schema summary + JSON schema for ops
+  M-->>S: { reply, ops[] }
+  S->>E: validate ops against the schema (and scope)
+  alt invalid
+    E-->>S: precise errors with "did you mean" hints
+    S->>M: errors as a retry turn (up to 2 retries)
+  end
+  S-->>C: valid ops + warnings + token usage
+  C->>U: diff on the canvas (review mode)
+  U->>C: Apply (all or some)
+  C->>E: applyOps → new version, one undo step
+```
+
+1. **Ops, not schemas.** The model returns `{ reply, ops }` matching a strict JSON schema (`addTable`, `addColumn`, `addRelation`, `renameColumn`, `changeEnum`…). Ops refer to tables and columns by name, and the engine assigns stable ids, so renames stay renames in migrations.
+2. **Validated like manual edits.** `checkDraft` parses the ops with zod and dry-runs them through `applyOps`: types, names, foreign-key targets, enum usage, duplicate indexes and more. With a table selected, `scopeViolations` also rejects edits to other existing tables.
+3. **Self-correcting retries.** Failures go back to the model as a short list of exact problems. The draft is either valid or reported as failed, never half-applied.
+4. **Human approval.** The draft is previewed as a diff; you can untick individual ops and the preview re-validates the rest. Applying saves a version; on server projects the server re-validates before saving.
+5. **Accountable.** Every request logs provider, model, attempts and input/output/cached tokens. Providers are called only from the server, and keys never reach the browser.
+
+## Getting started
+
+Requires **Node.js 22+**.
+
+```bash
+git clone https://github.com/ketulmehta13/DraftDB.git
+cd DraftDB
+npm install
+cp .env.example .env.local   # optional in development
+npm run dev                  # http://localhost:3000
+```
+
+With no configuration, development uses a JSON file store in `./.data` and the offline mock AI, so `/try`, accounts and projects work immediately. Add `ANTHROPIC_API_KEY` (or `GEMINI_API_KEY`) to `.env.local` for real AI drafting.
+
+For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run build && npm start` (or deploy to Vercel).
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `MONGODB_URI` | production | MongoDB connection string. When unset in development, data goes to `./.data/draftdb.json` |
+| `AUTH_SECRET` | production | 32+ character secret that signs session cookies (`openssl rand -base64 48`) |
+| `AI_PROVIDER` | no | `anthropic` or `gemini`; defaults to whichever key is set |
+| `ANTHROPIC_API_KEY` | for AI | Anthropic key (server only) |
+| `GEMINI_API_KEY` | for AI | Google Gemini key (server only) |
+| `AI_MODEL` | no | Model override (defaults: `claude-opus-5-5` / `gemini-2.5-flash`) |
+| `MOCK_AI` | no | `1` forces the offline rule-based drafter. Used automatically in development without a key |
+| `APP_BASE_URL` | no | Public URL, accepted as a same-origin host behind proxies |
+| `LIVE_IMPORT_ALLOW_PRIVATE` | no | `1` lets live database import reach private / loopback hosts in production (always allowed in development) |
+| `DRAFTDB_STORE` | no | `memory` keeps data in memory only (tests, e2e) |
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` / `npm start` | Production build / server |
+| `npm test` | Unit tests (Vitest) |
+| `npm run check` | Lint + typecheck + unit tests |
+| `npm run e2e` | Production build, then Playwright end-to-end tests (`npm run e2e:only` skips the build) |
+| `npm run eval` | AI drafting eval (see below) |
+| `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
+
+## Testing
+
+- **Unit tests** (`tests/unit`, 330+): the op engine, validation, codegen and migrations, importers (including SQL → import → SQL round trips for every template), linter, seed integrity, the Ask SQL checker, the AI retry loop with fake providers, and every API route against an in-memory database (auth, ownership, rate limits, sharing, GitHub and Postgres introspection with fakes).
+- **End-to-end tests** (`tests/e2e`, Playwright): landing → editor, AI draft → apply → undo, lint and Ask, and register → project from a template → AI edit persisted across reload → share link opened by a signed-out visitor. They run against a production build with the in-memory store and the mock AI, both locally and in CI.
+- **CI** (`.github/workflows/ci.yml`): lint, typecheck, unit tests and build, then the Playwright job.
+
+## AI eval
+
+`evals/cases.json` holds **35 natural-language requests** across the starter schema, an empty schema and all five templates: adding columns and tables, 1-N and N-N relations, renames, drops, indexes, enums, schema-wide changes and scoped (single-table) edits. Each case lists the expected outcome: tables, columns (with types), relations, junctions, indexes, enum values, tables that must stay **unchanged**, and op kinds. Outcomes are checked on the resulting schema, so any correct sequence of ops scores.
+
+`npm run eval` runs every case through the real pipeline (prompt → provider → validation → retries → `applyOps`) and reports:
+
+- **Op validity**: drafts that came back as a non-empty, valid op list (after retries and on the first attempt)
+- **Accuracy**: cases where every expectation holds; **expectation accuracy** is the share of individual checks that pass
+- average attempts, latency and token usage
+
+It writes `evals/results/<provider>.md` and `.json`. `EVAL_FILTER=blog` runs a subset, and `EVAL_MIN_ACCURACY=80` turns it into a gate.
+
+| Provider | Op validity | First-attempt validity | Accuracy | Expectation accuracy |
+| --- | --- | --- | --- | --- |
+| Offline mock (rule-based baseline) | 60% | 60% | 42.9% | 67.3% |
+| Claude (`claude-opus-5-5`) | *run `npm run eval` with `ANTHROPIC_API_KEY` set* | | | |
+| Gemini (`gemini-2.5-flash`) | *run `npm run eval` with `GEMINI_API_KEY` set* | | | |
+
+The mock is a regex-based drafter for offline development, and its row is a floor: it fails on phrasing it has no rule for. Run the eval with a real key to fill in the model rows (`evals/results/mock.md` has the per-case breakdown).
+
+## Security
+
+- **Keys stay on the server.** AI, GitHub and database credentials are used only in route handlers; GitHub tokens and connection strings are used once and never stored, logged or returned.
+- **Ownership on every route.** Project routes return 404 for projects you don't own. Share routes check the token and role, and mutating requests must be same-origin.
+- **Rate limits** on AI drafting and Ask (per user/IP, per minute and per day), sign-in, imports, comments, GitHub and live database import.
+- **Imported SQL is never executed.** It is tokenised and parsed into ops that pass the normal validator; input is size-capped. Live imports read only `pg_catalog` inside a read-only transaction with timeouts, after SSRF checks on the resolved address.
+- **Validated input everywhere** with zod and body-size caps. Generated SQL and SVG escape every identifier.
+
+## Feature reference
+
+### AI drafting
+
+The chat panel sends your request and the current schema to `POST /api/ai/draft`. The model may only return `{ reply, ops }`; ops are validated with the same engine as manual edits, and on failure the exact errors are sent back to the model (up to 2 retries). Nothing is applied until you click **Apply**, and every applied draft is one undoable step.
+
+**Scoped edits:** with a table selected, the chat is limited to that table (shown as an "Only `orders`" chip; click × to edit the whole schema). The model is told the scope, and the server rejects drafts that change other existing tables (`src/core/ops/scope.ts`), feeding the violations back like any other validation error. New tables linked to the selected one are allowed.
+
+**Token usage:** every AI request logs one line, summed over retries: `[ai] usage {"kind","provider","model","ok","attempts","inputTokens","outputTokens","cachedTokens"}`. The anonymous draft endpoint also returns `usage` in its response.
+
+With no key in development, the offline drafter is used automatically, so the app works out of the box. AI requests are rate-limited per client (10/minute, 200/day).
+
+### Draft review and versions
+
+A new AI draft opens in review mode: the canvas previews the result with additions in green, removals in red (struck through) and modifications in amber. Untick individual changes to apply only part of a draft; the preview re-validates the remaining ops and is recomputed against your latest edits. Applying a draft is one undoable step and saves a version. The **History** tab lists versions with a change summary; restoring a version is undoable and recorded as a new version.
+
+### Code, import/export and migrations
+
+- **Code tab:** live, read-only Monaco view of the schema as SQL DDL (PostgreSQL or MySQL), a Prisma schema or Mongoose models, with copy and download. Generators live in `src/core/codegen/` and are pure functions of the schema.
+- **Migration view:** SQL that moves any saved version to the current schema. Entities are matched by stable id, so renames become `RENAME` statements rather than drop + add. Statements are ordered to run top to bottom (drop FKs/indexes → drop tables → enums → renames → column changes → create tables/indexes → add FKs). Destructive or risky steps are listed as warnings. PostgreSQL output is wrapped in a transaction. Each History entry has a **Migration** shortcut.
+- **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts`, DraftDB `.json`, or the diagram as PNG/SVG. The diagram is rendered from the schema and saved positions by a pure function (`src/lib/erd-svg.ts`), in the current theme.
+- **Import:** paste or drop SQL DDL, a Prisma schema or a DraftDB JSON export (Export → Import…). SQL and Prisma go through `POST /api/import`, which is rate-limited and capped at 512 KB. Input is tokenised and parsed, **never executed**. Statements other than schema definitions (INSERT, SET, GRANT, …) are ignored with a note. The parsed result becomes ops that pass through the normal validator: an op that fails is skipped with a warning instead of failing the import. Importing replaces the schema as one undoable step and saves a version.
+
+### Templates
+
+Five starter schemas: **SaaS multi-tenant**, **e-commerce**, **CRM**, **blog** and **booking system**. Each is written as ops (`src/core/templates/`) and built through `applyOps`, so templates are validated by the same engine as AI and manual edits, and adapt to the dialect (MySQL gets plain timestamps). Every foreign key is indexed, every table has a primary key, and delete rules are deliberate (`restrict` where history matters, `setNull` for optional owners). Tests check every template in both dialects and round-trip each through SQL export → import.
+
+- **/templates:** public gallery. *Open in editor* goes to `/try?template=…`. That applies the template directly on an empty canvas, or asks before replacing your work. *Create a project* opens the new-project form with the template preselected.
+- **In the editor:** the empty canvas offers *Browse templates*, and Export → *Start from a template…* is always available. Applying a template is one undoable step and saves a version.
+- **New project:** pick a template in the form. The server builds it (`POST /api/projects` with `{ template }`), so the client never has to be trusted with the schema.
+
+### Ask the schema
+
+Switch the chat to **Ask SQL** and ask a question in plain English ("how many orders does each user have?"). `POST /api/ai/ask` returns one SQL query written against the current schema with a short explanation. The answer is checked before you see it (`src/core/query/check.ts`): a single read-only `SELECT`/`WITH` statement, and every table and qualified column must exist (with "did you mean" hints fed back to the model on retry). Queries are never executed. Rate-limited like drafting.
+
+### Seed data
+
+**Export → Seed data…** generates realistic fake rows for every table (`src/core/seed/`, pure and deterministic: the same schema and seed give the same rows; **Shuffle** picks another seed). Values follow column names and types (emails, names, prices, slugs, enums, timestamps with `updated_at` after `created_at`…), foreign keys point at generated parent rows, unique and composite keys are respected, nullable columns are sometimes `NULL`, and string lengths are honoured. Tables are ordered parents first so the multi-row `INSERT`s run top to bottom; download as `.sql` or `.json`. Tests check every template in both dialects for FK, uniqueness, enum and NOT NULL integrity.
+
+### Sharing and comments
+
+In a project, **Share** creates links: *can view* (diagram, SQL and comments, read-only) or *can comment*. Links are unguessable 192-bit tokens at `/s/<token>`; they show the latest saved schema, never allow edits, are excluded from search engines, and can be revoked at any time (a revoked or unknown token is a plain 404). Reviewers click a table on the diagram to read or add comments on it; guests give a display name, signed-in users comment as themselves and can delete their own comments. The owner sees every comment in the editor's **Comments** tab (filtered to the selected table) and can reply or delete. Every owner route checks ownership; link routes check the token and role; commenting is rate-limited per client.
+
+| Route | Who |
+| --- | --- |
+| `GET/POST /api/projects/:id/shares`, `DELETE …/shares/:shareId` | owner |
+| `GET/POST /api/projects/:id/comments`, `DELETE …/comments/:commentId` | owner |
+| `GET /api/share/:token`, `POST /api/share/:token/comments` | anyone with the link (comment role to post) |
+| `DELETE /api/share/:token/comments/:commentId` | signed-in comment author |
+
+### GitHub pull requests
+
+In a project, **Export → Open GitHub PR…** opens a pull request containing a timestamped migration (`migrations/<UTC stamp>_<project>.sql`, from any saved version or from an empty database to the current schema) and the regenerated `prisma/schema.prisma`. The dialog previews the statement count and risky steps first. The server (`POST /api/projects/:id/github`, owner only, rate-limited) branches from the base branch (the default branch unless given), commits each file (updating it if it exists) and opens the PR with a summary and the migration warnings. Authentication is a fine-grained personal access token with *Contents* and *Pull requests* write access to that repository: it is sent once, used only for that request, and never stored, logged or returned. The client talks to a fixed host (`api.github.com`), and the repository, branch and file paths are validated (no `..`).
+
+### Live database import
+
+**Export → Import… → Live PostgreSQL** reads an existing database's schema (signed-in users; `POST /api/import/postgres`, rate-limited per user and IP). The server (`src/server/introspect/postgres.ts`):
+
+- builds the client config field by field from the `postgres://` URL (host, port, user, password, database, `sslmode`), so `options=` and socket hosts are never passed through;
+- resolves the host once and refuses private, loopback, link-local, CGNAT and metadata addresses (SSRF protection), then connects to that checked IP with TLS (SNI and certificate checks use the original host name with `sslmode=verify-full`);
+- runs inside `BEGIN TRANSACTION READ ONLY` with an 8 s connect and 10 s statement timeout, and only queries `pg_catalog` with bound parameters: never table data;
+- renders the catalog (enums, tables, columns, identity/serial defaults, keys, foreign keys, indexes, column comments) as DDL and passes it through the same SQL importer and validator as pasted SQL.
+
+The connection string is used for that one request; it is never stored, logged or included in errors. Private hosts are allowed in development, or in production with `LIVE_IMPORT_ALLOW_PRIVATE=1`.
+
+### Schema linter
+
+The **Lint** tab reviews the schema as you edit (`src/core/lint/`, pure and tested). Warnings: tables without a primary key, foreign keys with no index that leads with them, and names that break the schema's majority style (snake_case vs camelCase). Suggestions: redundant indexes, tables without `created_at`, nullable `slug`/`status`/`title` columns, mixed singular/plural table names, repeating groups (`phone1`, `phone2`) and lists stored as text (`tag_ids`). Safe fixes (indexes, timestamps) apply in one undoable step; **Fix with AI** sends a precise request to the chat so the change arrives as a draft you review.
+
+### Accounts and projects
+
+- **Accounts:** email + password (`/register`, `/login`). Passwords are hashed with scrypt; sessions are a signed, HttpOnly, SameSite=Lax cookie (Secure in production). Sign-in is rate-limited per IP and per email, and unknown emails take as long as wrong passwords.
+- **Projects** (`/projects`): create, rename, duplicate and delete. Each project (`/p/:id`) stores its working schema, canvas positions, version history and AI chat on the server. Edits autosave (the top bar shows *Saving… / Saved*). Every write carries the project's revision, so a second tab that changed the project gets a conflict and asks you to reload rather than silently overwriting.
+- **Version-creating actions** (apply a draft, save a checkpoint, restore, import) run on the server, which re-validates the ops; the browser adopts the server's result.
+- **/try** stays account-free and keeps its schema in this browser. **Save to projects** copies it into your account.
+- **Security:** every project route checks ownership (a project you don't own returns 404), mutating requests must come from the same origin, AI drafting is rate-limited per user, and API keys never reach the browser.
 
 ## Status
 
@@ -18,101 +278,5 @@ English, review the AI's draft on an ERD canvas, and ship it as a real migration
 - [x] Phase 6: auth + projects
 - [x] Phase 7: templates
 - [x] Phase 8: landing page
-- [ ] Phase 9: linter, ask-the-schema, seed data, sharing, GitHub
-
-## Development
-
-```bash
-npm install
-npm run dev        # http://localhost:3000/try
-npm test           # unit tests
-npm run check      # lint + typecheck + tests
-```
-
-## AI drafting
-
-The chat panel sends your request and the current schema to `POST /api/ai/draft`. The model may only return `{ reply, ops }`; ops are validated with the same engine as manual edits, and on failure the exact errors are sent back to the model (up to 2 retries). Nothing is applied until you click **Apply**, and every applied draft is one undoable step.
-
-| Variable | Purpose |
-| --- | --- |
-| `AI_PROVIDER` | `anthropic` or `gemini` (defaults to whichever key is set) |
-| `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Provider key, read on the server only |
-| `AI_MODEL` | Optional model override |
-| `MOCK_AI` | `1` forces the offline rule-based drafter |
-
-**Scoped edits:** with a table selected, the chat is limited to that table (shown as an "Only `orders`" chip; click × to edit the whole schema). The model is told the scope, and the server rejects drafts that change other existing tables (`src/core/ops/scope.ts`), feeding the violations back like any other validation error. New tables linked to the selected one are allowed.
-
-**Token usage:** every AI request logs one line, summed over retries: `[ai] usage {"kind","provider","model","ok","attempts","inputTokens","outputTokens","cachedTokens"}`. The anonymous draft endpoint also returns `usage` in its response.
-
-With no key in development, the offline drafter is used automatically, so the app works out of the box. AI requests are rate-limited per client (10/minute, 200/day).
-
-## Draft review and versions
-
-A new AI draft opens in review mode: the canvas previews the result with additions in green, removals in red (struck through) and modifications in amber. Untick individual changes to apply only part of a draft; the preview re-validates the remaining ops and is recomputed against your latest edits. Applying a draft is one undoable step and saves a version. The **History** tab lists versions with a change summary; restoring a version is undoable and recorded as a new version.
-
-## Code, import/export and migrations
-
-- **Code tab:** live, read-only Monaco view of the schema as SQL DDL (PostgreSQL or MySQL), a Prisma schema or Mongoose models, with copy and download. Generators live in `src/core/codegen/` and are pure functions of the schema.
-- **Migration view:** SQL that moves any saved version to the current schema. Entities are matched by stable id, so renames become `RENAME` statements rather than drop + add. Statements are ordered to run top to bottom (drop FKs/indexes → drop tables → enums → renames → column changes → create tables/indexes → add FKs). Destructive or risky steps are listed as warnings. PostgreSQL output is wrapped in a transaction. Each History entry has a **Migration** shortcut.
-- **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts`, DraftDB `.json`, or the diagram as PNG/SVG. The diagram is rendered from the schema and saved positions by a pure function (`src/lib/erd-svg.ts`), in the current theme.
-- **Import:** paste or drop SQL DDL, a Prisma schema or a DraftDB JSON export (Export → Import…). SQL and Prisma go through `POST /api/import`, which is rate-limited and capped at 512 KB. Input is tokenised and parsed, **never executed**. Statements other than schema definitions (INSERT, SET, GRANT, …) are ignored with a note. The parsed result becomes ops that pass through the normal validator: an op that fails is skipped with a warning instead of failing the import. Importing replaces the schema as one undoable step and saves a version.
-
-## Templates
-
-Five starter schemas: **SaaS multi-tenant**, **e-commerce**, **CRM**, **blog** and **booking system**. Each is written as ops (`src/core/templates/`) and built through `applyOps`, so templates are validated by the same engine as AI and manual edits, and adapt to the dialect (MySQL gets plain timestamps). Every foreign key is indexed, every table has a primary key, and delete rules are deliberate (`restrict` where history matters, `setNull` for optional owners). Tests check every template in both dialects and round-trip each through SQL export → import.
-
-- **/templates:** public gallery. *Open in editor* goes to `/try?template=…`. That applies the template directly on an empty canvas, or asks before replacing your work. *Create a project* opens the new-project form with the template preselected.
-- **In the editor:** the empty canvas offers *Browse templates*, and Export → *Start from a template…* is always available. Applying a template is one undoable step and saves a version.
-- **New project:** pick a template in the form. The server builds it (`POST /api/projects` with `{ template }`), so the client never has to be trusted with the schema.
-
-## Ask the schema
-
-Switch the chat to **Ask SQL** and ask a question in plain English ("how many orders does each user have?"). `POST /api/ai/ask` returns one SQL query written against the current schema with a short explanation. The answer is checked before you see it (`src/core/query/check.ts`): a single read-only `SELECT`/`WITH` statement, and every table and qualified column must exist (with "did you mean" hints fed back to the model on retry). Queries are never executed. Rate-limited like drafting.
-
-## Seed data
-
-**Export → Seed data…** generates realistic fake rows for every table (`src/core/seed/`, pure and deterministic: the same schema and seed give the same rows; **Shuffle** picks another seed). Values follow column names and types (emails, names, prices, slugs, enums, timestamps with `updated_at` after `created_at`…), foreign keys point at generated parent rows, unique and composite keys are respected, nullable columns are sometimes `NULL`, and string lengths are honoured. Tables are ordered parents first so the multi-row `INSERT`s run top to bottom; download as `.sql` or `.json`. Tests check every template in both dialects for FK, uniqueness, enum and NOT NULL integrity.
-
-## Sharing and comments
-
-In a project, **Share** creates links: *can view* (diagram, SQL and comments, read-only) or *can comment*. Links are unguessable 192-bit tokens at `/s/<token>`; they show the latest saved schema, never allow edits, are excluded from search engines, and can be revoked at any time (a revoked or unknown token is a plain 404). Reviewers click a table on the diagram to read or add comments on it; guests give a display name, signed-in users comment as themselves and can delete their own comments. The owner sees every comment in the editor's **Comments** tab (filtered to the selected table) and can reply or delete. Every owner route checks ownership; link routes check the token and role; commenting is rate-limited per client.
-
-| Route | Who |
-| --- | --- |
-| `GET/POST /api/projects/:id/shares`, `DELETE …/shares/:shareId` | owner |
-| `GET/POST /api/projects/:id/comments`, `DELETE …/comments/:commentId` | owner |
-| `GET /api/share/:token`, `POST /api/share/:token/comments` | anyone with the link (comment role to post) |
-| `DELETE /api/share/:token/comments/:commentId` | signed-in comment author |
-
-## GitHub pull requests
-
-In a project, **Export → Open GitHub PR…** opens a pull request containing a timestamped migration (`migrations/<UTC stamp>_<project>.sql`, from any saved version or from an empty database to the current schema) and the regenerated `prisma/schema.prisma`. The dialog previews the statement count and risky steps first. The server (`POST /api/projects/:id/github`, owner only, rate-limited) branches from the base branch (the default branch unless given), commits each file (updating it if it exists) and opens the PR with a summary and the migration warnings. Authentication is a fine-grained personal access token with *Contents* and *Pull requests* write access to that repository: it is sent once, used only for that request, and never stored, logged or returned. The client talks to a fixed host (`api.github.com`), and the repository, branch and file paths are validated (no `..`).
-
-## Live database import
-
-**Export → Import… → Live PostgreSQL** reads an existing database's schema (signed-in users; `POST /api/import/postgres`, rate-limited per user and IP). The server (`src/server/introspect/postgres.ts`):
-
-- builds the client config field by field from the `postgres://` URL (host, port, user, password, database, `sslmode`), so `options=` and socket hosts are never passed through;
-- resolves the host once and refuses private, loopback, link-local, CGNAT and metadata addresses (SSRF protection), then connects to that checked IP with TLS (SNI and certificate checks use the original host name with `sslmode=verify-full`);
-- runs inside `BEGIN TRANSACTION READ ONLY` with an 8 s connect and 10 s statement timeout, and only queries `pg_catalog` with bound parameters: never table data;
-- renders the catalog (enums, tables, columns, identity/serial defaults, keys, foreign keys, indexes, column comments) as DDL and passes it through the same SQL importer and validator as pasted SQL.
-
-The connection string is used for that one request; it is never stored, logged or included in errors. Private hosts are allowed in development, or in production with `LIVE_IMPORT_ALLOW_PRIVATE=1`.
-
-## Schema linter
-
-The **Lint** tab reviews the schema as you edit (`src/core/lint/`, pure and tested). Warnings: tables without a primary key, foreign keys with no index that leads with them, and names that break the schema's majority style (snake_case vs camelCase). Suggestions: redundant indexes, tables without `created_at`, nullable `slug`/`status`/`title` columns, mixed singular/plural table names, repeating groups (`phone1`, `phone2`) and lists stored as text (`tag_ids`). Safe fixes (indexes, timestamps) apply in one undoable step; **Fix with AI** sends a precise request to the chat so the change arrives as a draft you review.
-
-## Accounts and projects
-
-- **Accounts:** email + password (`/register`, `/login`). Passwords are hashed with scrypt; sessions are a signed, HttpOnly, SameSite=Lax cookie (Secure in production). Sign-in is rate-limited per IP and per email, and unknown emails take as long as wrong passwords.
-- **Projects** (`/projects`): create, rename, duplicate and delete. Each project (`/p/:id`) stores its working schema, canvas positions, version history and AI chat on the server. Edits autosave (the top bar shows *Saving… / Saved*). Every write carries the project's revision, so a second tab that changed the project gets a conflict and asks you to reload rather than silently overwriting.
-- **Version-creating actions** (apply a draft, save a checkpoint, restore, import) run on the server, which re-validates the ops; the browser adopts the server's result.
-- **/try** stays account-free and keeps its schema in this browser. **Save to projects** copies it into your account.
-- **Security:** every project route checks ownership (a project you don't own returns 404), mutating requests must come from the same origin, AI drafting is rate-limited per user, and API keys never reach the browser.
-
-| Variable | Purpose |
-| --- | --- |
-| `MONGODB_URI` | MongoDB connection string. Required in production. In development, data goes to `./.data/draftdb.json` when unset |
-| `AUTH_SECRET` | 32+ character secret for signing sessions. Required in production (`openssl rand -base64 48`) |
-| `DRAFTDB_STORE` | `memory` keeps data in memory only (tests) |
+- [x] Phase 9: linter, ask-the-schema, seed data, share links with comments, GitHub PRs, live Postgres import
+- [x] Quality: eval set, Playwright e2e, token usage logging, scoped chat
