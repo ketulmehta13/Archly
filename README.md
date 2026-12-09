@@ -84,6 +84,10 @@ In a project, **Share** creates links: *can view* (diagram, SQL and comments, re
 | `GET /api/share/:token`, `POST /api/share/:token/comments` | anyone with the link (comment role to post) |
 | `DELETE /api/share/:token/comments/:commentId` | signed-in comment author |
 
+## GitHub pull requests
+
+In a project, **Export → Open GitHub PR…** opens a pull request containing a timestamped migration (`migrations/<UTC stamp>_<project>.sql`, from any saved version or from an empty database to the current schema) and the regenerated `prisma/schema.prisma`. The dialog previews the statement count and risky steps first. The server (`POST /api/projects/:id/github`, owner only, rate-limited) branches from the base branch (the default branch unless given), commits each file (updating it if it exists) and opens the PR with a summary and the migration warnings. Authentication is a fine-grained personal access token with *Contents* and *Pull requests* write access to that repository: it is sent once, used only for that request, and never stored, logged or returned. The client talks to a fixed host (`api.github.com`), and the repository, branch and file paths are validated (no `..`).
+
 ## Schema linter
 
 The **Lint** tab reviews the schema as you edit (`src/core/lint/`, pure and tested). Warnings: tables without a primary key, foreign keys with no index that leads with them, and names that break the schema's majority style (snake_case vs camelCase). Suggestions: redundant indexes, tables without `created_at`, nullable `slug`/`status`/`title` columns, mixed singular/plural table names, repeating groups (`phone1`, `phone2`) and lists stored as text (`tag_ids`). Safe fixes (indexes, timestamps) apply in one undoable step; **Fix with AI** sends a precise request to the chat so the change arrives as a draft you review.

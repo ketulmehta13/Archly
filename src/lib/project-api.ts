@@ -121,6 +121,22 @@ export const api = {
     request<{ comment: CommentDTO }>("POST", `${base(id)}/comments`, body),
   deleteComment: (id: string, commentId: string) =>
     request<{ ok: true }>("DELETE", `${base(id)}/comments/${encodeURIComponent(commentId)}`),
+  githubPr: (
+    id: string,
+    body: {
+      token: string;
+      repo: string;
+      base?: string;
+      from: number | "empty";
+      migrationsDir?: string;
+      prismaPath?: string | null;
+    },
+  ) =>
+    request<{ pr: { url: string; number: number; branch: string; base: string }; files: string[] }>(
+      "POST",
+      `${base(id)}/github`,
+      body,
+    ),
 };
 
 const shareBase = (token: string) => `/api/share/${encodeURIComponent(token)}`;

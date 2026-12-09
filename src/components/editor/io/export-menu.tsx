@@ -1,6 +1,6 @@
 "use client";
 
-import { Dices, Download, LayoutTemplate, Upload } from "lucide-react";
+import { Dices, Download, GitPullRequest, LayoutTemplate, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ export function ExportMenu() {
   const setImportOpen = useUi((s) => s.setImportOpen);
   const openTemplates = useUi((s) => s.openTemplates);
   const setSeedOpen = useUi((s) => s.setSeedOpen);
+  const setGithubOpen = useUi((s) => s.setGithubOpen);
+  const projectId = useWorkspace((s) => s.projectId);
 
   const download = (format: (typeof EXPORT_FORMATS)[number]) => {
     const { schema, projectName } = useWorkspace.getState();
@@ -84,6 +86,13 @@ export function ExportMenu() {
             </span>
             <span className="font-mono text-[11px] text-muted-foreground">.sql .json</span>
           </DropdownMenu.Item>
+          {projectId && (
+            <DropdownMenu.Item className={item} onSelect={() => setGithubOpen(true)}>
+              <span className="flex items-center gap-2">
+                <GitPullRequest className="size-4" /> Open GitHub PR…
+              </span>
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
           <DropdownMenu.Item className={item} onSelect={() => setImportOpen(true)}>
             <span className="flex items-center gap-2">

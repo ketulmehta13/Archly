@@ -24,6 +24,8 @@ interface UiState {
   setImportOpen: (open: boolean) => void;
   seedOpen: boolean;
   setSeedOpen: (open: boolean) => void;
+  githubOpen: boolean;
+  setGithubOpen: (open: boolean) => void;
   /** Template gallery: open state and the template shown first. */
   templatesOpen: boolean;
   templatePick: string | null;
@@ -48,6 +50,8 @@ export const useUi = create<UiState>()((set) => ({
   setImportOpen: (importOpen) => set({ importOpen }),
   seedOpen: false,
   setSeedOpen: (seedOpen) => set({ seedOpen }),
+  githubOpen: false,
+  setGithubOpen: (githubOpen) => set({ githubOpen }),
   templatesOpen: false,
   templatePick: null,
   openTemplates: (pick = null) => set({ templatesOpen: true, templatePick: pick }),
