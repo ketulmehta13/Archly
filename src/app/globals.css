@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * DraftDB theme. "Blueprint" indigo is the brand colour; green / red / amber
+ * are reserved for draft review (added / removed / modified) and used for
+ * nothing else, so they always mean the same thing.
+ */
+:root {
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #4f5bff;
+  --primary: #4353ff;
+  --primary-foreground: #ffffff;
+  --accent: #eef0ff;
+  --accent-foreground: #2b37c9;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --added: #16a34a;
+  --removed: #dc2626;
+  --modified: #d97706;
+
+  --canvas: #f6f7fb;
+  --canvas-dot: #d5d9e4;
+  --edge: #8b93a7;
+  --edge-active: #4353ff;
+  --node-header: #f8f9fd;
+  --enum: #7c3aed;
+}
+
+.dark {
+  --background: #0b0d12;
+  --foreground: #e6e8ee;
+  --card: #12151c;
+  --card-foreground: #e6e8ee;
+  --muted: #1a1e28;
+  --muted-foreground: #8b93a7;
+  --border: #252a37;
+  --input: #323849;
+  --ring: #7b88ff;
+  --primary: #6f7cff;
+  --primary-foreground: #0b0d12;
+  --accent: #1c2140;
+  --accent-foreground: #b6bdff;
+  --destructive: #f05252;
+  --destructive-foreground: #0b0d12;
+
+  --added: #22c55e;
+  --removed: #f05252;
+  --modified: #f59e0b;
+
+  --canvas: #0e1117;
+  --canvas-dot: #242a38;
+  --edge: #5b6378;
+  --edge-active: #7b88ff;
+  --node-header: #171b24;
+  --enum: #a78bfa;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-added: var(--added);
+  --color-removed: var(--removed);
+  --color-modified: var(--modified);
+  --color-canvas: var(--canvas);
+  --color-node-header: var(--node-header);
+  --color-enum: var(--enum);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --- React Flow theming ------------------------------------------------- */
+.react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-edge-stroke: var(--edge);
+  --xy-edge-stroke-selected: var(--edge-active);
+  --xy-minimap-background-color: var(--card);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--canvas) 70%, transparent);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__node:focus-visible {
+  outline: none;
+}
+.react-flow__node:focus-visible > div {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.react-flow__handle.dd-handle {
+  width: 8px;
+  height: 8px;
+  min-width: 0;
+  min-height: 0;
+  border: 1.5px solid var(--edge);
+  background: var(--card);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.react-flow__node:hover .dd-handle,
+.react-flow__node.selected .dd-handle,
+.react-flow.dd-connecting .dd-handle {
+  opacity: 1;
+}
+.react-flow__handle.dd-handle:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.react-flow__minimap-node.dd-mini-table {
+  fill: var(--edge);
+}
+.react-flow__minimap-node.dd-mini-enum {
+  fill: var(--enum);
+}
+
+.dd-marker {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}

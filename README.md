@@ -11,7 +11,7 @@ English, review the AI's draft on an ERD canvas, and ship it as a real migration
 ## Status
 
 - [x] Phase 1: schema model, `applyOps` engine, validation, tests
-- [ ] Phase 2: ERD canvas + manual editing
+- [x] Phase 2: ERD canvas + manual editing
 - [ ] Phase 3: AI ops + validation + retry
 - [ ] Phase 4: draft review mode + versions
 - [ ] Phase 5: code view, import/export, migration diff
@@ -24,6 +24,7 @@ English, review the AI's draft on an ERD canvas, and ship it as a real migration
 
 ```bash
 npm install
+npm run dev        # http://localhost:3000/try
 npm test           # unit tests
 npm run check      # lint + typecheck + tests
 ```

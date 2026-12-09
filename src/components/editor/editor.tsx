@@ -1,0 +1,124 @@
+"use client";
+
+import { ReactFlowProvider } from "@xyflow/react";
+import { useEffect, useState } from "react";
+import { Toaster } from "sonner";
+import { useIsDark } from "@/components/theme";
+import { ConfirmDialog, TooltipProvider } from "@/components/ui/overlays";
+import { dropTableOps } from "@/core/ops/builders";
+import { runOps } from "@/lib/run-ops";
+import { isTypingTarget } from "@/lib/utils";
+import { useUi } from "@/stores/ui";
+import { useWorkspace } from "@/stores/workspace";
+import { SchemaCanvas } from "./canvas/schema-canvas";
+import { InspectorPanel } from "./inspector/inspector-panel";
+import { TopBar } from "./top-bar";
+
+function DeleteConfirm() {
+  const pending = useUi((s) => s.pendingDelete);
+  const requestDelete = useUi((s) => s.requestDelete);
+  const schema = useWorkspace((s) => s.schema);
+
+  const table = pending?.kind === "table" ? schema.tables.find((t) => t.id === pending.id) : undefined;
+  const def = pending?.kind === "enum" ? schema.enums.find((e) => e.id === pending.id) : undefined;
+  const name = table?.name ?? def?.name ?? "";
+  const affected = table
+    ? schema.relations.filter((r) => r.to.tableId === table.id || r.from.tableId === table.id).map((r) => r.name)
+    : [];
+
+  return (
+    <ConfirmDialog
+      open={Boolean(table ?? def)}
+      onOpenChange={(open) => !open && requestDelete(null)}
+      title={`Delete ${table ? "table" : "enum"} "${name}"?`}
+      description={
+        <>
+          {affected.length > 0 ? (
+            <p>
+              This also removes {affected.length} relation{affected.length > 1 ? "s" : ""}:{" "}
+              <span className="font-mono">{affected.join(", ")}</span>.
+            </p>
+          ) : (
+            <p>Nothing else references it.</p>
+          )}
+          <p className="mt-1">You can undo this with Ctrl+Z.</p>
+        </>
+      }
+      confirmLabel="Delete"
+      destructive
+      onConfirm={() => {
+        const s = useWorkspace.getState().schema;
+        if (table) runOps(dropTableOps(s, table.id), `Delete table ${table.name}`);
+        else if (def) runOps([{ op: "dropEnum", enum: def.name }], `Delete enum ${def.name}`);
+        requestDelete(null);
+      }}
+    />
+  );
+}
+
+function useShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const ws = useWorkspace.getState();
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) ws.redo();
+        else ws.undo();
+      } else if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        ws.redo();
+      } else if ((e.key === "Delete" || e.key === "Backspace") && ws.selection) {
+        e.preventDefault();
+        useUi.getState().requestDelete(ws.selection.kind === "enum" ? ws.selection : { kind: "table", id: ws.selection.id });
+      } else if (e.key === "Escape") {
+        ws.select(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+export function Editor() {
+  const [hydrated, setHydrated] = useState(false);
+  const inspectorOpen = useUi((s) => s.inspectorOpen);
+  const dark = useIsDark();
+  useShortcuts();
+
+  useEffect(() => {
+    void Promise.resolve(useWorkspace.persist.rehydrate()).then(() => setHydrated(true));
+  }, []);
+
+  return (
+    <ReactFlowProvider>
+      <TooltipProvider delayDuration={300}>
+        <div className="flex h-dvh flex-col bg-background">
+          <TopBar />
+          <div className="relative flex min-h-0 flex-1">
+            <main className="relative min-w-0 flex-1 bg-canvas" aria-busy={!hydrated}>
+              {hydrated ? (
+                <SchemaCanvas />
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                  Loading your draft…
+                </div>
+              )}
+            </main>
+            {inspectorOpen && hydrated && (
+              <aside
+                aria-label="Inspector"
+                className="w-[340px] shrink-0 overflow-y-auto border-l bg-card max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-10 max-lg:shadow-xl"
+              >
+                <InspectorPanel />
+              </aside>
+            )}
+          </div>
+        </div>
+        <DeleteConfirm />
+        <Toaster theme={dark ? "dark" : "light"} position="bottom-center" richColors closeButton />
+      </TooltipProvider>
+    </ReactFlowProvider>
+  );
+}

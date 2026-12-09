@@ -1,0 +1,180 @@
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { applyOps } from "@/core/ops/apply";
+import type { ApplyResult } from "@/core/ops/apply";
+import type { Op } from "@/core/ops/types";
+import { schemaSchema } from "@/core/schema/zod";
+import type { Dialect, Id, Schema } from "@/core/schema/types";
+import { validateSchema } from "@/core/schema/validate";
+import type { SchemaIssue } from "@/core/schema/validate";
+import type { Positions } from "@/lib/graph";
+import { starterSchema } from "@/lib/starter";
+
+/**
+ * Workspace store. The schema JSON is the single source of truth: canvas,
+ * inspector, code view and chat all derive from it. Every edit is a batch of
+ * ops run through `applyOps`, so manual and AI edits share validation and
+ * history. Positions are layout only: never part of history or versions.
+ */
+
+export type Selection =
+  | { kind: "table"; id: Id; columnId?: Id }
+  | { kind: "enum"; id: Id }
+  | null;
+
+export interface HistoryEntry {
+  schema: Schema;
+  label: string;
+  ops: Op[];
+}
+
+const HISTORY_LIMIT = 100;
+
+export interface WorkspaceState {
+  projectName: string;
+  schema: Schema;
+  positions: Positions;
+  past: HistoryEntry[];
+  future: HistoryEntry[];
+  selection: Selection;
+  collapseJunctions: boolean;
+  /** Incremented to ask the canvas to re-run auto-layout. */
+  layoutRequest: number;
+
+  /** Applies a batch of ops as one undoable step. Returns the result for error display. */
+  dispatch: (ops: Op[], label: string) => ApplyResult;
+  undo: () => void;
+  redo: () => void;
+  select: (selection: Selection) => void;
+  setPositions: (positions: Positions) => void;
+  setProjectName: (name: string) => void;
+  /** Switches dialect if the schema is valid in it; otherwise returns the issues. */
+  setDialect: (dialect: Dialect) => SchemaIssue[];
+  toggleCollapseJunctions: () => void;
+  requestLayout: () => void;
+  reset: (schema: Schema, projectName?: string) => void;
+}
+
+/** Drops a selection whose entity no longer exists. */
+function validSelection(schema: Schema, sel: Selection): Selection {
+  if (!sel) return null;
+  if (sel.kind === "enum") return schema.enums.some((e) => e.id === sel.id) ? sel : null;
+  const t = schema.tables.find((t) => t.id === sel.id);
+  if (!t) return null;
+  if (sel.columnId && !t.columns.some((c) => c.id === sel.columnId))
+    return { kind: "table", id: sel.id };
+  return sel;
+}
+
+export const useWorkspace = create<WorkspaceState>()(
+  persist(
+    (set, get) => ({
+      projectName: "Untitled schema",
+      schema: starterSchema(),
+      positions: {},
+      past: [],
+      future: [],
+      selection: null,
+      collapseJunctions: false,
+      layoutRequest: 0,
+
+      dispatch: (ops, label) => {
+        const { schema, past, selection } = get();
+        const result = applyOps(schema, ops);
+        if (result.ok && result.schema !== schema) {
+          set({
+            schema: result.schema,
+            past: [...past, { schema, label, ops }].slice(-HISTORY_LIMIT),
+            future: [],
+            selection: validSelection(result.schema, selection),
+          });
+        }
+        return result;
+      },
+
+      undo: () => {
+        const { past, future, schema, selection } = get();
+        const prev = past.at(-1);
+        if (!prev) return;
+        set({
+          schema: prev.schema,
+          past: past.slice(0, -1),
+          future: [{ schema, label: prev.label, ops: prev.ops }, ...future],
+          selection: validSelection(prev.schema, selection),
+        });
+      },
+
+      redo: () => {
+        const { past, future, schema, selection } = get();
+        const next = future[0];
+        if (!next) return;
+        set({
+          schema: next.schema,
+          past: [...past, { schema, label: next.label, ops: next.ops }],
+          future: future.slice(1),
+          selection: validSelection(next.schema, selection),
+        });
+      },
+
+      select: (selection) => set({ selection }),
+      setPositions: (positions) => set({ positions }),
+      setProjectName: (projectName) => set({ projectName }),
+
+      setDialect: (dialect) => {
+        const { schema, past } = get();
+        if (dialect === schema.dialect) return [];
+        const next = { ...schema, dialect };
+        const issues = validateSchema(next);
+        if (issues.length === 0)
+          set({
+            schema: next,
+            past: [...past, { schema, label: `Switch dialect to ${dialect}`, ops: [] }].slice(
+              -HISTORY_LIMIT,
+            ),
+            future: [],
+          });
+        return issues;
+      },
+
+      toggleCollapseJunctions: () => set((s) => ({ collapseJunctions: !s.collapseJunctions })),
+      requestLayout: () => set((s) => ({ layoutRequest: s.layoutRequest + 1 })),
+      reset: (schema, projectName) =>
+        set({
+          schema,
+          positions: {},
+          past: [],
+          future: [],
+          selection: null,
+          ...(projectName ? { projectName } : {}),
+        }),
+    }),
+    {
+      name: "draftdb:try",
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      skipHydration: true,
+      partialize: (s) => ({
+        projectName: s.projectName,
+        schema: s.schema,
+        positions: s.positions,
+        collapseJunctions: s.collapseJunctions,
+      }),
+      // Never trust persisted data: fall back to the starter on any mismatch.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<WorkspaceState>;
+        const parsed = schemaSchema.safeParse(p.schema);
+        if (!parsed.success) return current;
+        return {
+          ...current,
+          schema: parsed.data,
+          projectName: typeof p.projectName === "string" ? p.projectName : current.projectName,
+          positions: p.positions && typeof p.positions === "object" ? p.positions : {},
+          collapseJunctions: Boolean(p.collapseJunctions),
+        };
+      },
+    },
+  ),
+);
+
+export const selectCanUndo = (s: WorkspaceState) => s.past.length > 0;
+export const selectCanRedo = (s: WorkspaceState) => s.future.length > 0;

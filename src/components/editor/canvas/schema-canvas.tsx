@@ -1,0 +1,190 @@
+"use client";
+
+import "@xyflow/react/dist/style.css";
+import {
+  Background,
+  BackgroundVariant,
+  ConnectionMode,
+  Controls,
+  MiniMap,
+  NodeChangeset,
+  ReactFlow,
+  useReactFlow,
+} from "@xyflow/react";
+import type { Connection, EdgeTypes, IsValidConnection, NodeTypes } from "@xyflow/react";
+import { Table2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { connectColumnsOps, newTableOp } from "@/core/ops/builders";
+import { buildEdges, buildNodes, columnIdFromHandle } from "@/lib/graph";
+import type { SchemaNode } from "@/lib/graph";
+import { autoLayout, placeMissing } from "@/lib/layout";
+import { runOps, tryRun } from "@/lib/run-ops";
+import { useWorkspace } from "@/stores/workspace";
+import { Button } from "@/components/ui/button";
+import { EnumNode } from "./enum-node";
+import { EdgeMarkers, RelationEdge } from "./relation-edge";
+import { TableNode } from "./table-node";
+
+const nodeTypes: NodeTypes = { table: TableNode, enum: EnumNode };
+const edgeTypes: EdgeTypes = { relation: RelationEdge };
+
+export function SchemaCanvas() {
+  const schema = useWorkspace((s) => s.schema);
+  const positions = useWorkspace((s) => s.positions);
+  const collapseJunctions = useWorkspace((s) => s.collapseJunctions);
+  const layoutRequest = useWorkspace((s) => s.layoutRequest);
+  const selection = useWorkspace((s) => s.selection);
+  const setPositions = useWorkspace((s) => s.setPositions);
+  const select = useWorkspace((s) => s.select);
+  const rf = useReactFlow();
+
+  const opts = useMemo(() => ({ collapseJunctions }), [collapseJunctions]);
+  const [nodes, setNodes] = useState<SchemaNode[]>([]);
+  const [connecting, setConnecting] = useState(false);
+
+  // Derive nodes from the schema; the store's selection is the source of truth.
+  useEffect(() => {
+    setNodes(
+      buildNodes(schema, positions, opts).map((n) => ({ ...n, selected: selection?.id === n.id })),
+    );
+  }, [schema, positions, opts, selection]);
+
+  // Fit only once the laid-out positions have reached React Flow's nodes.
+  const pendingFit = useRef(false);
+  useEffect(() => {
+    if (!pendingFit.current || nodes.length === 0) return;
+    pendingFit.current = false;
+    const id = requestAnimationFrame(() => void rf.fitView({ padding: "48px", duration: 300 }));
+    return () => cancelAnimationFrame(id);
+  }, [nodes, rf]);
+
+  // Layout: full auto-layout when nothing is placed yet or on request,
+  // otherwise only place nodes that are new (e.g. a table just added).
+  // Starts at the current request so a remount (e.g. hot reload) never re-runs layout.
+  const lastLayout = useRef(layoutRequest);
+  useEffect(() => {
+    const hasAny = schema.tables.length + schema.enums.length > 0;
+    if (!hasAny) return;
+    const needFull = Object.keys(positions).length === 0 || lastLayout.current !== layoutRequest;
+    if (needFull) {
+      lastLayout.current = layoutRequest;
+      let cancelled = false;
+      void autoLayout(schema, opts).then((p) => {
+        if (cancelled) return;
+        pendingFit.current = true;
+        setPositions(p);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    const placed = placeMissing(schema, positions);
+    if (placed !== positions) setPositions(placed);
+  }, [schema, positions, opts, layoutRequest, setPositions, rf]);
+
+  const edges = useMemo(() => {
+    const boxes = new Map(nodes.map((n) => [n.id, { x: n.position.x, width: n.width ?? 0 }]));
+    return buildEdges(schema, boxes, opts);
+  }, [nodes, schema, opts]);
+
+  const onNodesChange = useCallback((changes: NodeChangeset<SchemaNode>) => {
+    // Selection is driven by clicks → store, and deletes by our own confirm
+    // flow, so React Flow's own select/remove changes are dropped.
+    const kept = new NodeChangeset<SchemaNode>(
+      changes.toArray().filter((c) => c.type !== "select" && c.type !== "remove"),
+    );
+    if (!kept.isEmpty()) setNodes((ns) => kept.applyTo(ns));
+  }, []);
+
+  const onNodeDragStop = useCallback(
+    (_: unknown, __: unknown, dragged: SchemaNode[]) => {
+      const next = { ...useWorkspace.getState().positions };
+      for (const n of dragged) next[n.id] = { x: Math.round(n.position.x), y: Math.round(n.position.y) };
+      setPositions(next);
+    },
+    [setPositions],
+  );
+
+  const onConnect = useCallback(
+    (c: Connection) => {
+      const a = columnIdFromHandle(c.sourceHandle);
+      const b = columnIdFromHandle(c.targetHandle);
+      if (!a || !b || !c.source || !c.target) return;
+      tryRun(
+        () =>
+          connectColumnsOps(useWorkspace.getState().schema, { tableId: c.source, columnId: a }, { tableId: c.target, columnId: b }),
+        "Add relation",
+      );
+    },
+    [],
+  );
+
+  const isValidConnection: IsValidConnection = useCallback((c) => {
+    const a = columnIdFromHandle(c.sourceHandle);
+    const b = columnIdFromHandle(c.targetHandle);
+    return Boolean(a && b && a !== b);
+  }, []);
+
+  const empty = schema.tables.length === 0 && schema.enums.length === 0;
+
+  return (
+    <div className="relative h-full w-full">
+      <EdgeMarkers />
+      <ReactFlow<SchemaNode>
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange}
+        onNodeDragStop={onNodeDragStop}
+        onNodeClick={(_, n) =>
+          select(n.type === "enum" ? { kind: "enum", id: n.id } : { kind: "table", id: n.id })
+        }
+        onPaneClick={() => select(null)}
+        onConnect={onConnect}
+        onConnectStart={() => setConnecting(true)}
+        onConnectEnd={() => setConnecting(false)}
+        isValidConnection={isValidConnection}
+        connectionMode={ConnectionMode.Loose}
+        deleteKeyCode={null}
+        selectionKeyCode={null}
+        multiSelectionKeyCode={null}
+        minZoom={0.15}
+        maxZoom={2}
+        fitView
+        fitViewOptions={{ padding: "48px" }}
+        className={connecting ? "dd-connecting" : undefined}
+        aria-label="Schema diagram"
+      >
+        <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--canvas-dot)" />
+        <Controls showInteractive={false} position="bottom-left" />
+        <MiniMap
+          position="bottom-right"
+          pannable
+          zoomable
+          nodeClassName={(n) => (n.type === "enum" ? "dd-mini-enum" : "dd-mini-table")}
+          className="!rounded-md !border"
+          ariaLabel="Diagram overview"
+        />
+      </ReactFlow>
+
+      {empty && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="pointer-events-auto max-w-sm rounded-xl border bg-card p-6 text-center shadow-sm">
+            <Table2 className="mx-auto size-8 text-primary" aria-hidden />
+            <h2 className="mt-3 font-semibold">Your schema is empty</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add your first table to start drafting. Soon you will be able to just describe it.
+            </p>
+            <Button
+              className="mt-4"
+              onClick={() => runOps([newTableOp(useWorkspace.getState().schema, "users")], "Add table")}
+            >
+              Add a table
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

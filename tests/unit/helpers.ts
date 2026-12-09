@@ -13,13 +13,19 @@ export function build(ops: Op[], dialect: Dialect = "postgres"): Schema {
   return r.schema;
 }
 
+/**
+ * One shared generator, so ids stay unique when tests chain apply() calls
+ * (a fresh generator per call would hand out col_1000 twice).
+ */
+const testIds = sequentialIds(1000);
+
 /** Applies ops with deterministic ids that cannot collide with fixture ids. */
 export function apply(schema: Schema, ops: Op[]): ApplyResult {
-  return applyOps(schema, ops, { newId: sequentialIds(1000) });
+  return applyOps(schema, ops, { newId: testIds });
 }
 
 export function detailed(schema: Schema, ops: Op[]) {
-  return applyOpsDetailed(schema, ops, { newId: sequentialIds(1000) });
+  return applyOpsDetailed(schema, ops, { newId: testIds });
 }
 
 export function expectOk(r: ApplyResult): Schema {
