@@ -3,6 +3,7 @@ import {
   addForeignKeyOps,
   connectColumnsOps,
   dropColumnOps,
+  dropEnumOps,
   dropTableOps,
   editColumnOps,
   freeName,
@@ -10,6 +11,7 @@ import {
   newTableOp,
   setRelationActionsOps,
 } from "@/core/ops/builders";
+import { buildTemplate } from "@/core/templates";
 import { apply, column, expectOk, shopSchema, table } from "../helpers";
 
 describe("op builders", () => {
@@ -31,6 +33,21 @@ describe("op builders", () => {
     const ops = dropTableOps(s, table(s, "users").id);
     expect(ops.map((o) => o.op)).toEqual(["dropRelation", "dropTable"]);
     expect(expectOk(apply(s, ops)).tables.map((t) => t.name)).toEqual(["orders"]);
+  });
+
+  it("dropEnumOps converts columns that use the enum to strings, keeping defaults", () => {
+    const s = buildTemplate("blog", "postgres");
+    const def = s.enums.find((e) => e.name === "post_status")!;
+    const ops = dropEnumOps(s, def.id);
+    expect(ops.map((o) => o.op)).toEqual(["changeColumn", "dropEnum"]);
+    const after = expectOk(apply(s, ops));
+    expect(after.enums.map((e) => e.name)).not.toContain("post_status");
+    const status = column(after, "posts", "status");
+    expect(status.type).toEqual({ kind: "string", length: 32 });
+    expect(status.default).toEqual({ kind: "literal", value: "draft" });
+    // An unused enum is simply dropped.
+    const plain = expectOk(apply(s, [{ op: "addEnum", name: "mood", values: ["ok"] }]));
+    expect(dropEnumOps(plain, plain.enums.find((e) => e.name === "mood")!.id).map((o) => o.op)).toEqual(["dropEnum"]);
   });
 
   it("dropColumnOps unhooks relations and primary keys", () => {

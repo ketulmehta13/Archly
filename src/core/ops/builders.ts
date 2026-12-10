@@ -91,6 +91,35 @@ export function dropTableOps(s: Schema, tableId: Id): Op[] {
   ];
 }
 
+/** Columns whose type is the given enum, as `table.column` pairs. */
+export function enumUsages(s: Schema, enumId: Id): { table: Table; column: Column }[] {
+  return s.tables.flatMap((table) =>
+    table.columns.filter((c) => c.type.kind === "enum" && c.type.enumId === enumId).map((column) => ({ table, column })),
+  );
+}
+
+/**
+ * Drop an enum. Columns that use it are first converted to strings long enough
+ * for every value (existing defaults stay valid), so the schema never refers
+ * to a missing type.
+ */
+export function dropEnumOps(s: Schema, enumId: Id): Op[] {
+  const def = s.enums.find((e) => e.id === enumId);
+  if (!def) throw new Error(`Unknown enum id ${enumId}`);
+  const length = Math.max(32, ...def.values.map((v) => v.length));
+  return [
+    ...enumUsages(s, enumId).map(
+      ({ table, column }): Op => ({
+        op: "changeColumn",
+        table: table.name,
+        column: column.name,
+        set: { type: { kind: "string", length } },
+      }),
+    ),
+    { op: "dropEnum", enum: def.name },
+  ];
+}
+
 /** Drop a column, first removing relations and primary-key membership that depend on it. */
 export function dropColumnOps(s: Schema, tableId: Id, columnId: Id): Op[] {
   const t = tableById(s, tableId);

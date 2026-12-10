@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { useIsDark } from "@/components/theme";
 import { ConfirmDialog, TooltipProvider } from "@/components/ui/overlays";
-import { dropTableOps } from "@/core/ops/builders";
+import { dropEnumOps, dropTableOps, enumUsages } from "@/core/ops/builders";
 import { findTemplate } from "@/core/templates";
 import { runOps } from "@/lib/run-ops";
 import { useChat } from "@/stores/chat";
@@ -36,6 +36,7 @@ function DeleteConfirm() {
   const affected = table
     ? schema.relations.filter((r) => r.to.tableId === table.id || r.from.tableId === table.id).map((r) => r.name)
     : [];
+  const usedBy = def ? enumUsages(schema, def.id).map(({ table: t, column: c }) => `${t.name}.${c.name}`) : [];
 
   return (
     <ConfirmDialog
@@ -49,6 +50,11 @@ function DeleteConfirm() {
               This also removes {affected.length} relation{affected.length > 1 ? "s" : ""}:{" "}
               <span className="font-mono">{affected.join(", ")}</span>.
             </p>
+          ) : usedBy.length > 0 ? (
+            <p>
+              {usedBy.length === 1 ? "This column uses it and" : "These columns use it and"} will become plain text
+              (string): <span className="font-mono">{usedBy.join(", ")}</span>. Their values and defaults are kept.
+            </p>
           ) : (
             <p>Nothing else references it.</p>
           )}
@@ -60,7 +66,7 @@ function DeleteConfirm() {
       onConfirm={() => {
         const s = useWorkspace.getState().schema;
         if (table) runOps(dropTableOps(s, table.id), `Delete table ${table.name}`);
-        else if (def) runOps([{ op: "dropEnum", enum: def.name }], `Delete enum ${def.name}`);
+        else if (def) runOps(dropEnumOps(s, def.id), `Delete enum ${def.name}`);
         requestDelete(null);
       }}
     />
