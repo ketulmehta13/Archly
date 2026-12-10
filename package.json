@@ -20,7 +20,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "mcp:build": "node packages/mcp/build.mjs"
+    "mcp:build": "node packages/mcp/build.mjs",
+    "capture": "node scripts/capture.ts"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
