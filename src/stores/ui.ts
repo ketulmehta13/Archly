@@ -20,6 +20,13 @@ interface UiState {
   /** Version number the Code tab's migration view diffs against the current schema. */
   migrationFrom: number | null;
   showMigration: (from: number) => void;
+  /**
+   * Estimated rows per table for the migration safety check: filled by a live
+   * PostgreSQL import (planner estimates) or typed in by the user.
+   */
+  rowEstimates: Record<string, number>;
+  setRowEstimates: (estimates: Record<string, number>) => void;
+  setRowEstimate: (table: string, rows: number | null) => void;
   importOpen: boolean;
   setImportOpen: (open: boolean) => void;
   seedOpen: boolean;
@@ -46,6 +53,15 @@ export const useUi = create<UiState>()((set) => ({
   setRightTab: (rightTab) => set({ rightTab, inspectorOpen: true }),
   migrationFrom: null,
   showMigration: (migrationFrom) => set({ migrationFrom, rightTab: "code", inspectorOpen: true }),
+  rowEstimates: {},
+  setRowEstimates: (rowEstimates) => set({ rowEstimates }),
+  setRowEstimate: (table, rows) =>
+    set((s) => {
+      const next = { ...s.rowEstimates };
+      if (rows === null || !Number.isFinite(rows) || rows < 0) delete next[table];
+      else next[table] = Math.round(rows);
+      return { rowEstimates: next };
+    }),
   importOpen: false,
   setImportOpen: (importOpen) => set({ importOpen }),
   seedOpen: false,

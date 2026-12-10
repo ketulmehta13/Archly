@@ -18,7 +18,10 @@ const SECRET = "s3cr3t-pa55";
 
 const CATALOG: CatalogRows = {
   enums: [{ name: "order_status", labels: ["pending", "paid", "shipped"] }],
-  tables: [{ name: "users" }, { name: "orders" }],
+  tables: [
+    { name: "users", row_estimate: "1200" },
+    { name: "orders", row_estimate: -1 },
+  ],
   columns: [
     { table: "users", name: "id", type: "bigint", not_null: true, default: null, identity: "a", generated: "" },
     {
@@ -179,6 +182,8 @@ describe("introspectPostgres", () => {
       resolve: publicHost,
     });
     expect(r.tables).toBe(2);
+    // Planner estimates feed the migration safety check; never-analyzed tables (-1) are left out.
+    expect(r.rowEstimates).toEqual({ users: 1200 });
     expect(pg.queries[0]!.sql).toBe("BEGIN TRANSACTION READ ONLY");
     expect(pg.queries.at(-1)!.sql).toBe("ROLLBACK");
     const catalogQueries = pg.queries.slice(1, -1);

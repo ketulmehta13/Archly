@@ -54,6 +54,18 @@ export interface IntrospectResult {
   ddl: string;
   tables: number;
   schema: string;
+  /** Planner row estimates (pg_class.reltuples) per table; tables never analyzed are left out. */
+  rowEstimates: Record<string, number>;
+}
+
+/** pg_class.reltuples is -1 (PostgreSQL 14+) or 0 for tables that were never vacuumed or analyzed. */
+export function rowEstimates(tables: Record<string, unknown>[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const t of tables) {
+    const n = Number(t.row_estimate);
+    if (typeof t.name === "string" && Number.isFinite(n) && n >= 0) out[t.name] = Math.round(n);
+  }
+  return out;
 }
 
 export const MAX_TABLES = 300;
@@ -203,7 +215,7 @@ const SQL = {
     JOIN pg_catalog.pg_enum e ON e.enumtypid = t.oid
     JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
     WHERE n.nspname = $1 GROUP BY t.typname ORDER BY t.typname LIMIT 500`,
-  tables: `SELECT c.relname AS name
+  tables: `SELECT c.relname AS name, c.reltuples::bigint AS row_estimate
     FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND NOT c.relispartition
     ORDER BY c.relname LIMIT ${MAX_TABLES + 1}`,
@@ -312,7 +324,7 @@ export async function introspectPostgres(opts: IntrospectOptions): Promise<Intro
         422,
         `That schema has more than ${MAX_TABLES} tables, which is more than DraftDB can import.`,
       );
-    return { ddl: catalogToDdl(rows), tables: rows.tables.length, schema };
+    return { ddl: catalogToDdl(rows), tables: rows.tables.length, schema, rowEstimates: rowEstimates(rows.tables) };
   } catch (e) {
     if (e instanceof HttpError) throw e;
     throw connectionError(e);

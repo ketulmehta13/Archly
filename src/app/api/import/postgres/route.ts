@@ -43,7 +43,7 @@ export const POST = route(async (req) => {
       schema: r.schema,
       warnings: r.warnings.slice(0, 100),
       skipped: r.skipped,
-      source: { schema: live.schema, tables: live.tables },
+      source: { schema: live.schema, tables: live.tables, rowEstimates: live.rowEstimates },
     });
   } catch (e) {
     if (e instanceof ImportError) throw new HttpError(422, e.message);

@@ -85,11 +85,18 @@ export function ImportDialog() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ connectionString: connection.trim(), schema: pgSchema.trim() || "public" }),
         });
-        const body = (await res.json().catch(() => ({}))) as { schema?: Schema; warnings?: string[]; error?: string };
+        const body = (await res.json().catch(() => ({}))) as {
+          schema?: Schema;
+          warnings?: string[];
+          error?: string;
+          source?: { rowEstimates?: Record<string, number> };
+        };
         if (res.status === 401) throw new Error("Sign in to import from a live database.");
         if (!res.ok || !body.schema) throw new Error(body.error ?? `Import failed (${res.status}).`);
         schema = body.schema;
         warnings = body.warnings ?? [];
+        // Planner row estimates make the migration safety check size-aware.
+        useUi.getState().setRowEstimates(body.source?.rowEstimates ?? {});
       } else {
         const res = await fetch("/api/import", {
           method: "POST",
