@@ -27,6 +27,7 @@ DraftDB keeps the schema as structured data and has the AI propose **small, type
 - **Schema linter.** Missing keys, unindexed foreign keys, naming drift and more, with one-click fixes or *Fix with AI*.
 - **Seed data.** Deterministic, realistic rows that respect foreign keys, unique constraints and enums.
 - **Share and review.** View-only or comment links; reviewers comment on specific tables.
+- **MCP server.** `draftdb-mcp` gives Claude Code, Cursor and other MCP clients the same validated ops, linter, exports and safety check on a `draftdb.schema.json` in your repository.
 - **GitHub PRs.** Open a pull request with a timestamped migration and the regenerated `schema.prisma`.
 - **Templates, accounts and projects.** Five starter schemas, server-side projects with versions, autosave and conflict detection, and an account-free `/try` editor.
 
@@ -156,11 +157,12 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 | `npm run check` | Lint + typecheck + unit tests |
 | `npm run e2e` | Production build, then Playwright end-to-end tests (`npm run e2e:only` skips the build) |
 | `npm run eval` | AI drafting eval (see below) |
+| `npm run mcp:build` | Bundle the MCP server into `packages/mcp/dist/cli.js` |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
 
 ## Testing
 
-- **Unit tests** (`tests/unit`, 330+): the op engine, validation, codegen and migrations, importers (including SQL → import → SQL round trips for every template), linter, seed integrity, the Ask SQL checker, the AI retry loop with fake providers, and every API route against an in-memory database (auth, ownership, rate limits, sharing, GitHub and Postgres introspection with fakes).
+- **Unit tests** (`tests/unit`, 380+): the op engine, validation, codegen and migrations, the migration safety check, the MCP server (through an in-memory MCP client), importers (including SQL → import → SQL round trips for every template), linter, seed integrity, the Ask SQL checker, the AI retry loop with fake providers, and every API route against an in-memory database (auth, ownership, rate limits, sharing, GitHub and Postgres introspection with fakes).
 - **End-to-end tests** (`tests/e2e`, Playwright): landing → editor, AI draft → apply → undo, lint and Ask, and register → project from a template → AI edit persisted across reload → share link opened by a signed-out visitor. They run against a production build with the in-memory store and the mock AI, both locally and in CI.
 - **CI** (`.github/workflows/ci.yml`): lint, typecheck, unit tests and build, then the Playwright job.
 
@@ -221,6 +223,47 @@ A migration that compiles can still lose data or lock a busy table for minutes. 
 **Table sizes change the verdict.** After a live PostgreSQL import, DraftDB reads each table's planner estimate (`pg_class.reltuples`, never the data itself); you can also type an estimate per table in the safety panel. A data-dependent finding on an empty table drops to info, and a locking finding on a table of 1,000,000+ rows becomes a danger.
 
 Findings appear in three places: the Code tab's migration view (with a confirmation checkbox that gates **Download**), as `-- [DANGER] …` comments at the top of the generated SQL, and as a "Safety check" section in the GitHub PR body. The rules describe PostgreSQL 12+ and MySQL 8 (InnoDB) behaviour; they are heuristics over the schema, not a replacement for testing the migration against a copy of production.
+
+## MCP server
+
+`draftdb-mcp` puts the same engine in a coding agent. Claude Code, Cursor or any MCP client can read and change a schema stored in `draftdb.schema.json` in your repository. Every change goes through `applyOps` and the validator, comes with the migration safety check, and is saved as a version in `.draftdb/versions/`.
+
+| Tool | What it does |
+| --- | --- |
+| `init_schema`, `import_schema` | Start empty, or from a `.sql`, `schema.prisma` or DraftDB `.json` file in the project (parsed, never executed) |
+| `get_schema`, `describe_ops` | Read the schema; the op format with every op's JSON shape |
+| `propose_ops` | Dry run: validation errors, or the diff, migration SQL and safety findings. Saves nothing |
+| `apply_ops` | Validate and save as a new version; invalid ops change nothing |
+| `lint_schema` | Design issues, with fix ops |
+| `export` | SQL, Prisma, Mongoose, JSON, or a migration between versions (returns text or writes a file) |
+| `list_versions`, `undo` | History; step back a version (hand edits are kept as a version first) |
+
+Errors come back as tool results the agent can act on, and nothing outside the project folder is read or written (`..`, outside absolute paths and escaping symlinks are refused).
+
+**Setup.** Build from this repo (`npm install && npm run mcp:build`), then:
+
+```bash
+# Claude Code, from your project folder
+claude mcp add draftdb -- node /absolute/path/to/DraftDB/packages/mcp/dist/cli.js
+```
+
+```jsonc
+// Cursor: .cursor/mcp.json
+{ "mcpServers": { "draftdb": { "command": "node", "args": ["/absolute/path/to/DraftDB/packages/mcp/dist/cli.js", "--root", "/absolute/path/to/your/project"] } } }
+```
+
+Once the package is on npm, the command becomes `npx -y draftdb-mcp`. See [packages/mcp/README.md](packages/mcp/README.md) for an example session, and [docs/mcp-hosted.md](docs/mcp-hosted.md) for the design of mode 2: hosted projects through a personal API token.
+
+**Example.** Asked to "drop users.nickname", the agent's `propose_ops` call returns, before anything is saved:
+
+```
+Changes: −1 column
+**Safety check:** 1 danger
+- 🔴 danger `DROP_COLUMN`: Drops column users.nickname and its data.
+  - Safer: Expand and contract: stop reading and writing the column in code, deploy, then drop it in a later migration.
+```
+
+The server is `src/mcp/` (bundled with esbuild into `packages/mcp/dist/cli.js`); `tests/unit/mcp/` drives it through an in-memory MCP client.
 
 ## Security
 
