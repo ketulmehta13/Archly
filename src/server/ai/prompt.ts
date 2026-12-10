@@ -12,6 +12,26 @@ import type { ChatTurn } from "./types";
  * always edits the latest state.
  */
 
+const COLUMN_SPEC = `{"name","type","nullable"?:bool (default false),"unique"?:bool,"default"?,"comment"?}`;
+
+/** The JSON shape of each op kind: listed in the system prompt and repeated in retry feedback. */
+const OP_SHAPES: Record<string, string> = {
+  addTable: `{"op":"addTable","name","columns":[ColumnSpec,...],"primaryKey"?:[column names],"comment"?}`,
+  dropTable: `{"op":"dropTable","table"}`,
+  renameTable: `{"op":"renameTable","table","to"}`,
+  addColumn: `{"op":"addColumn","table","column":ColumnSpec,"after"?:column name}`,
+  dropColumn: `{"op":"dropColumn","table","column"}`,
+  renameColumn: `{"op":"renameColumn","table","column","to"}`,
+  changeColumn: `{"op":"changeColumn","table","column","set":{"type"?,"nullable"?,"unique"?,"default"?:Default|null,"comment"?:string|null,"primaryKey"?:bool}}`,
+  addRelation: `{"op":"addRelation","name"?,"from":{"table","columns"?:[fk columns on the child]},"to":{"table","columns"?:[referenced columns, default: its primary key]},"onDelete"?,"onUpdate"?,"cardinality"?:"1-1"|"1-N"|"N-N","through"?:junction table name}`,
+  dropRelation: `{"op":"dropRelation","name"}`,
+  addIndex: `{"op":"addIndex","table","columns":[names],"unique"?:bool,"name"?}`,
+  dropIndex: `{"op":"dropIndex","table","name"}`,
+  addEnum: `{"op":"addEnum","name","values":[strings]}`,
+  changeEnum: `{"op":"changeEnum","enum","renameTo"?,"addValues"?,"removeValues"?,"renameValues"?:[{"from","to"}]}`,
+  dropEnum: `{"op":"dropEnum","enum"}`,
+};
+
 const OP_REFERENCE = `
 Ops refer to tables, columns, enums, relations and indexes by NAME. They are applied in order, so later ops can use names created by earlier ops.
 
@@ -21,30 +41,20 @@ Column type (the "type" field) is one of:
   {"kind":"date"} {"kind":"time"} {"kind":"timestamp","withTimezone":true|false} {"kind":"json"} {"kind":"binary"}
   {"kind":"enum","enum":"<enum name>"}
 Default (optional "default" field): {"kind":"literal","value":<string|number|boolean|null>} | {"kind":"now"} | {"kind":"uuid"} | {"kind":"autoincrement"}
-Column spec: {"name","type","nullable"?:bool (default false),"unique"?:bool,"default"?,"comment"?}
+Column spec: ${COLUMN_SPEC}
 Referential action: "cascade" | "restrict" | "setNull" | "setDefault" | "noAction"
 
 Op kinds:
-  {"op":"addTable","name","columns":[ColumnSpec,...],"primaryKey"?:[column names],"comment"?}
-  {"op":"dropTable","table"}
-  {"op":"renameTable","table","to"}
-  {"op":"addColumn","table","column":ColumnSpec,"after"?:column name}
-  {"op":"dropColumn","table","column"}
-  {"op":"renameColumn","table","column","to"}
-  {"op":"changeColumn","table","column","set":{"type"?,"nullable"?,"unique"?,"default"?:Default|null,"comment"?:string|null,"primaryKey"?:bool}}
-  {"op":"addRelation","name"?,"from":{"table","columns"?:[fk columns on the child]},"to":{"table","columns"?:[referenced columns, default: its primary key]},"onDelete"?,"onUpdate"?,"cardinality"?:"1-1"|"1-N"|"N-N","through"?:junction table name}
-  {"op":"dropRelation","name"}
-  {"op":"addIndex","table","columns":[names],"unique"?:bool,"name"?}
-  {"op":"dropIndex","table","name"}
-  {"op":"addEnum","name","values":[strings]}
-  {"op":"changeEnum","enum","renameTo"?,"addValues"?,"removeValues"?,"renameValues"?:[{"from","to"}]}
-  {"op":"dropEnum","enum"}
+${Object.values(OP_SHAPES)
+  .map((s) => `  ${s}`)
+  .join("\n")}
 
 Relations:
   - 1-N: add the FK column on the child first (addColumn or inside addTable), then addRelation from child.columns to the parent.
   - 1-1: same as 1-N with "cardinality":"1-1" (the FK column becomes unique).
-  - N-N: a single addRelation with "cardinality":"N-N", no from.columns, and "through" set to the junction table name
-    (e.g. "post_tags"). It creates that table with both FKs as a composite primary key. Do not create the junction table yourself.
+  - N-N: a single addRelation with "cardinality":"N-N", no from.columns, and "through" set to the junction table name.
+    It creates that table with both FKs as a composite primary key. Do not create the junction table yourself. Example:
+    {"op":"addRelation","from":{"table":"students"},"to":{"table":"courses"},"cardinality":"N-N","through":"enrollments"}
   - FK column types must match the referenced column exactly (uuid -> uuid, int -> int, bigint -> bigint).
   - Dropping a table or column that a relation uses requires dropping that relation first.
 `.trim();
@@ -69,6 +79,7 @@ Rules:
   - Make the smallest set of ops that fully satisfies the request. Do not rewrite unrelated parts of the schema.
   - If the request is a question or is unclear, answer or ask in "reply" and return "ops": [].
   - Never invent tables or columns that the ops reference without creating them first.
+  - When a request applies to every table, go through each table in the current schema and add what is missing there; a table that already has part of it still needs the rest. "Timestamps" means created_at and updated_at.
   - Every op is validated against the current schema. If validation fails you will receive the errors: fix them and return the complete corrected {"reply","ops"} for the ORIGINAL request, relative to the unchanged current schema.
 
 ${OP_REFERENCE}
@@ -94,9 +105,30 @@ export function buildRequestTurn(schema: Schema, request: string, focus?: string
   return `Current schema:\n${schemaToText(schema)}${scope}\n\nRequest: ${request}`;
 }
 
+/**
+ * Expected JSON shapes for the ops that failed with a shape error, so the
+ * retry shows the right structure instead of only a parser complaint. Reads
+ * the op kind from the model's own (invalid) output.
+ */
+export function shapeHints(rawOps: unknown, errors: { opIndex: number; path: string; code: string }[]): string[] {
+  const ops = Array.isArray(rawOps) ? rawOps : [];
+  const hints = new Set<string>();
+  for (const e of errors) {
+    if (e.code !== "INVALID_SHAPE" && e.code !== "MISSING_FIELD") continue;
+    const kind = (ops[e.opIndex] as { op?: unknown } | undefined)?.op;
+    const shape = typeof kind === "string" ? OP_SHAPES[kind] : undefined;
+    if (shape) hints.add(`${kind}: ${shape}`);
+    const inColumnSpec = /^ops\[\d+\]\.(columns\[\d+\]|column)(\.|$)/.test(e.path);
+    if ((kind === "addTable" || kind === "addColumn") && inColumnSpec)
+      hints.add(`ColumnSpec: ${COLUMN_SPEC}, where "type" is an object such as {"kind":"string","length":255}`);
+  }
+  return [...hints];
+}
+
 /** Feedback turn after a failed attempt. */
-export function buildRetryTurn(problems: string): string {
-  return `Your previous response could not be applied:\n${problems}\n\nReturn the corrected complete JSON object {"reply","ops"} for the original request. The current schema is unchanged.`;
+export function buildRetryTurn(problems: string, hints: string[] = []): string {
+  const shapes = hints.length ? `\n\nExpected shapes:\n${hints.map((h) => `  ${h}`).join("\n")}` : "";
+  return `Your previous response could not be applied:\n${problems}${shapes}\n\nReturn the corrected complete JSON object {"reply","ops"} for the original request. The current schema is unchanged.`;
 }
 
 export function buildMessages(schema: Schema, request: string, history: ChatTurn[], focus?: string): ChatTurn[] {

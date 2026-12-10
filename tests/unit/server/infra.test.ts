@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveProviderConfig } from "@/server/ai/config";
 import { extractJson } from "@/server/ai/json";
-import { buildSystemPrompt, draftJsonSchema } from "@/server/ai/prompt";
+import { buildRetryTurn, buildSystemPrompt, draftJsonSchema, shapeHints } from "@/server/ai/prompt";
 import { AiConfigError } from "@/server/ai/types";
 import { OP_KINDS } from "@/core/ops/types";
 import { createRateLimiter } from "@/server/rate-limit";
@@ -48,6 +48,34 @@ describe("prompt", () => {
     const system = buildSystemPrompt("postgres");
     for (const kind of OP_KINDS) expect(system).toContain(`"op":"${kind}"`);
     expect(buildSystemPrompt("mysql")).toContain("MySQL notes");
+  });
+  it("shows a concrete N-N relation and the every-table rule", () => {
+    const system = buildSystemPrompt("postgres");
+    expect(system).toContain(`"cardinality":"N-N","through":"enrollments"`);
+    expect(system).toMatch(/applies to every table/);
+  });
+  it("repeats the expected shape of ops that failed validation", () => {
+    const raw = [
+      { op: "addTable", name: "events", columns: [{ name: "title", kind: "string" }] },
+      { op: "addRelation", cardinality: "N-N" },
+      { op: "addIndex", table: "t", columns: "x" },
+    ];
+    const hints = shapeHints(raw, [
+      { opIndex: 0, path: "ops[0].columns[0]", code: "INVALID_SHAPE" },
+      { opIndex: 1, path: "ops[1].from", code: "INVALID_SHAPE" },
+      { opIndex: 2, path: "ops[2].columns", code: "INVALID_SHAPE" },
+    ]);
+    expect(hints.some((h) => h.startsWith(`addTable: {"op":"addTable"`))).toBe(true);
+    expect(hints.some((h) => h.startsWith(`addRelation: {"op":"addRelation"`))).toBe(true);
+    // ColumnSpec help only for column definitions, not an index's column list.
+    expect(hints.filter((h) => h.startsWith("ColumnSpec"))).toHaveLength(1);
+    expect(buildRetryTurn("- problem", hints)).toContain("Expected shapes:");
+  });
+  it("adds no hints for semantic errors or unknown op kinds", () => {
+    expect(shapeHints([{ op: "addColumn" }], [{ opIndex: 0, path: "ops[0]", code: "TABLE_NOT_FOUND" }])).toEqual([]);
+    expect(shapeHints([{ op: "explode" }], [{ opIndex: 0, path: "ops[0].op", code: "INVALID_SHAPE" }])).toEqual([]);
+    expect(shapeHints(null, [{ opIndex: -1, path: "(root)", code: "INVALID_SHAPE" }])).toEqual([]);
+    expect(buildRetryTurn("- problem")).not.toContain("Expected shapes");
   });
   it("exposes an object JSON schema for structured output", () => {
     const s = draftJsonSchema();

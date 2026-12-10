@@ -5,7 +5,7 @@ import { scopeViolations } from "@/core/ops/scope";
 import type { Op } from "@/core/ops/types";
 import type { Schema } from "@/core/schema/types";
 import { extractJson } from "./json";
-import { buildMessages, buildRetryTurn, buildSystemPrompt, draftJsonSchema } from "./prompt";
+import { buildMessages, buildRetryTurn, buildSystemPrompt, draftJsonSchema, shapeHints } from "./prompt";
 import type { AiProvider, ChatTurn, TokenUsage } from "./types";
 
 /**
@@ -90,6 +90,7 @@ export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> 
     });
 
     let problems: string;
+    let hints: string[] = [];
     const json = extractJson(raw);
     if (!json.ok) {
       problems = json.error;
@@ -104,13 +105,14 @@ export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> 
       lastErrors = check.ok ? outOfScope : check.errors;
       lastReply = check.reply ?? lastReply;
       problems = formatIssuesForLlm(lastErrors);
+      if (!check.ok) hints = shapeHints((json.value as { ops?: unknown } | null)?.ops, check.errors);
     }
 
     attempts.push({ attempt, ok: false, problems });
     messages = [
       ...messages,
       { role: "assistant", content: raw },
-      { role: "user", content: buildRetryTurn(problems) },
+      { role: "user", content: buildRetryTurn(problems, hints) },
     ];
   }
 
