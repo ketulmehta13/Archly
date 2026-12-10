@@ -10,6 +10,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { HeaderAuth, HeroCta } from "@/components/landing/auth-aware";
 import { FlowDemo } from "@/components/landing/flow-demo";
 import { TemplateIcon } from "@/components/templates/template-icon";
 import { ThemeToggle } from "@/components/theme";
@@ -75,12 +76,7 @@ export default function Home() {
             </Link>
           </nav>
           <div className="flex items-center gap-2">
-            <Link href="/login" className={nav}>
-              Sign in
-            </Link>
-            <Link href="/register" className={buttonVariants({ size: "sm", className: "h-8" })}>
-              Start free
-            </Link>
+            <HeaderAuth />
             <ThemeToggle />
           </div>
         </div>
@@ -104,9 +100,7 @@ export default function Home() {
               you review the draft and ship a real migration.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href="/register" className={buttonVariants({ size: "lg" })}>
-                Start drafting free <ArrowRight />
-              </Link>
+              <HeroCta />
               <Link href="/try" className={buttonVariants({ variant: "outline", size: "lg" })}>
                 Try it without an account
               </Link>
