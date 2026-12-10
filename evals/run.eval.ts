@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, it, vi } from "vitest";
 import { applyOps } from "@/core/ops/apply";
+import { describeOp } from "@/core/ops/describe";
 import { AiProviderError, getProvider } from "@/server/ai";
 import { draftWithRetry } from "@/server/ai/draft";
 import {
@@ -50,7 +51,8 @@ const KEY: Record<ProviderName, string | null> = {
 };
 const DEFAULT_CONCURRENCY: Record<ProviderName, number> = { mock: 8, anthropic: 3, gemini: 2 };
 const RETRYABLE = new Set([429, 500, 502, 503, 504, 529]);
-const MAX_TRANSIENT_RETRIES = 3;
+const BACKOFF_MS = [20_000, 40_000, 60_000];
+const MAX_TRANSIENT_RETRIES = BACKOFF_MS.length;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -93,7 +95,11 @@ async function runCase(provider: ReturnType<typeof getProvider>, c: EvalCase): P
     outputTokens: r.usage.outputTokens,
     cachedTokens: r.usage.cachedTokens ?? 0,
   };
-  if (!r.ok) return failed(r.errors[0]?.message ?? "Invalid draft", { ...tokens, ms, attempts: r.attempts.length });
+  // Why each rejected attempt was rejected: the raw material for root-cause analysis.
+  const retryProblems = r.attempts.filter((a) => !a.ok && a.problems).map((a) => a.problems!.slice(0, 600));
+  const trace = retryProblems.length ? { retryProblems } : {};
+  if (!r.ok)
+    return failed(r.errors[0]?.message ?? "Invalid draft", { ...tokens, ...trace, ms, attempts: r.attempts.length });
   const applied = applyOps(before, r.ops);
   const after = applied.ok ? applied.schema : null;
   const checks = scoreCase(c.expect, before, after, r.ops);
@@ -102,6 +108,8 @@ async function runCase(provider: ReturnType<typeof getProvider>, c: EvalCase): P
   return {
     ...base,
     ...tokens,
+    ...trace,
+    ops: r.ops.map(describeOp),
     ms,
     valid: applied.ok && changed,
     firstTry: applied.ok && changed && r.attempts.length === 1,
@@ -126,7 +134,8 @@ async function runProvider(name: ProviderName, multi: boolean): Promise<Provider
   if (provider.name !== name) return { name, skipped: `resolved to ${provider.name} instead` };
 
   const filter = process.env.EVAL_FILTER;
-  const selected = filter ? cases.filter((c) => c.id.includes(filter)) : cases;
+  const parts = filter?.split(",").map((f) => f.trim()).filter(Boolean) ?? [];
+  const selected = parts.length ? cases.filter((c) => parts.some((f) => c.id.includes(f))) : cases;
   const concurrency = Number(process.env.EVAL_CONCURRENCY ?? DEFAULT_CONCURRENCY[name]);
   let authError: string | undefined;
 
@@ -140,7 +149,7 @@ async function runProvider(name: ProviderName, multi: boolean): Promise<Provider
         const message = e instanceof Error ? e.message : String(e);
         if (status === 401 || status === 403) authError = message;
         else if (status && RETRYABLE.has(status) && i < MAX_TRANSIENT_RETRIES) {
-          await sleep(5_000 * 2 ** i); // 5 s, 10 s, 20 s: free tiers rate-limit per minute
+          await sleep(BACKOFF_MS[i]!); // free tiers rate-limit per minute, so wait past the window
           continue;
         }
         return { ...skippedResult(c), error: message };

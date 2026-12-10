@@ -172,6 +172,10 @@ export interface CaseResult {
   outputTokens: number;
   cachedTokens?: number;
   error?: string;
+  /** One line per drafted op (core/ops/describe), for reading what the model did. */
+  ops?: string[];
+  /** Validation problems sent back to the model on each rejected attempt. */
+  retryProblems?: string[];
 }
 
 export interface CategoryStats {
@@ -343,6 +347,15 @@ export function toMarkdown(summary: Summary, results: CaseResult[]): string {
         } |`,
     ),
   ];
+  const retried = results.filter((r) => r.retryProblems?.length);
+  if (retried.length) {
+    lines.push("", "## Rejected attempts", "", "Validation feedback sent back to the model before it retried.", "");
+    for (const r of retried)
+      lines.push(
+        `- **${r.id}**`,
+        ...r.retryProblems!.map((p, i) => `  ${i + 1}. ${p.replace(/\s+/g, " ").replace(/\|/g, "/")}`),
+      );
+  }
   return lines.join("\n") + "\n";
 }
 
