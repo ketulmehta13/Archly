@@ -188,13 +188,24 @@ It writes `evals/results/<provider>.md` and `.json`, and rebuilds [`evals/result
 
 Rate-limit and overload errors (429, 5xx) are retried with backoff; a rejected key stops that provider early.
 
-| Provider | Op validity | First-attempt validity | Accuracy | Expectation accuracy |
-| --- | --- | --- | --- | --- |
-| Offline mock (rule-based baseline) | 60% | 60% | 42.9% | 66.4% |
-| Claude (`claude-opus-5-5`) | *run `npm run eval` with `ANTHROPIC_API_KEY` set* | | | |
-| Gemini (`gemini-3.5-flash-lite`) | *run `npm run eval` with `GEMINI_API_KEY` set* | | | |
+Results on 2026-12-10 (full tables in [`evals/results/summary.md`](evals/results/summary.md)):
 
-The mock is a regex-based drafter for offline development, and its row is a floor: it fails on phrasing it has no rule for. Run the eval with a real key to fill in the model rows (`evals/results/mock.md` has the per-case breakdown).
+| Run | Cases | Valid ops (first attempt) | Valid ops (after retries) | Accuracy | Expectation accuracy | Avg attempts | Avg latency | Est. cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Offline mock (rule-based floor) | 35 | 60% | 60% | 42.9% | 66.4% | 1 | <0.1 s | $0 |
+| Gemini `gemini-3.5-flash-lite`, before fixes | 35 | 94.3% | 100% | 97.1% | 97.3% | 1.06 | 1.1 s | $0.04 |
+| Gemini `gemini-3.5-flash-lite`, after fixes | 35 | **100%** | **100%** | **100%** | **100%** | 1 | 1.0 s | $0.04 |
+| Gemini, **held-out set** (after fixes) | 10 | 100% | 100% | 100% | 100% | 1 | 1.2 s | $0.01 |
+| Claude `claude-opus-5-5` | not run yet | | | | | | | |
+
+Cost is estimated at paid-tier list prices from `evals/pricing.json` (about 2,200 input and 200 output tokens per request); the runs above used Gemini's free tier. The mock is a regex-based drafter for offline development, so its row is a floor. With 35 cases one case is about 3 points, so single-case differences between runs are within run-to-run noise.
+
+### What we learned
+
+- **Schema-wide requests were applied unevenly.** Asked to "add timestamps to every table", the model added `created_at` only where it was missing and skipped `updated_at`. The prompt now says to check each table for whatever part is missing, and that "timestamps" means `created_at` and `updated_at`.
+- **Shape errors, not logic errors, caused the retries.** First attempts were rejected for a flattened column type (`"kind"` on the column instead of inside `"type"`) and an N-N `addRelation` without `from`/`to`. Validation caught both and the retry fixed them, costing latency rather than accuracy. An N-N example in the op reference and retry feedback that repeats the expected JSON shape of the failing op removed them: first-attempt validity went from 94.3% to 100%.
+- **Measure before tuning.** The first runs did not record why an attempt was rejected, and one failure was a free-tier rate limit rather than the model. Recording the retry feedback and drafted ops per case, and backing off past the per-minute quota, came before any prompt change.
+- **The fixes generalised:** the 10 held-out cases, written before any real-model results and never used while tuning, all passed on the first attempt.
 
 ## Security
 

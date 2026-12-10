@@ -6,12 +6,12 @@
 | Set | tune |
 | Cases | 35 |
 | Op validity (after retries) | 100% |
-| Op validity (first attempt) | 94.3% |
-| Accuracy (all expectations met) | 97.1% |
-| Expectation accuracy | 97.3% |
-| Avg attempts | 1.06 |
-| Avg latency | 1057 ms |
-| Tokens (in / out / cached) | 79497 / 6996 / 0 |
+| Op validity (first attempt) | 100% |
+| Accuracy (all expectations met) | 100% |
+| Expectation accuracy | 100% |
+| Avg attempts | 1 |
+| Avg latency | 1035 ms |
+| Tokens (in / out / cached) | 77519 / 7561 / 0 |
 | Estimated cost | $0.04 |
 
 | Category | Gemini |
@@ -25,7 +25,7 @@
 | indexes | 100% (2/2) |
 | enums | 100% (2/2) |
 | scoped | 100% (2/2) |
-| schema-wide | 50% (1/2) |
+| schema-wide | 100% (2/2) |
 
 | Case | Category | Valid | Pass | Failed checks |
 | --- | --- | --- | --- | --- |
@@ -34,7 +34,7 @@
 | starter-has-many | one-to-many | yes | yes |  |
 | starter-rename-table | renames | yes | yes |  |
 | starter-drop-table | drops | yes | yes |  |
-| starter-timestamps | schema-wide | yes | no | column users.updated_at:timestamp, column products.updated_at:timestamp, column orders.updated_at:timestamp |
+| starter-timestamps | schema-wide | yes | yes |  |
 | starter-soft-delete | schema-wide | yes | yes |  |
 | starter-many-to-many | many-to-many | yes | yes |  |
 | starter-index | indexes | yes | yes |  |
@@ -64,12 +64,3 @@
 | booking-reviews | new-tables | yes | yes |  |
 | booking-rename-staff | renames | yes | yes |  |
 | booking-cancelled-at | add-columns | yes | yes |  |
-
-## Rejected attempts
-
-Validation feedback sent back to the model before it retried.
-
-- **empty-events**
-  1. - ops[0].columns[0].type [INVALID_SHAPE] Invalid input - ops[0].columns[0] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[1].type [INVALID_SHAPE] Invalid input - ops[0].columns[1] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[2].type [INVALID_SHAPE] Invalid input - ops[0].columns[2] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[3].type [INVALID_SHAPE] Invalid input - ops[0].columns[3] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[4].type [INVALID_SHAPE] Invalid input - ops[0].columns[4] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[5].
-- **ecommerce-wishlist**
-  1. - ops[0].from [INVALID_SHAPE] Invalid input: expected object, received undefined - ops[0].to [INVALID_SHAPE] Invalid input: expected object, received undefined

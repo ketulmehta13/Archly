@@ -1,0 +1,377 @@
+{
+  "summary": {
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "date": "2026-12-10",
+    "set": "heldout",
+    "cases": 10,
+    "validity": 100,
+    "firstTryValidity": 100,
+    "accuracy": 100,
+    "checkAccuracy": 100,
+    "avgAttempts": 1,
+    "avgMs": 1158,
+    "inputTokens": 26160,
+    "outputTokens": 2181,
+    "cachedTokens": 0,
+    "cost": 0.0133,
+    "byCategory": {
+      "add-columns": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "new-tables": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "one-to-many": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "many-to-many": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "renames": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "drops": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "indexes": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "enums": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "scoped": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      },
+      "schema-wide": {
+        "cases": 1,
+        "passed": 1,
+        "accuracy": 100
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "heldout-ecommerce-gift-message",
+      "category": "add-columns",
+      "prompt": "Orders can include an optional gift message from the customer",
+      "ms": 1238,
+      "inputTokens": 2771,
+      "outputTokens": 102,
+      "cachedTokens": 0,
+      "ops": [
+        "Add column orders.gift_message text"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column orders.gift_message|gift_note:text|string",
+          "pass": true
+        },
+        {
+          "label": "unchanged customers",
+          "pass": true
+        },
+        {
+          "label": "unchanged products",
+          "pass": true
+        },
+        {
+          "label": "op addColumn",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-blog-series",
+      "category": "new-tables",
+      "prompt": "Posts can optionally be part of a series. A series has a title and a description.",
+      "ms": 1611,
+      "inputTokens": 2200,
+      "outputTokens": 523,
+      "cachedTokens": 0,
+      "ops": [
+        "Add table series (4 columns)",
+        "Add column posts.series_id uuid",
+        "Add relation posts.series_id → series",
+        "Add index on posts(series_id)"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table series|post_series",
+          "pass": true
+        },
+        {
+          "label": "column series|post_series.title",
+          "pass": true
+        },
+        {
+          "label": "relation posts.*->series|post_series",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-booking-location-manager",
+      "category": "one-to-many",
+      "prompt": "Every location has a manager, who is one of the staff",
+      "ms": 1247,
+      "inputTokens": 2521,
+      "outputTokens": 247,
+      "cachedTokens": 0,
+      "ops": [
+        "Add column locations.manager_id uuid",
+        "Add relation locations.manager_id → staff",
+        "Add index on locations(manager_id)"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "relation locations.*->staff",
+          "pass": true
+        },
+        {
+          "label": "unchanged customers",
+          "pass": true
+        },
+        {
+          "label": "unchanged services",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-crm-deal-contacts",
+      "category": "many-to-many",
+      "prompt": "A deal can involve several contacts, and a contact can take part in several deals",
+      "ms": 1160,
+      "inputTokens": 2757,
+      "outputTokens": 127,
+      "cachedTokens": 0,
+      "ops": [
+        "Add table deal_contacts (2 columns)",
+        "Add relation deal_contacts.deal_id → deals",
+        "Add relation deal_contacts.contact_id → contacts",
+        "Add index on deal_contacts(contact_id)"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "junction deals+contacts",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-saas-rename-seat-limit",
+      "category": "renames",
+      "prompt": "Rename seat_limit on plans to max_seats",
+      "ms": 731,
+      "inputTokens": 2743,
+      "outputTokens": 52,
+      "cachedTokens": 0,
+      "ops": [
+        "Rename column plans.seat_limit → max_seats"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column plans.max_seats",
+          "pass": true
+        },
+        {
+          "label": "no column plans.seat_limit",
+          "pass": true
+        },
+        {
+          "label": "op renameColumn",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-ecommerce-drop-description",
+      "category": "drops",
+      "prompt": "Products don't need a description any more",
+      "ms": 760,
+      "inputTokens": 2770,
+      "outputTokens": 42,
+      "cachedTokens": 0,
+      "ops": [
+        "Drop column products.description"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table products",
+          "pass": true
+        },
+        {
+          "label": "no column products.description",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-booking-unique-slot",
+      "category": "indexes",
+      "prompt": "A staff member must never have two bookings starting at the same time. Enforce it in the database.",
+      "ms": 866,
+      "inputTokens": 2530,
+      "outputTokens": 101,
+      "cachedTokens": 0,
+      "ops": [
+        "Add unique index on bookings(staff_id, starts_at)"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "index !bookings(staff_id,starts_at)",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-crm-remove-stage",
+      "category": "enums",
+      "prompt": "We no longer use the negotiation stage for deals, remove it",
+      "ms": 1186,
+      "inputTokens": 2753,
+      "outputTokens": 73,
+      "cachedTokens": 0,
+      "ops": [
+        "Change enum deal_stage: remove negotiation"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "enum value deal_stage:proposal",
+          "pass": true
+        },
+        {
+          "label": "enum value deal_stage:won",
+          "pass": true
+        },
+        {
+          "label": "no enum value deal_stage:negotiation",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-booking-focus-dob",
+      "category": "scoped",
+      "prompt": "Add a date of birth",
+      "ms": 752,
+      "inputTokens": 2596,
+      "outputTokens": 58,
+      "cachedTokens": 0,
+      "ops": [
+        "Add column customers.date_of_birth date"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column customers.date_of_birth|dob|birth_date|birthdate:date",
+          "pass": true
+        },
+        {
+          "label": "unchanged staff",
+          "pass": true
+        },
+        {
+          "label": "unchanged bookings",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "heldout-booking-updated-at",
+      "category": "schema-wide",
+      "prompt": "Every table should track when its rows were last updated",
+      "ms": 2031,
+      "inputTokens": 2519,
+      "outputTokens": 856,
+      "cachedTokens": 0,
+      "ops": [
+        "Add column locations.updated_at timestamptz",
+        "Add column staff.updated_at timestamptz",
+        "Add column services.updated_at timestamptz",
+        "Add column staff_services.updated_at timestamptz",
+        "Add column availability.updated_at timestamptz",
+        "Add column time_off.updated_at timestamptz",
+        "Add column bookings.updated_at timestamptz",
+        "Add column payments.updated_at timestamptz",
+        "Add column customers.updated_at timestamptz"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column customers.updated_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column services.updated_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column bookings.updated_at:timestamp",
+          "pass": true
+        },
+        {
+          "label": "column payments.updated_at:timestamp",
+          "pass": true
+        }
+      ],
+      "pass": true
+    }
+  ]
+}
