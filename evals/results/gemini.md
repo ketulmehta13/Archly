@@ -5,20 +5,20 @@
 | Date | 2026-12-10 |
 | Set | tune |
 | Cases | 35 |
-| Op validity (after retries) | 97.1% |
-| Op validity (first attempt) | 88.6% |
-| Accuracy (all expectations met) | 94.3% |
-| Expectation accuracy | 96.4% |
+| Op validity (after retries) | 100% |
+| Op validity (first attempt) | 94.3% |
+| Accuracy (all expectations met) | 97.1% |
+| Expectation accuracy | 97.3% |
 | Avg attempts | 1.06 |
-| Avg latency | 1178 ms |
-| Tokens (in / out / cached) | 79324 / 8028 / 0 |
+| Avg latency | 1057 ms |
+| Tokens (in / out / cached) | 79497 / 6996 / 0 |
 | Estimated cost | $0.04 |
 
 | Category | Gemini |
 | --- | --- |
 | add-columns | 100% (7/7) |
 | new-tables | 100% (6/6) |
-| one-to-many | 75% (3/4) |
+| one-to-many | 100% (4/4) |
 | many-to-many | 100% (3/3) |
 | renames | 100% (3/3) |
 | drops | 100% (4/4) |
@@ -34,7 +34,7 @@
 | starter-has-many | one-to-many | yes | yes |  |
 | starter-rename-table | renames | yes | yes |  |
 | starter-drop-table | drops | yes | yes |  |
-| starter-timestamps | schema-wide | yes | no | column users.updated_at:timestamp |
+| starter-timestamps | schema-wide | yes | no | column users.updated_at:timestamp, column products.updated_at:timestamp, column orders.updated_at:timestamp |
 | starter-soft-delete | schema-wide | yes | yes |  |
 | starter-many-to-many | many-to-many | yes | yes |  |
 | starter-index | indexes | yes | yes |  |
@@ -60,7 +60,16 @@
 | ecommerce-drop-reviews | drops | yes | yes |  |
 | crm-linkedin | add-columns | yes | yes |  |
 | crm-lost-reason | add-columns | yes | yes |  |
-| crm-pipelines | one-to-many | no | no | Gemini returned 429: { "error": { "code": 429, "message": "You exceeded your cur |
+| crm-pipelines | one-to-many | yes | yes |  |
 | booking-reviews | new-tables | yes | yes |  |
 | booking-rename-staff | renames | yes | yes |  |
 | booking-cancelled-at | add-columns | yes | yes |  |
+
+## Rejected attempts
+
+Validation feedback sent back to the model before it retried.
+
+- **empty-events**
+  1. - ops[0].columns[0].type [INVALID_SHAPE] Invalid input - ops[0].columns[0] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[1].type [INVALID_SHAPE] Invalid input - ops[0].columns[1] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[2].type [INVALID_SHAPE] Invalid input - ops[0].columns[2] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[3].type [INVALID_SHAPE] Invalid input - ops[0].columns[3] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[4].type [INVALID_SHAPE] Invalid input - ops[0].columns[4] [INVALID_SHAPE] Unrecognized key: "kind" - ops[0].columns[5].
+- **ecommerce-wishlist**
+  1. - ops[0].from [INVALID_SHAPE] Invalid input: expected object, received undefined - ops[0].to [INVALID_SHAPE] Invalid input: expected object, received undefined

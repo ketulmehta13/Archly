@@ -5,16 +5,16 @@
     "date": "2026-12-10",
     "set": "tune",
     "cases": 35,
-    "validity": 97.1,
-    "firstTryValidity": 88.6,
-    "accuracy": 94.3,
-    "checkAccuracy": 96.4,
+    "validity": 100,
+    "firstTryValidity": 94.3,
+    "accuracy": 97.1,
+    "checkAccuracy": 97.3,
     "avgAttempts": 1.06,
-    "avgMs": 1178,
-    "inputTokens": 79324,
-    "outputTokens": 8028,
+    "avgMs": 1057,
+    "inputTokens": 79497,
+    "outputTokens": 6996,
     "cachedTokens": 0,
-    "cost": 0.0439,
+    "cost": 0.0413,
     "byCategory": {
       "add-columns": {
         "cases": 7,
@@ -28,8 +28,8 @@
       },
       "one-to-many": {
         "cases": 4,
-        "passed": 3,
-        "accuracy": 75
+        "passed": 4,
+        "accuracy": 100
       },
       "renames": {
         "cases": 3,
@@ -73,10 +73,14 @@
       "id": "starter-add-columns",
       "category": "add-columns",
       "prompt": "Add phone and avatar_url to users",
-      "ms": 1379,
+      "ms": 921,
       "inputTokens": 1769,
       "outputTokens": 107,
       "cachedTokens": 0,
+      "ops": [
+        "Add column users.phone string(50)",
+        "Add column users.avatar_url string(500)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -104,10 +108,17 @@
       "id": "starter-reviews-table",
       "category": "new-tables",
       "prompt": "Add a reviews table with rating and body, linked to products and users",
-      "ms": 1132,
+      "ms": 1203,
       "inputTokens": 1775,
-      "outputTokens": 360,
+      "outputTokens": 354,
       "cachedTokens": 0,
+      "ops": [
+        "Add table reviews (6 columns)",
+        "Add relation reviews.user_id → users",
+        "Add relation reviews.product_id → products",
+        "Add index on reviews(user_id)",
+        "Add index on reviews(product_id)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -139,10 +150,15 @@
       "id": "starter-has-many",
       "category": "one-to-many",
       "prompt": "Users have many addresses",
-      "ms": 1901,
+      "ms": 1301,
       "inputTokens": 1765,
-      "outputTokens": 577,
+      "outputTokens": 405,
       "cachedTokens": 0,
+      "ops": [
+        "Add table addresses (8 columns)",
+        "Add relation addresses.user_id → users",
+        "Add index on addresses(user_id)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -162,10 +178,13 @@
       "id": "starter-rename-table",
       "category": "renames",
       "prompt": "Rename products to items",
-      "ms": 653,
+      "ms": 601,
       "inputTokens": 1765,
-      "outputTokens": 40,
+      "outputTokens": 57,
       "cachedTokens": 0,
+      "ops": [
+        "Rename table products → items"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -193,10 +212,15 @@
       "id": "starter-drop-table",
       "category": "drops",
       "prompt": "Drop the order_items table",
-      "ms": 690,
+      "ms": 793,
       "inputTokens": 1767,
       "outputTokens": 84,
       "cachedTokens": 0,
+      "ops": [
+        "Drop relation fk_order_items_order_id",
+        "Drop relation fk_order_items_product_id",
+        "Drop table order_items"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -220,10 +244,14 @@
       "id": "starter-timestamps",
       "category": "schema-wide",
       "prompt": "Add timestamps to every table",
-      "ms": 1192,
+      "ms": 827,
       "inputTokens": 1766,
-      "outputTokens": 446,
+      "outputTokens": 218,
       "cachedTokens": 0,
+      "ops": [
+        "Add column products.created_at timestamptz",
+        "Add column order_items.created_at timestamptz"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -238,11 +266,11 @@
         },
         {
           "label": "column products.updated_at:timestamp",
-          "pass": true
+          "pass": false
         },
         {
           "label": "column orders.updated_at:timestamp",
-          "pass": true
+          "pass": false
         }
       ],
       "pass": false
@@ -251,10 +279,16 @@
       "id": "starter-soft-delete",
       "category": "schema-wide",
       "prompt": "Add soft delete to every table",
-      "ms": 1010,
+      "ms": 1031,
       "inputTokens": 1767,
       "outputTokens": 222,
       "cachedTokens": 0,
+      "ops": [
+        "Add column users.deleted_at timestamptz",
+        "Add column products.deleted_at timestamptz",
+        "Add column orders.deleted_at timestamptz",
+        "Add column order_items.deleted_at timestamptz"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -278,10 +312,17 @@
       "id": "starter-many-to-many",
       "category": "many-to-many",
       "prompt": "Add categories; products and categories are many-to-many",
-      "ms": 1016,
+      "ms": 1133,
       "inputTokens": 1773,
-      "outputTokens": 196,
+      "outputTokens": 317,
       "cachedTokens": 0,
+      "ops": [
+        "Add table categories (3 columns)",
+        "Add table product_categories (2 columns)",
+        "Add relation product_categories.product_id → products",
+        "Add relation product_categories.category_id → categories",
+        "Add index on product_categories(category_id)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -301,10 +342,13 @@
       "id": "starter-index",
       "category": "indexes",
       "prompt": "Add an index on orders.created_at",
-      "ms": 996,
+      "ms": 941,
       "inputTokens": 1770,
-      "outputTokens": 49,
+      "outputTokens": 66,
       "cachedTokens": 0,
+      "ops": [
+        "Add index on orders(created_at)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -328,10 +372,13 @@
       "id": "starter-coupons",
       "category": "new-tables",
       "prompt": "Add a coupons table with a unique code, percent_off and expires_at",
-      "ms": 890,
+      "ms": 848,
       "inputTokens": 1777,
-      "outputTokens": 210,
+      "outputTokens": 209,
       "cachedTokens": 0,
+      "ops": [
+        "Add table coupons (5 columns)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -363,10 +410,14 @@
       "id": "starter-enum-column",
       "category": "enums",
       "prompt": "Add a category enum with values electronics, books and clothing, and a category column on products that uses it",
-      "ms": 817,
+      "ms": 850,
       "inputTokens": 1782,
-      "outputTokens": 107,
+      "outputTokens": 108,
       "cachedTokens": 0,
+      "ops": [
+        "Add enum product_category (electronics, books, clothing)",
+        "Add column products.category enum(product_category)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -394,10 +445,13 @@
       "id": "starter-focus-users",
       "category": "scoped",
       "prompt": "Add a phone number",
-      "ms": 618,
+      "ms": 677,
       "inputTokens": 1847,
       "outputTokens": 64,
       "cachedTokens": 0,
+      "ops": [
+        "Add column users.phone_number string(32)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -425,10 +479,13 @@
       "id": "starter-focus-orders",
       "category": "scoped",
       "prompt": "Add a notes column",
-      "ms": 617,
+      "ms": 595,
       "inputTokens": 1847,
       "outputTokens": 54,
       "cachedTokens": 0,
+      "ops": [
+        "Add column orders.notes text"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -456,13 +513,29 @@
       "id": "empty-blog",
       "category": "new-tables",
       "prompt": "Build a blog with posts, comments and tags",
-      "ms": 4503,
-      "inputTokens": 3912,
-      "outputTokens": 2023,
+      "ms": 1921,
+      "inputTokens": 1406,
+      "outputTokens": 851,
       "cachedTokens": 0,
+      "ops": [
+        "Add table users (4 columns)",
+        "Add table posts (5 columns)",
+        "Add relation posts.user_id → users",
+        "Add index on posts(user_id)",
+        "Add table comments (5 columns)",
+        "Add relation comments.post_id → posts",
+        "Add relation comments.user_id → users",
+        "Add index on comments(post_id)",
+        "Add index on comments(user_id)",
+        "Add table tags (3 columns)",
+        "Add table post_tags (2 columns)",
+        "Add relation post_tags.tag_id → tags",
+        "Add relation post_tags.post_id → posts",
+        "Add index on post_tags(post_id)"
+      ],
       "valid": true,
-      "firstTry": false,
-      "attempts": 2,
+      "firstTry": true,
+      "attempts": 1,
       "checks": [
         {
           "label": "table posts",
@@ -491,10 +564,19 @@
       "id": "empty-todo",
       "category": "new-tables",
       "prompt": "Create a todo app with users, lists and todos. Each list belongs to a user and has many todos.",
-      "ms": 1374,
+      "ms": 1601,
       "inputTokens": 1419,
-      "outputTokens": 536,
+      "outputTokens": 676,
       "cachedTokens": 0,
+      "ops": [
+        "Add table users (3 columns)",
+        "Add table lists (4 columns)",
+        "Add relation lists.user_id → users",
+        "Add index on lists(user_id)",
+        "Add table todos (5 columns)",
+        "Add relation todos.list_id → lists",
+        "Add index on todos(list_id)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -526,10 +608,16 @@
       "id": "empty-events",
       "category": "new-tables",
       "prompt": "I need a table for events with title, starts_at, ends_at and location",
-      "ms": 2627,
-      "inputTokens": 3329,
-      "outputTokens": 432,
+      "ms": 1891,
+      "inputTokens": 3353,
+      "outputTokens": 481,
       "cachedTokens": 0,
+      "retryProblems": [
+        "- ops[0].columns[0].type [INVALID_SHAPE] Invalid input\n- ops[0].columns[0] [INVALID_SHAPE] Unrecognized key: \"kind\"\n- ops[0].columns[1].type [INVALID_SHAPE] Invalid input\n- ops[0].columns[1] [INVALID_SHAPE] Unrecognized key: \"kind\"\n- ops[0].columns[2].type [INVALID_SHAPE] Invalid input\n- ops[0].columns[2] [INVALID_SHAPE] Unrecognized key: \"kind\"\n- ops[0].columns[3].type [INVALID_SHAPE] Invalid input\n- ops[0].columns[3] [INVALID_SHAPE] Unrecognized key: \"kind\"\n- ops[0].columns[4].type [INVALID_SHAPE] Invalid input\n- ops[0].columns[4] [INVALID_SHAPE] Unrecognized key: \"kind\"\n- ops[0].columns[5]."
+      ],
+      "ops": [
+        "Add table events (6 columns)"
+      ],
       "valid": true,
       "firstTry": false,
       "attempts": 2,
@@ -561,10 +649,16 @@
       "id": "blog-likes",
       "category": "many-to-many",
       "prompt": "Add a likes table so users can like posts",
-      "ms": 2073,
+      "ms": 1782,
       "inputTokens": 2111,
-      "outputTokens": 472,
+      "outputTokens": 463,
       "cachedTokens": 0,
+      "ops": [
+        "Add table likes (3 columns)",
+        "Add relation likes.user_id → users",
+        "Add relation likes.post_id → posts",
+        "Add index on likes(post_id)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -588,10 +682,13 @@
       "id": "blog-rename-column",
       "category": "renames",
       "prompt": "Rename the bio column on users to about",
-      "ms": 830,
+      "ms": 917,
       "inputTokens": 2110,
-      "outputTokens": 51,
+      "outputTokens": 45,
       "cachedTokens": 0,
+      "ops": [
+        "Rename column users.bio → about"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -615,10 +712,13 @@
       "id": "blog-drop-column",
       "category": "drops",
       "prompt": "Remove the excerpt column from posts",
-      "ms": 1122,
+      "ms": 715,
       "inputTokens": 2108,
       "outputTokens": 36,
       "cachedTokens": 0,
+      "ops": [
+        "Drop column posts.excerpt"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -642,10 +742,13 @@
       "id": "blog-enum-value",
       "category": "enums",
       "prompt": "Add an unlisted value to the post status enum",
-      "ms": 1407,
+      "ms": 946,
       "inputTokens": 2112,
-      "outputTokens": 43,
+      "outputTokens": 45,
       "cachedTokens": 0,
+      "ops": [
+        "Change enum post_status: add unlisted"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -669,10 +772,13 @@
       "id": "blog-view-count",
       "category": "add-columns",
       "prompt": "Add view_count to posts as an integer defaulting to 0",
-      "ms": 755,
+      "ms": 764,
       "inputTokens": 2115,
-      "outputTokens": 80,
+      "outputTokens": 81,
       "cachedTokens": 0,
+      "ops": [
+        "Add column posts.view_count int"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -688,10 +794,16 @@
       "id": "saas-feature-flags",
       "category": "one-to-many",
       "prompt": "Add a feature_flags table per organization with key and enabled",
-      "ms": 1243,
+      "ms": 1250,
       "inputTokens": 2665,
-      "outputTokens": 344,
+      "outputTokens": 279,
       "cachedTokens": 0,
+      "ops": [
+        "Add table feature_flags (5 columns)",
+        "Add relation feature_flags.organization_id → organizations",
+        "Add index on feature_flags(organization_id)",
+        "Add unique index on feature_flags(organization_id, key)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -719,10 +831,15 @@
       "id": "saas-api-key-creator",
       "category": "one-to-many",
       "prompt": "Track which user created each API key",
-      "ms": 896,
+      "ms": 1239,
       "inputTokens": 2660,
-      "outputTokens": 142,
+      "outputTokens": 277,
       "cachedTokens": 0,
+      "ops": [
+        "Add column api_keys.created_by uuid",
+        "Add index on api_keys(created_by)",
+        "Add relation api_keys.created_by → users"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -738,10 +855,13 @@
       "id": "saas-trial",
       "category": "add-columns",
       "prompt": "Add a trial_ends_at timestamp to subscriptions",
-      "ms": 837,
+      "ms": 855,
       "inputTokens": 2663,
       "outputTokens": 112,
       "cachedTokens": 0,
+      "ops": [
+        "Add column subscriptions.trial_ends_at timestamptz"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -765,10 +885,15 @@
       "id": "saas-drop-invitations",
       "category": "drops",
       "prompt": "We don't need invitations anymore, drop that table",
-      "ms": 646,
+      "ms": 850,
       "inputTokens": 2664,
-      "outputTokens": 29,
+      "outputTokens": 114,
       "cachedTokens": 0,
+      "ops": [
+        "Drop relation fk_invitations_organization_id",
+        "Drop relation fk_invitations_invited_by",
+        "Drop table invitations"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -792,10 +917,19 @@
       "id": "ecommerce-wishlist",
       "category": "many-to-many",
       "prompt": "Add a wishlist: customers can save many products, and products can be on many wishlists",
-      "ms": 1838,
-      "inputTokens": 5559,
-      "outputTokens": 208,
+      "ms": 1694,
+      "inputTokens": 5539,
+      "outputTokens": 153,
       "cachedTokens": 0,
+      "retryProblems": [
+        "- ops[0].from [INVALID_SHAPE] Invalid input: expected object, received undefined\n- ops[0].to [INVALID_SHAPE] Invalid input: expected object, received undefined"
+      ],
+      "ops": [
+        "Add table wishlists (2 columns)",
+        "Add relation wishlists.customer_id → customers",
+        "Add relation wishlists.product_id → products",
+        "Add index on wishlists(product_id)"
+      ],
       "valid": true,
       "firstTry": false,
       "attempts": 2,
@@ -815,10 +949,13 @@
       "id": "ecommerce-weight",
       "category": "add-columns",
       "prompt": "Add a weight_grams column to product_variants",
-      "ms": 864,
+      "ms": 876,
       "inputTokens": 2691,
-      "outputTokens": 103,
+      "outputTokens": 104,
       "cachedTokens": 0,
+      "ops": [
+        "Add column product_variants.weight_grams int"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -842,10 +979,13 @@
       "id": "ecommerce-unique-index",
       "category": "indexes",
       "prompt": "Add a unique index on payments (provider, provider_ref)",
-      "ms": 822,
+      "ms": 779,
       "inputTokens": 2694,
-      "outputTokens": 92,
+      "outputTokens": 98,
       "cachedTokens": 0,
+      "ops": [
+        "Add unique index on payments(provider, provider_ref)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -861,10 +1001,15 @@
       "id": "ecommerce-drop-reviews",
       "category": "drops",
       "prompt": "Drop the reviews table",
-      "ms": 844,
+      "ms": 760,
       "inputTokens": 2685,
-      "outputTokens": 86,
+      "outputTokens": 79,
       "cachedTokens": 0,
+      "ops": [
+        "Drop relation fk_reviews_customer_id",
+        "Drop relation fk_reviews_product_id",
+        "Drop table reviews"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -888,10 +1033,13 @@
       "id": "crm-linkedin",
       "category": "add-columns",
       "prompt": "Add linkedin_url to contacts",
-      "ms": 879,
+      "ms": 871,
       "inputTokens": 2667,
-      "outputTokens": 108,
+      "outputTokens": 69,
       "cachedTokens": 0,
+      "ops": [
+        "Add column contacts.linkedin_url string(255)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -915,10 +1063,13 @@
       "id": "crm-lost-reason",
       "category": "add-columns",
       "prompt": "Add a lost_reason text field to deals",
-      "ms": 820,
+      "ms": 784,
       "inputTokens": 2670,
-      "outputTokens": 67,
+      "outputTokens": 64,
       "cachedTokens": 0,
+      "ops": [
+        "Add column deals.lost_reason text"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -934,37 +1085,49 @@
       "id": "crm-pipelines",
       "category": "one-to-many",
       "prompt": "Add a pipelines table with a name; every deal belongs to a pipeline",
-      "valid": false,
-      "firstTry": false,
-      "attempts": 0,
+      "ms": 1174,
+      "inputTokens": 2675,
+      "outputTokens": 266,
+      "cachedTokens": 0,
+      "ops": [
+        "Add table pipelines (3 columns)",
+        "Add column deals.pipeline_id uuid",
+        "Add relation deals.pipeline_id → pipelines",
+        "Add index on deals(pipeline_id)"
+      ],
+      "valid": true,
+      "firstTry": true,
+      "attempts": 1,
       "checks": [
         {
           "label": "table pipelines",
-          "pass": false
+          "pass": true
         },
         {
           "label": "column pipelines.name",
-          "pass": false
+          "pass": true
         },
         {
           "label": "relation deals.*->pipelines",
-          "pass": false
+          "pass": true
         }
       ],
-      "pass": false,
-      "ms": 0,
-      "inputTokens": 0,
-      "outputTokens": 0,
-      "error": "Gemini returned 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceede"
+      "pass": true
     },
     {
       "id": "booking-reviews",
       "category": "new-tables",
       "prompt": "Add a reviews table where customers rate a booking from 1 to 5 with an optional comment",
-      "ms": 1725,
+      "ms": 1761,
       "inputTokens": 2448,
-      "outputTokens": 378,
+      "outputTokens": 327,
       "cachedTokens": 0,
+      "ops": [
+        "Add table reviews (6 columns)",
+        "Add relation reviews.booking_id → bookings (one-to-one)",
+        "Add relation reviews.customer_id → customers",
+        "Add index on reviews(customer_id)"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -984,10 +1147,13 @@
       "id": "booking-rename-staff",
       "category": "renames",
       "prompt": "Rename the staff table to employees",
-      "ms": 1359,
+      "ms": 1041,
       "inputTokens": 2435,
-      "outputTokens": 61,
+      "outputTokens": 40,
       "cachedTokens": 0,
+      "ops": [
+        "Rename table staff → employees"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,
@@ -1011,10 +1177,13 @@
       "id": "booking-cancelled-at",
       "category": "add-columns",
       "prompt": "Add a cancelled_at timestamp to bookings",
-      "ms": 847,
+      "ms": 820,
       "inputTokens": 2437,
-      "outputTokens": 109,
+      "outputTokens": 71,
       "cachedTokens": 0,
+      "ops": [
+        "Add column bookings.cancelled_at timestamptz"
+      ],
       "valid": true,
       "firstTry": true,
       "attempts": 1,

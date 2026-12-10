@@ -9,13 +9,13 @@
 | Model | `mock-rules-v1` | `gemini-3.5-flash-lite` |
 | Date | 2026-12-10 | 2026-12-10 |
 | Cases | 35 | 35 |
-| Op validity, first attempt | 60% | 88.6% |
-| Op validity, after retries | 60% | 97.1% |
-| Accuracy (all expectations met) | 42.9% | 94.3% |
-| Expectation accuracy | 66.4% | 96.4% |
+| Op validity, first attempt | 60% | 94.3% |
+| Op validity, after retries | 60% | 100% |
+| Accuracy (all expectations met) | 42.9% | 97.1% |
+| Expectation accuracy | 66.4% | 97.3% |
 | Avg attempts | 1 | 1.06 |
-| Avg latency | 0.0 s | 1.2 s |
-| Tokens in / out | 0 / 0 | 79,324 / 8,028 |
+| Avg latency | 0.0 s | 1.1 s |
+| Tokens in / out | 0 / 0 | 79,497 / 6,996 |
 | Estimated cost | $0 | $0.04 |
 
 ### By category
@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | add-columns | 42.9% (3/7) | 100% (7/7) |
 | new-tables | 33.3% (2/6) | 100% (6/6) |
-| one-to-many | 50% (2/4) | 75% (3/4) |
+| one-to-many | 50% (2/4) | 100% (4/4) |
 | many-to-many | 33.3% (1/3) | 100% (3/3) |
 | renames | 66.7% (2/3) | 100% (3/3) |
 | drops | 75% (3/4) | 100% (4/4) |
