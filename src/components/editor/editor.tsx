@@ -7,6 +7,8 @@ import { useIsDark } from "@/components/theme";
 import { ConfirmDialog, TooltipProvider } from "@/components/ui/overlays";
 import { dropEnumOps, dropTableOps, enumUsages } from "@/core/ops/builders";
 import { findTemplate } from "@/core/templates";
+import { deepEqual } from "@/core/util";
+import { starterSchema } from "@/lib/starter";
 import { runOps } from "@/lib/run-ops";
 import { useChat } from "@/stores/chat";
 import type { ChatMessage } from "@/lib/chat-history";
@@ -143,7 +145,10 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
       // /try?template=… (from the template gallery): apply straight away on an empty
       // canvas, otherwise let the user confirm replacing their work.
       if (template && findTemplate(template)) {
-        if (useWorkspace.getState().schema.tables.length === 0) void applyTemplate(template);
+        const ws = useWorkspace.getState();
+        // The untouched starter is not the user's work, so it is replaced without asking.
+        const untouched = ws.versions.length <= 1 && deepEqual(ws.schema, starterSchema());
+        if (ws.schema.tables.length === 0 || untouched) void applyTemplate(template);
         else useUi.getState().openTemplates(template);
         window.history.replaceState(null, "", window.location.pathname);
       }

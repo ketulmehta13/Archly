@@ -101,8 +101,8 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <HeroCta />
-              <Link href="/try" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                Try it without an account
+              <Link href="/try?template=saas" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                Try the demo
               </Link>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">No credit card. Works with PostgreSQL and MySQL.</p>
