@@ -130,6 +130,7 @@ export const api = {
       from: number | "empty";
       migrationsDir?: string;
       prismaPath?: string | null;
+      rowCounts?: Record<string, number>;
     },
   ) =>
     request<{ pr: { url: string; number: number; branch: string; base: string }; files: string[] }>(

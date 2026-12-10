@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { exportSchema, generateMigration } from "@/core/codegen";
+import { findingsToMarkdown } from "@/core/safety";
 import { emptySchema } from "@/core/schema/types";
 import { fileSlug } from "@/lib/download";
 import { authed, route } from "@/server/api";
@@ -33,6 +34,7 @@ const bodySchema = z.strictObject({
   migrationsDir: z.string().trim().regex(PATH_RE, "Invalid folder.").default("migrations"),
   prismaPath: z.string().trim().regex(PATH_RE, "Invalid path.").nullable().default("prisma/schema.prisma"),
   title: z.string().trim().max(120).optional(),
+  rowCounts: z.record(z.string().max(63), z.number().int().nonnegative().max(1e12)).optional(),
 });
 
 const stamp = (d: Date) =>
@@ -48,7 +50,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   const project = await ownedProject(db, user.id, id);
 
   const before = body.from === "empty" ? emptySchema(project.dialect) : await schemaAt(db, project, body.from);
-  const migration = generateMigration(before, project.currentSchema);
+  const migration = generateMigration(before, project.currentSchema, { rowCounts: body.rowCounts });
   if (migration.statements.length === 0) throw new HttpError(400, "There are no changes to migrate since that version.");
 
   const now = new Date();
@@ -66,7 +68,8 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
     ...files.map((f) => `- \`${f.path}\``),
     "",
     `**Migration:** ${migration.statements.length} statement${migration.statements.length === 1 ? "" : "s"} (${project.dialect === "mysql" ? "MySQL" : "PostgreSQL"}).`,
-    ...(migration.warnings.length ? ["", "**Review carefully**", ...migration.warnings.map((w) => `- ${w}`)] : []),
+    "",
+    findingsToMarkdown(migration.findings),
   ].join("\n");
 
   const result = await openPullRequest({

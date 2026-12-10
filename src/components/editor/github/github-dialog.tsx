@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, ExternalLink, GitPullRequest, Loader2, X } from "lucide-react";
+import { ExternalLink, GitPullRequest, Loader2, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SafetyPanel } from "@/components/editor/code/safety-panel";
 import { generateMigration } from "@/core/codegen";
 import { emptySchema } from "@/core/schema/types";
 import { deepEqual } from "@/core/util";
@@ -18,6 +19,7 @@ const field =
 
 function GithubBody({ projectId }: { projectId: string }) {
   const schema = useWorkspace((s) => s.schema);
+  const rowEstimates = useUi((s) => s.rowEstimates);
   const versions = useWorkspace((s) => s.versions);
   const latest = versions.at(-1);
   // Default: everything since the last saved version, or since the one before if nothing changed after it.
@@ -33,7 +35,17 @@ function GithubBody({ projectId }: { projectId: string }) {
   const [result, setResult] = useState<{ url: string; number: number; files: string[] } | null>(null);
 
   const before = from === "empty" ? emptySchema(schema.dialect) : versions.find((v) => v.n === from)?.schema;
-  const migration = useMemo(() => (before ? generateMigration(before, schema) : null), [before, schema]);
+  const migration = useMemo(
+    () => (before ? generateMigration(before, schema, { rowCounts: rowEstimates }) : null),
+    [before, schema, rowEstimates],
+  );
+  // Danger findings must be confirmed before the PR opens; a different set of dangers needs a new confirmation.
+  const dangerKey = (migration?.findings ?? [])
+    .filter((f) => f.severity === "danger")
+    .map((f) => `${f.code}:${f.message}`)
+    .join("\n");
+  const [confirmedKey, setConfirmedKey] = useState<string | null>(null);
+  const confirmed = dangerKey === "" || confirmedKey === dangerKey;
 
   const submit = async () => {
     setBusy(true);
@@ -48,6 +60,7 @@ function GithubBody({ projectId }: { projectId: string }) {
         from,
         migrationsDir: migrationsDir.trim() || "migrations",
         prismaPath: prisma ? "prisma/schema.prisma" : null,
+        ...(Object.keys(rowEstimates).length ? { rowCounts: rowEstimates } : {}),
       });
       setResult({ url: r.pr.url, number: r.pr.number, files: r.files });
       setToken("");
@@ -149,14 +162,15 @@ function GithubBody({ projectId }: { projectId: string }) {
               {migration.statements.length === 1 ? "" : "s"} from{" "}
               {from === "empty" ? "an empty database" : `v${from}`} to the current schema.
             </p>
-            {migration.warnings.length > 0 && (
-              <ul className="mt-1.5 space-y-0.5 text-modified">
-                {migration.warnings.slice(0, 4).map((w) => (
-                  <li key={w} className="flex gap-1.5">
-                    <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden /> {w}
-                  </li>
-                ))}
-              </ul>
+            {migration.findings.length > 0 && (
+              <div className="mt-2">
+                <SafetyPanel
+                  findings={migration.findings}
+                  confirmed={confirmed}
+                  onConfirmedChange={(v) => setConfirmedKey(v ? dangerKey : null)}
+                  action="open this pull request"
+                />
+              </div>
             )}
           </>
         ) : (
@@ -166,7 +180,7 @@ function GithubBody({ projectId }: { projectId: string }) {
 
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex justify-end">
-        <Button type="submit" disabled={busy || !migration?.statements.length || !repo.trim() || !token.trim()}>
+        <Button type="submit" disabled={busy || !migration?.statements.length || !confirmed || !repo.trim() || !token.trim()}>
           {busy ? <Loader2 className="animate-spin" /> : <GitPullRequest />} Open pull request
         </Button>
       </div>
