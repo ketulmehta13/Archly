@@ -1,0 +1,98 @@
+[
+  {
+    "id": "heldout-ecommerce-gift-message",
+    "category": "add-columns",
+    "base": "ecommerce",
+    "prompt": "Orders can include an optional gift message from the customer",
+    "expect": {
+      "columns": ["orders.gift_message|gift_note:text|string"],
+      "unchanged": ["customers", "products"],
+      "ops": ["addColumn"]
+    }
+  },
+  {
+    "id": "heldout-blog-series",
+    "category": "new-tables",
+    "base": "blog",
+    "prompt": "Posts can optionally be part of a series. A series has a title and a description.",
+    "expect": {
+      "tables": ["series|post_series"],
+      "columns": ["series|post_series.title"],
+      "relations": ["posts.*->series|post_series"]
+    }
+  },
+  {
+    "id": "heldout-booking-location-manager",
+    "category": "one-to-many",
+    "base": "booking",
+    "prompt": "Every location has a manager, who is one of the staff",
+    "expect": { "relations": ["locations.*->staff"], "unchanged": ["customers", "services"] }
+  },
+  {
+    "id": "heldout-crm-deal-contacts",
+    "category": "many-to-many",
+    "base": "crm",
+    "prompt": "A deal can involve several contacts, and a contact can take part in several deals",
+    "expect": { "junctions": ["deals+contacts"] }
+  },
+  {
+    "id": "heldout-saas-rename-seat-limit",
+    "category": "renames",
+    "base": "saas",
+    "prompt": "Rename seat_limit on plans to max_seats",
+    "expect": {
+      "columns": ["plans.max_seats"],
+      "absentColumns": ["plans.seat_limit"],
+      "ops": ["renameColumn"]
+    }
+  },
+  {
+    "id": "heldout-ecommerce-drop-description",
+    "category": "drops",
+    "base": "ecommerce",
+    "prompt": "Products don't need a description any more",
+    "expect": { "absentColumns": ["products.description"], "tables": ["products"] }
+  },
+  {
+    "id": "heldout-booking-unique-slot",
+    "category": "indexes",
+    "base": "booking",
+    "prompt": "A staff member must never have two bookings starting at the same time. Enforce it in the database.",
+    "expect": { "indexes": ["!bookings(staff_id,starts_at)"] }
+  },
+  {
+    "id": "heldout-crm-remove-stage",
+    "category": "enums",
+    "base": "crm",
+    "prompt": "We no longer use the negotiation stage for deals, remove it",
+    "expect": {
+      "absentEnumValues": ["deal_stage:negotiation"],
+      "enumValues": ["deal_stage:proposal", "deal_stage:won"]
+    }
+  },
+  {
+    "id": "heldout-booking-focus-dob",
+    "category": "scoped",
+    "base": "booking",
+    "prompt": "Add a date of birth",
+    "focus": "customers",
+    "expect": {
+      "columns": ["customers.date_of_birth|dob|birth_date|birthdate:date"],
+      "unchanged": ["staff", "bookings"]
+    }
+  },
+  {
+    "id": "heldout-booking-updated-at",
+    "category": "schema-wide",
+    "base": "booking",
+    "prompt": "Every table should track when its rows were last updated",
+    "expect": {
+      "columns": [
+        "customers.updated_at:timestamp",
+        "services.updated_at:timestamp",
+        "bookings.updated_at:timestamp",
+        "payments.updated_at:timestamp"
+      ]
+    }
+  }
+]

@@ -1,6 +1,7 @@
 [
   {
     "id": "starter-add-columns",
+    "category": "add-columns",
     "base": "starter",
     "prompt": "Add phone and avatar_url to users",
     "expect": {
@@ -11,6 +12,7 @@
   },
   {
     "id": "starter-reviews-table",
+    "category": "new-tables",
     "base": "starter",
     "prompt": "Add a reviews table with rating and body, linked to products and users",
     "expect": {
@@ -21,12 +23,14 @@
   },
   {
     "id": "starter-has-many",
+    "category": "one-to-many",
     "base": "starter",
     "prompt": "Users have many addresses",
     "expect": { "tables": ["addresses"], "relations": ["addresses.*->users"] }
   },
   {
     "id": "starter-rename-table",
+    "category": "renames",
     "base": "starter",
     "prompt": "Rename products to items",
     "expect": {
@@ -38,12 +42,14 @@
   },
   {
     "id": "starter-drop-table",
+    "category": "drops",
     "base": "starter",
     "prompt": "Drop the order_items table",
     "expect": { "absentTables": ["order_items"], "tables": ["orders", "products"] }
   },
   {
     "id": "starter-timestamps",
+    "category": "schema-wide",
     "base": "starter",
     "prompt": "Add timestamps to every table",
     "expect": {
@@ -57,6 +63,7 @@
   },
   {
     "id": "starter-soft-delete",
+    "category": "schema-wide",
     "base": "starter",
     "prompt": "Add soft delete to every table",
     "expect": {
@@ -65,18 +72,21 @@
   },
   {
     "id": "starter-many-to-many",
+    "category": "many-to-many",
     "base": "starter",
     "prompt": "Add categories; products and categories are many-to-many",
     "expect": { "tables": ["categories"], "junctions": ["products+categories"] }
   },
   {
     "id": "starter-index",
+    "category": "indexes",
     "base": "starter",
     "prompt": "Add an index on orders.created_at",
     "expect": { "indexes": ["orders(created_at)"], "unchanged": ["users", "products"] }
   },
   {
     "id": "starter-coupons",
+    "category": "new-tables",
     "base": "starter",
     "prompt": "Add a coupons table with a unique code, percent_off and expires_at",
     "expect": {
@@ -87,12 +97,14 @@
   },
   {
     "id": "starter-enum-column",
+    "category": "enums",
     "base": "starter",
     "prompt": "Add a category enum with values electronics, books and clothing, and a category column on products that uses it",
     "expect": { "enumValues": ["*:electronics", "*:books", "*:clothing"], "columns": ["products.category:enum"] }
   },
   {
     "id": "starter-focus-users",
+    "category": "scoped",
     "base": "starter",
     "focus": "users",
     "prompt": "Add a phone number",
@@ -100,6 +112,7 @@
   },
   {
     "id": "starter-focus-orders",
+    "category": "scoped",
     "base": "starter",
     "focus": "orders",
     "prompt": "Add a notes column",
@@ -107,6 +120,7 @@
   },
   {
     "id": "empty-blog",
+    "category": "new-tables",
     "base": "empty",
     "prompt": "Build a blog with posts, comments and tags",
     "expect": {
@@ -117,12 +131,14 @@
   },
   {
     "id": "empty-todo",
+    "category": "new-tables",
     "base": "empty",
     "prompt": "Create a todo app with users, lists and todos. Each list belongs to a user and has many todos.",
     "expect": { "tables": ["users", "lists", "todos"], "relations": ["lists.*->users", "todos.*->lists"] }
   },
   {
     "id": "empty-events",
+    "category": "new-tables",
     "base": "empty",
     "prompt": "I need a table for events with title, starts_at, ends_at and location",
     "expect": {
@@ -132,6 +148,7 @@
   },
   {
     "id": "blog-likes",
+    "category": "many-to-many",
     "base": "blog",
     "prompt": "Add a likes table so users can like posts",
     "expect": {
@@ -141,30 +158,35 @@
   },
   {
     "id": "blog-rename-column",
+    "category": "renames",
     "base": "blog",
     "prompt": "Rename the bio column on users to about",
     "expect": { "columns": ["users.about"], "absentColumns": ["users.bio"], "ops": ["renameColumn"] }
   },
   {
     "id": "blog-drop-column",
+    "category": "drops",
     "base": "blog",
     "prompt": "Remove the excerpt column from posts",
     "expect": { "absentColumns": ["posts.excerpt"], "columns": ["posts.body", "posts.title"] }
   },
   {
     "id": "blog-enum-value",
+    "category": "enums",
     "base": "blog",
     "prompt": "Add an unlisted value to the post status enum",
     "expect": { "enumValues": ["post_status:unlisted"], "unchanged": ["users", "comments"] }
   },
   {
     "id": "blog-view-count",
+    "category": "add-columns",
     "base": "blog",
     "prompt": "Add view_count to posts as an integer defaulting to 0",
     "expect": { "columns": ["posts.view_count:int|bigint"] }
   },
   {
     "id": "saas-feature-flags",
+    "category": "one-to-many",
     "base": "saas",
     "prompt": "Add a feature_flags table per organization with key and enabled",
     "expect": {
@@ -175,24 +197,28 @@
   },
   {
     "id": "saas-api-key-creator",
+    "category": "one-to-many",
     "base": "saas",
     "prompt": "Track which user created each API key",
     "expect": { "relations": ["api_keys.*->users"] }
   },
   {
     "id": "saas-trial",
+    "category": "add-columns",
     "base": "saas",
     "prompt": "Add a trial_ends_at timestamp to subscriptions",
     "expect": { "columns": ["subscriptions.trial_ends_at:timestamp"], "unchanged": ["organizations", "plans"] }
   },
   {
     "id": "saas-drop-invitations",
+    "category": "drops",
     "base": "saas",
     "prompt": "We don't need invitations anymore, drop that table",
     "expect": { "absentTables": ["invitations"], "tables": ["memberships", "organizations"] }
   },
   {
     "id": "ecommerce-wishlist",
+    "category": "many-to-many",
     "base": "ecommerce",
     "prompt": "Add a wishlist: customers can save many products, and products can be on many wishlists",
     "expect": {
@@ -202,54 +228,63 @@
   },
   {
     "id": "ecommerce-weight",
+    "category": "add-columns",
     "base": "ecommerce",
     "prompt": "Add a weight_grams column to product_variants",
     "expect": { "columns": ["product_variants.weight_grams"], "unchanged": ["products", "orders"] }
   },
   {
     "id": "ecommerce-unique-index",
+    "category": "indexes",
     "base": "ecommerce",
     "prompt": "Add a unique index on payments (provider, provider_ref)",
     "expect": { "indexes": ["!payments(provider,provider_ref)"] }
   },
   {
     "id": "ecommerce-drop-reviews",
+    "category": "drops",
     "base": "ecommerce",
     "prompt": "Drop the reviews table",
     "expect": { "absentTables": ["reviews"], "tables": ["products", "customers"] }
   },
   {
     "id": "crm-linkedin",
+    "category": "add-columns",
     "base": "crm",
     "prompt": "Add linkedin_url to contacts",
     "expect": { "columns": ["contacts.linkedin_url"], "unchanged": ["companies", "deals"] }
   },
   {
     "id": "crm-lost-reason",
+    "category": "add-columns",
     "base": "crm",
     "prompt": "Add a lost_reason text field to deals",
     "expect": { "columns": ["deals.lost_reason"] }
   },
   {
     "id": "crm-pipelines",
+    "category": "one-to-many",
     "base": "crm",
     "prompt": "Add a pipelines table with a name; every deal belongs to a pipeline",
     "expect": { "tables": ["pipelines"], "columns": ["pipelines.name"], "relations": ["deals.*->pipelines"] }
   },
   {
     "id": "booking-reviews",
+    "category": "new-tables",
     "base": "booking",
     "prompt": "Add a reviews table where customers rate a booking from 1 to 5 with an optional comment",
     "expect": { "tables": ["reviews|booking_reviews"], "relations": ["reviews|booking_reviews.*->bookings"] }
   },
   {
     "id": "booking-rename-staff",
+    "category": "renames",
     "base": "booking",
     "prompt": "Rename the staff table to employees",
     "expect": { "tables": ["employees"], "absentTables": ["staff"], "relations": ["bookings.*->employees"] }
   },
   {
     "id": "booking-cancelled-at",
+    "category": "add-columns",
     "base": "booking",
     "prompt": "Add a cancelled_at timestamp to bookings",
     "expect": { "columns": ["bookings.cancelled_at:timestamp"], "unchanged": ["customers", "services"] }

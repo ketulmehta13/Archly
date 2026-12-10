@@ -26,14 +26,32 @@ export interface Expectations {
   indexes?: string[];
   /** `enum:value`, or `*:value` for any enum. */
   enumValues?: string[];
+  /** `enum:value` that must no longer exist. */
+  absentEnumValues?: string[];
   /** Tables that must be byte-for-byte unchanged (scope discipline). */
   unchanged?: string[];
   /** Op kinds that must appear in the draft. */
   ops?: Op["op"][];
 }
 
+/** What a case mainly exercises; used for the per-category breakdown. */
+export const CATEGORIES = [
+  "add-columns",
+  "new-tables",
+  "one-to-many",
+  "many-to-many",
+  "renames",
+  "drops",
+  "indexes",
+  "enums",
+  "scoped",
+  "schema-wide",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
 export interface EvalCase {
   id: string;
+  category: Category;
   /** `starter`, `empty` or a template id. */
   base: string;
   prompt: string;
@@ -85,13 +103,15 @@ function hasRelation(s: Schema, spec: string): boolean {
   );
 }
 
-function hasJunction(s: Schema, spec: string): boolean {
+/** A table created by the draft (not in `before`) that references both sides. */
+function hasJunction(s: Schema, spec: string, before: Schema): boolean {
   const [a = "", b = ""] = spec.split("+");
   const ta = table(s, a);
   const tb = table(s, b);
   if (!ta || !tb) return false;
   return s.tables.some(
     (j) =>
+      !before.tables.some((t) => t.id === j.id) &&
       j.id !== ta.id &&
       j.id !== tb.id &&
       s.relations.some((r) => r.from.tableId === j.id && r.to.tableId === ta.id) &&
@@ -127,9 +147,10 @@ export function scoreCase(expect: Expectations, before: Schema, after: Schema | 
   for (const c of expect.columns ?? []) add(`column ${c}`, (s) => hasColumn(s, c));
   for (const c of expect.absentColumns ?? []) add(`no column ${c}`, (s) => !hasColumn(s, c));
   for (const r of expect.relations ?? []) add(`relation ${r}`, (s) => hasRelation(s, r));
-  for (const j of expect.junctions ?? []) add(`junction ${j}`, (s) => hasJunction(s, j));
+  for (const j of expect.junctions ?? []) add(`junction ${j}`, (s) => hasJunction(s, j, before));
   for (const i of expect.indexes ?? []) add(`index ${i}`, (s) => hasIndex(s, i));
   for (const e of expect.enumValues ?? []) add(`enum value ${e}`, (s) => hasEnumValue(s, e));
+  for (const e of expect.absentEnumValues ?? []) add(`no enum value ${e}`, (s) => !hasEnumValue(s, e));
   for (const t of expect.unchanged ?? [])
     add(`unchanged ${t}`, (s) => JSON.stringify(table(s, t)) === JSON.stringify(table(before, t)));
   for (const op of expect.ops ?? []) add(`op ${op}`, () => ops.some((o) => o.op === op));
@@ -138,6 +159,8 @@ export function scoreCase(expect: Expectations, before: Schema, after: Schema | 
 
 export interface CaseResult {
   id: string;
+  /** Optional so older result files still load. */
+  category?: Category;
   prompt: string;
   valid: boolean;
   firstTry: boolean;
@@ -147,12 +170,27 @@ export interface CaseResult {
   ms: number;
   inputTokens: number;
   outputTokens: number;
+  cachedTokens?: number;
   error?: string;
 }
+
+export interface CategoryStats {
+  cases: number;
+  passed: number;
+  accuracy: number;
+}
+
+export type EvalSet = "tune" | "heldout";
 
 export interface Summary {
   provider: string;
   model: string;
+  /** ISO date (YYYY-MM-DD) of the run. */
+  date?: string;
+  /** `tune` (cases.json) or `heldout` (heldout.json). */
+  set?: EvalSet;
+  /** True when EVAL_FILTER ran only part of the set; such runs stay out of summary.md. */
+  filtered?: boolean;
   cases: number;
   validity: number;
   firstTryValidity: number;
@@ -162,25 +200,113 @@ export interface Summary {
   avgMs: number;
   inputTokens: number;
   outputTokens: number;
+  cachedTokens?: number;
+  /** Estimated USD cost from evals/pricing.json; null when the model has no price. */
+  cost?: number | null;
+  byCategory?: Partial<Record<Category, CategoryStats>>;
 }
 
-export function summarize(provider: string, model: string, results: CaseResult[]): Summary {
+/** USD per 1M tokens, as stored in evals/pricing.json. */
+export interface ModelPrice {
+  input: number;
+  output: number;
+  cachedInput?: number;
+}
+
+export interface Pricing {
+  models: Record<string, ModelPrice>;
+}
+
+/**
+ * Estimated cost of a run. Providers count cached prompt tokens differently:
+ * Anthropic reports them apart from `input_tokens`, Gemini includes them in
+ * the prompt count, so for Gemini they are subtracted before pricing.
+ */
+export function estimateCost(
+  provider: string,
+  model: string,
+  usage: { inputTokens: number; outputTokens: number; cachedTokens?: number },
+  pricing: Pricing | undefined,
+): number | null {
+  const price = pricing?.models[model];
+  if (!price) return null;
+  const cached = usage.cachedTokens ?? 0;
+  const uncached = provider === "gemini" ? Math.max(0, usage.inputTokens - cached) : usage.inputTokens;
+  const usd =
+    (uncached * price.input + cached * (price.cachedInput ?? price.input) + usage.outputTokens * price.output) /
+    1_000_000;
+  return Math.round(usd * 10_000) / 10_000;
+}
+
+const pct = (x: number, d: number) => Math.round((x / (d || 1)) * 1000) / 10;
+
+export interface SummarizeOptions {
+  date?: string;
+  set?: EvalSet;
+  filtered?: boolean;
+  pricing?: Pricing;
+}
+
+export function summarize(
+  provider: string,
+  model: string,
+  results: CaseResult[],
+  opts: SummarizeOptions = {},
+): Summary {
   const n = results.length || 1;
   const checks = results.flatMap((r) => r.checks);
-  const pct = (x: number, d: number) => Math.round((x / (d || 1)) * 1000) / 10;
+  const sum = (f: (r: CaseResult) => number) => results.reduce((a, r) => a + f(r), 0);
+  const usage = {
+    inputTokens: sum((r) => r.inputTokens),
+    outputTokens: sum((r) => r.outputTokens),
+    cachedTokens: sum((r) => r.cachedTokens ?? 0),
+  };
+  const byCategory: Partial<Record<Category, CategoryStats>> = {};
+  for (const r of results) {
+    if (!r.category) continue;
+    const s = (byCategory[r.category] ??= { cases: 0, passed: 0, accuracy: 0 });
+    s.cases++;
+    if (r.pass) s.passed++;
+  }
+  for (const s of Object.values(byCategory)) s.accuracy = pct(s.passed, s.cases);
   return {
     provider,
     model,
+    ...(opts.date ? { date: opts.date } : {}),
+    ...(opts.set ? { set: opts.set } : {}),
+    ...(opts.filtered ? { filtered: true } : {}),
     cases: results.length,
     validity: pct(results.filter((r) => r.valid).length, n),
     firstTryValidity: pct(results.filter((r) => r.firstTry).length, n),
     accuracy: pct(results.filter((r) => r.pass).length, n),
     checkAccuracy: pct(checks.filter((c) => c.pass).length, checks.length),
-    avgAttempts: Math.round((results.reduce((a, r) => a + r.attempts, 0) / n) * 100) / 100,
-    avgMs: Math.round(results.reduce((a, r) => a + r.ms, 0) / n),
-    inputTokens: results.reduce((a, r) => a + r.inputTokens, 0),
-    outputTokens: results.reduce((a, r) => a + r.outputTokens, 0),
+    avgAttempts: Math.round((sum((r) => r.attempts) / n) * 100) / 100,
+    avgMs: Math.round(sum((r) => r.ms) / n),
+    ...usage,
+    cost: estimateCost(provider, model, usage, opts.pricing),
+    byCategory,
   };
+}
+
+export const formatCost = (cost: number | null | undefined): string =>
+  cost == null ? "n/a" : cost === 0 ? "$0" : cost < 0.01 ? `$${cost.toFixed(4)}` : `$${cost.toFixed(2)}`;
+
+const LABEL: Record<string, string> = { mock: "Mock", anthropic: "Claude", gemini: "Gemini" };
+const label = (s: Summary) => LABEL[s.provider] ?? s.provider;
+
+function categoryTable(summaries: Summary[]): string[] {
+  const used = CATEGORIES.filter((c) => summaries.some((s) => s.byCategory?.[c]));
+  return [
+    `| Category | ${summaries.map(label).join(" | ")} |`,
+    `| --- | ${summaries.map(() => "---").join(" | ")} |`,
+    ...used.map((c) => {
+      const cells = summaries.map((s) => {
+        const st = s.byCategory?.[c];
+        return st ? `${st.accuracy}% (${st.passed}/${st.cases})` : "-";
+      });
+      return `| ${c} | ${cells.join(" | ")} |`;
+    }),
+  ];
 }
 
 export function toMarkdown(summary: Summary, results: CaseResult[]): string {
@@ -189,6 +315,8 @@ export function toMarkdown(summary: Summary, results: CaseResult[]): string {
     "",
     "| Metric | Value |",
     "| --- | --- |",
+    `| Date | ${summary.date ?? "n/a"} |`,
+    `| Set | ${summary.set ?? "tune"}${summary.filtered ? " (filtered)" : ""} |`,
     `| Cases | ${summary.cases} |`,
     `| Op validity (after retries) | ${summary.validity}% |`,
     `| Op validity (first attempt) | ${summary.firstTryValidity}% |`,
@@ -196,15 +324,18 @@ export function toMarkdown(summary: Summary, results: CaseResult[]): string {
     `| Expectation accuracy | ${summary.checkAccuracy}% |`,
     `| Avg attempts | ${summary.avgAttempts} |`,
     `| Avg latency | ${summary.avgMs} ms |`,
-    `| Tokens (in / out) | ${summary.inputTokens} / ${summary.outputTokens} |`,
+    `| Tokens (in / out / cached) | ${summary.inputTokens} / ${summary.outputTokens} / ${summary.cachedTokens ?? 0} |`,
+    `| Estimated cost | ${formatCost(summary.cost)} |`,
     "",
-    "| Case | Valid | Pass | Failed checks |",
-    "| --- | --- | --- | --- |",
+    ...categoryTable([summary]),
+    "",
+    "| Case | Category | Valid | Pass | Failed checks |",
+    "| --- | --- | --- | --- | --- |",
     ...results.map(
       (r) =>
-        `| ${r.id} | ${r.valid ? "yes" : "no"} | ${r.pass ? "yes" : "no"} | ${
+        `| ${r.id} | ${r.category ?? ""} | ${r.valid ? "yes" : "no"} | ${r.pass ? "yes" : "no"} | ${
           r.error
-            ? r.error.replace(/\|/g, "/").slice(0, 80)
+            ? r.error.replace(/\|/g, "/").replace(/\s+/g, " ").slice(0, 80)
             : r.checks
                 .filter((c) => !c.pass)
                 .map((c) => c.label)
@@ -213,4 +344,61 @@ export function toMarkdown(summary: Summary, results: CaseResult[]): string {
     ),
   ];
   return lines.join("\n") + "\n";
+}
+
+const PROVIDER_ORDER = ["mock", "anthropic", "gemini"];
+const rank = (s: Summary) => {
+  const i = PROVIDER_ORDER.indexOf(s.provider);
+  return i < 0 ? PROVIDER_ORDER.length : i;
+};
+
+function comparisonTable(summaries: Summary[]): string[] {
+  const row = (name: string, f: (s: Summary) => string | number) =>
+    `| ${name} | ${summaries.map((s) => f(s)).join(" | ")} |`;
+  const n = (x: number) => x.toLocaleString("en-US");
+  return [
+    `| Metric | ${summaries.map(label).join(" | ")} |`,
+    `| --- | ${summaries.map(() => "---").join(" | ")} |`,
+    row("Model", (s) => `\`${s.model}\``),
+    row("Date", (s) => s.date ?? "n/a"),
+    row("Cases", (s) => s.cases),
+    row("Op validity, first attempt", (s) => `${s.firstTryValidity}%`),
+    row("Op validity, after retries", (s) => `${s.validity}%`),
+    row("Accuracy (all expectations met)", (s) => `${s.accuracy}%`),
+    row("Expectation accuracy", (s) => `${s.checkAccuracy}%`),
+    row("Avg attempts", (s) => s.avgAttempts),
+    row("Avg latency", (s) => `${(s.avgMs / 1000).toFixed(1)} s`),
+    row("Tokens in / out", (s) => `${n(s.inputTokens)} / ${n(s.outputTokens)}`),
+    row("Estimated cost", (s) => formatCost(s.cost)),
+  ];
+}
+
+/**
+ * evals/results/summary.md: one comparison across providers for the tuning
+ * set with a per-category breakdown, and the held-out set reported separately.
+ * Filtered (partial) runs are left out so the numbers stay comparable.
+ */
+export function buildSummaryMarkdown(summaries: Summary[]): string {
+  const full = summaries.filter((s) => !s.filtered).sort((a, b) => rank(a) - rank(b));
+  const lines = ["# DraftDB AI eval summary", ""];
+  const section = (title: string, intro: string, list: Summary[]) => {
+    lines.push(`## ${title}`, "", intro, "");
+    if (!list.length) lines.push("_No full runs yet._", "");
+    else lines.push(...comparisonTable(list), "", "### By category", "", ...categoryTable(list), "");
+  };
+  section(
+    "Tuning set",
+    "`evals/cases.json`, used while improving the prompt. A case passes when every expectation is met.",
+    full.filter((s) => (s.set ?? "tune") === "tune"),
+  );
+  section(
+    "Held-out set",
+    "`evals/heldout.json`, never used while tuning; it checks that prompt changes generalise.",
+    full.filter((s) => s.set === "heldout"),
+  );
+  lines.push(
+    "Cost is an estimate from reported token counts and the list prices in `evals/pricing.json`; free-tier usage is not billed.",
+    "",
+  );
+  return lines.join("\n");
 }

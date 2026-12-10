@@ -2,13 +2,28 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyOps } from "@/core/ops/apply";
 import type { Op } from "@/core/ops/types";
-import { baseSchema, scoreCase, summarize, type CaseResult, type EvalCase } from "../../../evals/score";
+import {
+  baseSchema,
+  buildSummaryMarkdown,
+  CATEGORIES,
+  estimateCost,
+  scoreCase,
+  summarize,
+  type CaseResult,
+  type EvalCase,
+  type Pricing,
+} from "../../../evals/score";
 
-const cases = JSON.parse(readFileSync(new URL("../../../evals/cases.json", import.meta.url), "utf8")) as EvalCase[];
+const load = (f: string) =>
+  JSON.parse(readFileSync(new URL(`../../../evals/${f}`, import.meta.url), "utf8")) as EvalCase[];
+const tuning = load("cases.json");
+const heldout = load("heldout.json");
+const cases = [...tuning, ...heldout];
 
 describe("eval dataset", () => {
-  it("has 30+ uniquely named cases with buildable bases", () => {
-    expect(cases.length).toBeGreaterThanOrEqual(30);
+  it("has 30+ tuning and 10 held-out cases, uniquely named, with buildable bases", () => {
+    expect(tuning.length).toBeGreaterThanOrEqual(30);
+    expect(heldout.length).toBe(10);
     expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
     for (const c of cases) {
       const schema = baseSchema(c.base);
@@ -23,6 +38,16 @@ describe("eval dataset", () => {
           `${c.id}: ${t}`,
         ).toBe(true);
     }
+  });
+
+  it("tags every case with a known category and covers every category in both sets", () => {
+    for (const c of cases) expect(CATEGORIES, c.id).toContain(c.category);
+    for (const set of [tuning, heldout]) expect(new Set(set.map((c) => c.category)).size).toBe(CATEGORIES.length);
+  });
+
+  it("keeps held-out prompts distinct from the tuning prompts", () => {
+    const seen = new Set(tuning.map((c) => c.prompt.toLowerCase()));
+    for (const c of heldout) expect(seen.has(c.prompt.toLowerCase()), c.id).toBe(false);
   });
 
   it("never expects something the base schema already satisfies", () => {
@@ -100,9 +125,14 @@ describe("scoreCase", () => {
 
   it("recognises junction tables and unique indexes", () => {
     const blog = baseSchema("blog");
+    const withoutJunction = { ...blog, tables: blog.tables.filter((t) => t.name !== "post_tags") };
     expect(
-      scoreCase({ junctions: ["posts+tags"], indexes: ["!tags(slug)"] }, blog, blog, []).map((c) => c.pass),
+      scoreCase({ junctions: ["posts+tags"], indexes: ["!tags(slug)"] }, withoutJunction, blog, []).map(
+        (c) => c.pass,
+      ),
     ).toEqual([true, true]);
+    // A junction that was already there is not a new N-N relation.
+    expect(scoreCase({ junctions: ["posts+tags"] }, blog, blog, [])[0]!.pass).toBe(false);
   });
 });
 
@@ -129,5 +159,91 @@ describe("summarize", () => {
       checkAccuracy: 50,
       inputTokens: 400,
     });
+  });
+
+  const result = (category: CaseResult["category"], pass: boolean): CaseResult => ({
+    id: `${category}-${pass}`,
+    category,
+    prompt: "",
+    valid: true,
+    firstTry: true,
+    attempts: 1,
+    checks: [{ label: "a", pass }],
+    pass,
+    ms: 1000,
+    inputTokens: 1_000_000,
+    outputTokens: 100_000,
+  });
+
+  it("breaks accuracy down by category and records run metadata", () => {
+    const s = summarize("anthropic", "m", [result("drops", true), result("drops", false), result("enums", true)], {
+      date: "2026-12-10",
+      set: "heldout",
+    });
+    expect(s.byCategory).toEqual({
+      drops: { cases: 2, passed: 1, accuracy: 50 },
+      enums: { cases: 1, passed: 1, accuracy: 100 },
+    });
+    expect(s).toMatchObject({ date: "2026-12-10", set: "heldout", cost: null });
+    expect(s.filtered).toBeUndefined();
+  });
+});
+
+describe("estimateCost", () => {
+  const pricing: Pricing = { models: { m: { input: 4, output: 20, cachedInput: 0.2 }, free: { input: 0, output: 0 } } };
+
+  it("prices tokens per million from the pricing table", () => {
+    expect(estimateCost("anthropic", "m", { inputTokens: 1_000_000, outputTokens: 500_000 }, pricing)).toBe(14);
+    expect(estimateCost("anthropic", "free", { inputTokens: 5, outputTokens: 5 }, pricing)).toBe(0);
+  });
+
+  it("returns null for a model without a price instead of guessing", () => {
+    expect(estimateCost("gemini", "unknown", { inputTokens: 1, outputTokens: 1 }, pricing)).toBeNull();
+    expect(estimateCost("gemini", "m", { inputTokens: 1, outputTokens: 1 }, undefined)).toBeNull();
+  });
+
+  it("counts cached tokens once for each provider's reporting style", () => {
+    // Anthropic: cached tokens are reported in addition to input tokens.
+    expect(
+      estimateCost("anthropic", "m", { inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 1_000_000 }, pricing),
+    ).toBe(4.2);
+    // Gemini: the prompt count already includes the cached tokens.
+    expect(
+      estimateCost("gemini", "m", { inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 500_000 }, pricing),
+    ).toBe(2.1);
+  });
+
+  it("has a price for every default model", () => {
+    const file = JSON.parse(
+      readFileSync(new URL("../../../evals/pricing.json", import.meta.url), "utf8"),
+    ) as Pricing;
+    for (const m of ["claude-opus-5-5", "gemini-3.5-flash-lite", "mock-rules-v1"]) expect(file.models[m], m).toBeDefined();
+  });
+});
+
+describe("buildSummaryMarkdown", () => {
+  const s = (provider: string, extra: object = {}) => ({
+    ...summarize(provider, `${provider}-model`, [], { date: "2026-12-10" }),
+    ...extra,
+  });
+
+  it("compares providers in a fixed order and separates the held-out set", () => {
+    const md = buildSummaryMarkdown([
+      s("gemini"),
+      s("mock"),
+      s("anthropic", { accuracy: 91.4 }),
+      s("anthropic", { set: "heldout", accuracy: 80 }),
+    ]);
+    const [tune, held] = md.split("## Held-out set");
+    expect(tune).toContain("| Metric | Mock | Claude | Gemini |");
+    expect(tune).toContain("91.4%");
+    expect(held).toContain("| Metric | Claude |");
+    expect(held).toContain("80%");
+  });
+
+  it("leaves filtered runs out and says when a set has no runs", () => {
+    const md = buildSummaryMarkdown([s("mock", { filtered: true })]);
+    expect(md).not.toContain("| Metric |");
+    expect(md.match(/No full runs yet/g)).toHaveLength(2);
   });
 });

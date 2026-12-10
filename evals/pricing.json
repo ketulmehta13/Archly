@@ -1,0 +1,31 @@
+{
+  "currency": "USD",
+  "unit": "per 1M tokens, standard (non-batch) paid tier",
+  "checkedOn": "2026-12-10",
+  "models": {
+    "claude-opus-5-5": {
+      "input": 4,
+      "output": 20,
+      "cachedInput": 0.2,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+    },
+    "claude-sonnet-5-5": {
+      "input": 2,
+      "output": 10,
+      "cachedInput": 0.1,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+    },
+    "claude-haiku-5-5": {
+      "input": 0.1,
+      "output": 0.5,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+    },
+    "gemini-3.5-flash-lite": {
+      "input": 0.3,
+      "output": 2.5,
+      "cachedInput": 0.03,
+      "source": "https://aistudio.google.com/docs/pricing"
+    },
+    "mock-rules-v1": { "input": 0, "output": 0, "source": "offline mock" }
+  }
+}
