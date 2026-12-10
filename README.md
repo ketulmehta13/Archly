@@ -6,8 +6,9 @@
 
 DraftDB is an AI database schema designer. Describe a change in plain English, review the AI's draft on an ERD canvas, and ship it as a real migration: SQL, Prisma or a GitHub pull request.
 
-<!-- Screenshot placeholder: replace with docs/screenshots/editor.png (editor with a draft in review mode). -->
-> 📸 *Screenshot: the editor with an AI draft in review mode (`docs/screenshots/editor.png`).*
+**[Try the live demo →](https://draftdb-ai.vercel.app/try?template=saas)** No account needed.
+
+![DraftDB demo: open the SaaS template, draft a change with AI, review it, apply it, then see the migration safety check flag a dropped column](docs/screenshots/demo.gif)
 
 ## The problem
 
@@ -33,11 +34,24 @@ DraftDB keeps the schema as structured data and has the AI propose **small, type
 
 ## Screenshots
 
-<!-- Replace these placeholders with real captures in docs/screenshots/. -->
 | | |
 | --- | --- |
-| 📸 *Draft review on the canvas* (`docs/screenshots/review.png`) | 📸 *Code view and migration diff* (`docs/screenshots/code.png`) |
-| 📸 *Schema linter* (`docs/screenshots/lint.png`) | 📸 *Shared link with comments* (`docs/screenshots/share.png`) |
+| ![Landing page](docs/screenshots/landing.png) | ![The SaaS template on the ERD canvas](docs/screenshots/editor.png) |
+| **AI draft in review:** additions in green, nothing applied yet | **Migration safety check:** a dropped column must be confirmed before download |
+| ![AI draft in review mode](docs/screenshots/draft-review.png) | ![Migration view with a danger finding](docs/screenshots/safety-check.png) |
+
+### Recreating the demo
+
+The screenshots and GIF are produced by `scripts/capture.ts` (Playwright) against a production build with the offline mock AI, so they need no API key:
+
+```bash
+npm run build
+DRAFTDB_STORE=memory MOCK_AI=1 AUTH_SECRET=capture-only-secret-0123456789abcdef npx next start -p 3100
+CAPTURE_URL=http://localhost:3100 npm run capture        # docs/screenshots/*.png + demo.webm
+ffmpeg -y -i docs/screenshots/demo.webm -vf "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" docs/screenshots/demo.gif
+```
+
+The GIF is about 4 MB; lower `fps` or `scale` if it grows past 5 MB.
 
 ## Architecture
 
@@ -142,6 +156,7 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 | `ANTHROPIC_API_KEY` | for AI | Anthropic key (server only) |
 | `GEMINI_API_KEY` | for AI | Google Gemini key (server only) |
 | `AI_MODEL` | no | Model override (defaults: `claude-opus-5-5` / `gemini-3.5-flash-lite`) |
+| `AI_DAILY_CAP` | no | Real-model AI requests per UTC day across all users (default `500`; `0` = offline drafter only). Past it, or past a client’s own 200/day, answers come from the offline drafter with a notice in the chat |
 | `MOCK_AI` | no | `1` forces the offline rule-based drafter. Used automatically in development without a key |
 | `APP_BASE_URL` | no | Public URL, accepted as a same-origin host behind proxies |
 | `LIVE_IMPORT_ALLOW_PRIVATE` | no | `1` lets live database import reach private / loopback hosts in production (always allowed in development) |
@@ -269,7 +284,7 @@ The server is `src/mcp/` (bundled with esbuild into `packages/mcp/dist/cli.js`);
 
 - **Keys stay on the server.** AI, GitHub and database credentials are used only in route handlers; GitHub tokens and connection strings are used once and never stored, logged or returned.
 - **Ownership on every route.** Project routes return 404 for projects you don't own. Share routes check the token and role, and mutating requests must be same-origin.
-- **Rate limits** on AI drafting and Ask (per user/IP, per minute and per day), sign-in, imports, comments, GitHub and live database import.
+- **Rate limits** on AI drafting and Ask (per user and IP per minute; a daily quota per client and a global daily cap counted in the database, past which requests fall back to the offline drafter instead of spending more), sign-in, imports, comments, GitHub and live database import.
 - **Imported SQL is never executed.** It is tokenised and parsed into ops that pass the normal validator; input is size-capped. Live imports read only `pg_catalog` inside a read-only transaction with timeouts, after SSRF checks on the resolved address.
 - **Validated input everywhere** with zod and body-size caps. Generated SQL and SVG escape every identifier.
 
