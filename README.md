@@ -21,6 +21,7 @@ DraftDB keeps the schema as structured data and has the AI propose **small, type
 - **Scoped edits.** Select a table and the AI may only change that table; this is enforced on the server.
 - **ERD canvas.** React Flow canvas with drag-to-relate, inline renames, auto-layout and undo/redo.
 - **Code and migrations.** Live SQL (PostgreSQL / MySQL), Prisma and Mongoose output, plus rename-aware migration diffs between any two versions.
+- **Migration safety check.** Every migration is reviewed before you download it or open a PR: data loss, likely renames, long locks and failing constraints are flagged with why they matter and a safer alternative, adjusted for table sizes.
 - **Import.** Paste SQL DDL or Prisma, or read a **live PostgreSQL database** over a read-only connection.
 - **Ask the schema.** Get a checked, read-only SQL query for a plain-English question.
 - **Schema linter.** Missing keys, unindexed foreign keys, naming drift and more, with one-click fixes or *Fix with AI*.
@@ -207,6 +208,20 @@ Cost is estimated at paid-tier list prices from `evals/pricing.json` (about 2,20
 - **Measure before tuning.** The first runs did not record why an attempt was rejected, and one failure was a free-tier rate limit rather than the model. Recording the retry feedback and drafted ops per case, and backing off past the per-minute quota, came before any prompt change.
 - **The fixes generalised:** the 10 held-out cases, written before any real-model results and never used while tuning, all passed on the first attempt.
 
+## Migration safety check
+
+A migration that compiles can still lose data or lock a busy table for minutes. Before you download a migration or open a pull request, DraftDB compares the two schemas by stable id (`src/core/safety/`, pure and framework-free) and lists what could go wrong, each with why it matters and a safer alternative.
+
+| Severity | Examples |
+| --- | --- |
+| **Danger** (must be confirmed before download or PR) | dropping a table or column; a drop + add that looks like a rename (same type, similar name); adding a `NOT NULL` column without a default on PostgreSQL; `SET NOT NULL` on an existing column; narrowing a type (`text` → `varchar(50)`, `bigint` → `int`); removing an enum value that a column uses; dropping something other tables reference |
+| **Warning** | type changes that rewrite the table; converting a column to an enum; adding a unique constraint or a foreign key to existing columns; `CREATE INDEX` without `CONCURRENTLY` on an existing PostgreSQL table; volatile defaults such as `gen_random_uuid()` |
+| **Info** | explicit renames (data kept, but app code must change); new enum values |
+
+**Table sizes change the verdict.** After a live PostgreSQL import, DraftDB reads each table's planner estimate (`pg_class.reltuples`, never the data itself); you can also type an estimate per table in the safety panel. A data-dependent finding on an empty table drops to info, and a locking finding on a table of 1,000,000+ rows becomes a danger.
+
+Findings appear in three places: the Code tab's migration view (with a confirmation checkbox that gates **Download**), as `-- [DANGER] …` comments at the top of the generated SQL, and as a "Safety check" section in the GitHub PR body. The rules describe PostgreSQL 12+ and MySQL 8 (InnoDB) behaviour; they are heuristics over the schema, not a replacement for testing the migration against a copy of production.
+
 ## Security
 
 - **Keys stay on the server.** AI, GitHub and database credentials are used only in route handlers; GitHub tokens and connection strings are used once and never stored, logged or returned.
@@ -234,7 +249,7 @@ A new AI draft opens in review mode: the canvas previews the result with additio
 ### Code, import/export and migrations
 
 - **Code tab:** live, read-only Monaco view of the schema as SQL DDL (PostgreSQL or MySQL), a Prisma schema or Mongoose models, with copy and download. Generators live in `src/core/codegen/` and are pure functions of the schema.
-- **Migration view:** SQL that moves any saved version to the current schema. Entities are matched by stable id, so renames become `RENAME` statements rather than drop + add. Statements are ordered to run top to bottom (drop FKs/indexes → drop tables → enums → renames → column changes → create tables/indexes → add FKs). Destructive or risky steps are listed as warnings. PostgreSQL output is wrapped in a transaction. Each History entry has a **Migration** shortcut.
+- **Migration view:** SQL that moves any saved version to the current schema. Entities are matched by stable id, so renames become `RENAME` statements rather than drop + add. Statements are ordered to run top to bottom (drop FKs/indexes → drop tables → enums → renames → column changes → create tables/indexes → add FKs). Every migration goes through the [safety check](#migration-safety-check). PostgreSQL output is wrapped in a transaction. Each History entry has a **Migration** shortcut.
 - **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts`, DraftDB `.json`, or the diagram as PNG/SVG. The diagram is rendered from the schema and saved positions by a pure function (`src/lib/erd-svg.ts`), in the current theme.
 - **Import:** paste or drop SQL DDL, a Prisma schema or a DraftDB JSON export (Export → Import…). SQL and Prisma go through `POST /api/import`, which is rate-limited and capped at 512 KB. Input is tokenised and parsed, **never executed**. Statements other than schema definitions (INSERT, SET, GRANT, …) are ignored with a note. The parsed result becomes ops that pass through the normal validator: an op that fails is skipped with a warning instead of failing the import. Importing replaces the schema as one undoable step and saves a version.
 
@@ -267,7 +282,7 @@ In a project, **Share** creates links: *can view* (diagram, SQL and comments, re
 
 ### GitHub pull requests
 
-In a project, **Export → Open GitHub PR…** opens a pull request containing a timestamped migration (`migrations/<UTC stamp>_<project>.sql`, from any saved version or from an empty database to the current schema) and the regenerated `prisma/schema.prisma`. The dialog previews the statement count and risky steps first. The server (`POST /api/projects/:id/github`, owner only, rate-limited) branches from the base branch (the default branch unless given), commits each file (updating it if it exists) and opens the PR with a summary and the migration warnings. Authentication is a fine-grained personal access token with *Contents* and *Pull requests* write access to that repository: it is sent once, used only for that request, and never stored, logged or returned. The client talks to a fixed host (`api.github.com`), and the repository, branch and file paths are validated (no `..`).
+In a project, **Export → Open GitHub PR…** opens a pull request containing a timestamped migration (`migrations/<UTC stamp>_<project>.sql`, from any saved version or from an empty database to the current schema) and the regenerated `prisma/schema.prisma`. The dialog previews the statement count and the safety check first; danger findings must be confirmed before the PR can be opened. The server (`POST /api/projects/:id/github`, owner only, rate-limited) branches from the base branch (the default branch unless given), commits each file (updating it if it exists) and opens the PR with a summary and the safety findings. Authentication is a fine-grained personal access token with *Contents* and *Pull requests* write access to that repository: it is sent once, used only for that request, and never stored, logged or returned. The client talks to a fixed host (`api.github.com`), and the repository, branch and file paths are validated (no `..`).
 
 ### Live database import
 
