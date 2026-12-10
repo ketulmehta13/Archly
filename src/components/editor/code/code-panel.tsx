@@ -2,7 +2,7 @@
 
 import Editor from "@monaco-editor/react";
 import type { BeforeMount } from "@monaco-editor/react";
-import { AlertTriangle, Check, Copy, Download } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useIsDark } from "@/components/theme";
@@ -13,6 +13,7 @@ import { downloadText } from "@/lib/download";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
+import { SafetyPanel } from "./safety-panel";
 
 type View = "sql" | "prisma" | "mongoose" | "migration";
 
@@ -46,6 +47,7 @@ export function CodePanel() {
   const schema = useWorkspace((s) => s.schema);
   const versions = useWorkspace((s) => s.versions);
   const migrationFrom = useUi((s) => s.migrationFrom);
+  const rowEstimates = useUi((s) => s.rowEstimates);
   const showMigration = useUi((s) => s.showMigration);
   const dark = useIsDark();
   const [view, setView] = useState<View>(migrationFrom !== null ? "migration" : "sql");
@@ -61,19 +63,35 @@ export function CodePanel() {
     [versions, migrationFrom, schema],
   );
 
-  const { code, language, warnings, filename } = useMemo(() => {
+  const { code, language, findings, hasChanges, filename } = useMemo(() => {
     if (view === "migration") {
-      const m = fromVersion ? generateMigration(fromVersion.schema, schema) : null;
+      const m = fromVersion ? generateMigration(fromVersion.schema, schema, { rowCounts: rowEstimates }) : null;
       return {
         code: m?.sql ?? "-- No versions yet.\n",
         language: "sql",
-        warnings: m?.warnings ?? [],
+        findings: m?.findings ?? [],
+        hasChanges: !!m?.statements.length,
         filename: `migration_v${fromVersion?.n ?? 0}_to_current.sql`,
       };
     }
     const meta = EXPORT_META[view];
-    return { code: exportSchema(schema, view), language: meta.language, warnings: [], filename: meta.filename };
-  }, [view, schema, fromVersion]);
+    return {
+      code: exportSchema(schema, view),
+      language: meta.language,
+      findings: [],
+      hasChanges: false,
+      filename: meta.filename,
+    };
+  }, [view, schema, fromVersion, rowEstimates]);
+
+  // Danger findings must be confirmed before download; a different set of dangers needs a new confirmation.
+  const dangerKey = findings
+    .filter((f) => f.severity === "danger")
+    .map((f) => `${f.code}:${f.message}`)
+    .join("\n");
+  const [confirmedKey, setConfirmedKey] = useState<string | null>(null);
+  const confirmed = dangerKey === "" || confirmedKey === dangerKey;
+  const blocked = view === "migration" && !confirmed;
 
   const copy = async () => {
     try {
@@ -109,7 +127,14 @@ export function CodePanel() {
           <Button size="sm" variant="ghost" onClick={() => void copy()} aria-label="Copy code">
             {copied ? <Check /> : <Copy />}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => downloadText(filename, code)} aria-label={`Download ${filename}`}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => downloadText(filename, code)}
+            disabled={blocked}
+            aria-label={`Download ${filename}`}
+            title={blocked ? "Review and confirm the danger findings in the safety check first" : undefined}
+          >
             <Download />
           </Button>
         </div>
@@ -133,14 +158,12 @@ export function CodePanel() {
             </Select>
             to current
           </label>
-          {warnings.length > 0 && (
-            <ul className="space-y-1 rounded-md bg-modified/10 p-2 text-[11px] text-modified">
-              {warnings.map((w) => (
-                <li key={w} className="flex gap-1.5">
-                  <AlertTriangle className="mt-px size-3 shrink-0" aria-hidden /> {w}
-                </li>
-              ))}
-            </ul>
+          {hasChanges && (
+            <SafetyPanel
+              findings={findings}
+              confirmed={confirmed}
+              onConfirmedChange={(v) => setConfirmedKey(v ? dangerKey : null)}
+            />
           )}
         </div>
       )}
