@@ -1,0 +1,38 @@
+{
+  "name": "draftdb-mcp",
+  "version": "0.1.0",
+  "description": "DraftDB schema tools for MCP clients: validated schema edits, linting, SQL/Prisma/Mongoose export and migrations with a safety check.",
+  "type": "module",
+  "bin": {
+    "draftdb-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepublishOnly": "node build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "database",
+    "schema",
+    "sql",
+    "prisma",
+    "migrations"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ketulmehta13/DraftDB.git",
+    "directory": "packages/mcp"
+  }
+}
