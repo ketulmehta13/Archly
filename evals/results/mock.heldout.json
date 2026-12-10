@@ -1,0 +1,341 @@
+{
+  "summary": {
+    "provider": "mock",
+    "model": "mock-rules-v1",
+    "date": "2026-12-10",
+    "set": "heldout",
+    "cases": 10,
+    "validity": 0,
+    "firstTryValidity": 0,
+    "accuracy": 0,
+    "checkAccuracy": 33.3,
+    "avgAttempts": 1,
+    "avgMs": 10,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cachedTokens": 0,
+    "cost": 0,
+    "byCategory": {
+      "add-columns": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "new-tables": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "one-to-many": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "many-to-many": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "renames": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "drops": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "indexes": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "enums": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "scoped": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      },
+      "schema-wide": {
+        "cases": 1,
+        "passed": 0,
+        "accuracy": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "heldout-ecommerce-gift-message",
+      "category": "add-columns",
+      "prompt": "Orders can include an optional gift message from the customer",
+      "ms": 21,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column orders.gift_message|gift_note:text|string",
+          "pass": false
+        },
+        {
+          "label": "unchanged customers",
+          "pass": true
+        },
+        {
+          "label": "unchanged products",
+          "pass": true
+        },
+        {
+          "label": "op addColumn",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-blog-series",
+      "category": "new-tables",
+      "prompt": "Posts can optionally be part of a series. A series has a title and a description.",
+      "ms": 14,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table series|post_series",
+          "pass": false
+        },
+        {
+          "label": "column series|post_series.title",
+          "pass": false
+        },
+        {
+          "label": "relation posts.*->series|post_series",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-booking-location-manager",
+      "category": "one-to-many",
+      "prompt": "Every location has a manager, who is one of the staff",
+      "ms": 13,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "relation locations.*->staff",
+          "pass": false
+        },
+        {
+          "label": "unchanged customers",
+          "pass": true
+        },
+        {
+          "label": "unchanged services",
+          "pass": true
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-crm-deal-contacts",
+      "category": "many-to-many",
+      "prompt": "A deal can involve several contacts, and a contact can take part in several deals",
+      "ms": 11,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "junction deals+contacts",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-saas-rename-seat-limit",
+      "category": "renames",
+      "prompt": "Rename seat_limit on plans to max_seats",
+      "ms": 10,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column plans.max_seats",
+          "pass": false
+        },
+        {
+          "label": "no column plans.seat_limit",
+          "pass": false
+        },
+        {
+          "label": "op renameColumn",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-ecommerce-drop-description",
+      "category": "drops",
+      "prompt": "Products don't need a description any more",
+      "ms": 10,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "table products",
+          "pass": true
+        },
+        {
+          "label": "no column products.description",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-booking-unique-slot",
+      "category": "indexes",
+      "prompt": "A staff member must never have two bookings starting at the same time. Enforce it in the database.",
+      "ms": 10,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "index !bookings(staff_id,starts_at)",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-crm-remove-stage",
+      "category": "enums",
+      "prompt": "We no longer use the negotiation stage for deals, remove it",
+      "ms": 9,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "enum value deal_stage:proposal",
+          "pass": true
+        },
+        {
+          "label": "enum value deal_stage:won",
+          "pass": true
+        },
+        {
+          "label": "no enum value deal_stage:negotiation",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-booking-focus-dob",
+      "category": "scoped",
+      "prompt": "Add a date of birth",
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column customers.date_of_birth|dob|birth_date|birthdate:date",
+          "pass": false
+        },
+        {
+          "label": "unchanged staff",
+          "pass": true
+        },
+        {
+          "label": "unchanged bookings",
+          "pass": true
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    },
+    {
+      "id": "heldout-booking-updated-at",
+      "category": "schema-wide",
+      "prompt": "Every table should track when its rows were last updated",
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "valid": false,
+      "firstTry": false,
+      "attempts": 1,
+      "checks": [
+        {
+          "label": "column customers.updated_at:timestamp",
+          "pass": false
+        },
+        {
+          "label": "column services.updated_at:timestamp",
+          "pass": false
+        },
+        {
+          "label": "column bookings.updated_at:timestamp",
+          "pass": false
+        },
+        {
+          "label": "column payments.updated_at:timestamp",
+          "pass": false
+        }
+      ],
+      "pass": false,
+      "error": "No changes proposed"
+    }
+  ]
+}

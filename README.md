@@ -165,7 +165,7 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 
 ## AI eval
 
-`evals/cases.json` holds **35 natural-language requests** across the starter schema, an empty schema and all five templates: adding columns and tables, 1-N and N-N relations, renames, drops, indexes, enums, schema-wide changes and scoped (single-table) edits. Each case lists the expected outcome: tables, columns (with types), relations, junctions, indexes, enum values, tables that must stay **unchanged**, and op kinds. Outcomes are checked on the resulting schema, so any correct sequence of ops scores.
+`evals/cases.json` holds **35 natural-language requests**, each tagged with a category, across the starter schema, an empty schema and all five templates: adding columns and tables, 1-N and N-N relations, renames, drops, indexes, enums, schema-wide changes and scoped (single-table) edits. Each case lists the expected outcome: tables, columns (with types), relations, junctions, indexes, enum values, tables that must stay **unchanged**, and op kinds. Outcomes are checked on the resulting schema, so any correct sequence of ops scores.
 
 `npm run eval` runs every case through the real pipeline (prompt → provider → validation → retries → `applyOps`) and reports:
 
@@ -173,11 +173,24 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 - **Accuracy**: cases where every expectation holds; **expectation accuracy** is the share of individual checks that pass
 - average attempts, latency and token usage
 
-It writes `evals/results/<provider>.md` and `.json`. `EVAL_FILTER=blog` runs a subset, and `EVAL_MIN_ACCURACY=80` turns it into a gate.
+- estimated cost, from token counts and the list prices in `evals/pricing.json`
+
+It writes `evals/results/<provider>.md` and `.json`, and rebuilds [`evals/results/summary.md`](evals/results/summary.md): one comparison table across providers plus accuracy per category. `evals/heldout.json` holds **10 held-out cases** that are never used while tuning the prompt; they are reported separately.
+
+| Variable | Effect |
+| --- | --- |
+| `EVAL_PROVIDERS=mock,anthropic,gemini` | Run each provider in turn (default: the provider the app would use) |
+| `EVAL_MODEL_ANTHROPIC`, `EVAL_MODEL_GEMINI` | Model id per provider (default: the app defaults) |
+| `EVAL_SET=heldout` | Run the held-out set instead of the tuning set |
+| `EVAL_FILTER=blog` | Only cases whose id contains `blog` (kept out of `summary.md`) |
+| `EVAL_CONCURRENCY=2` | Parallel requests per provider (default mock 8, Claude 3, Gemini 2) |
+| `EVAL_MIN_ACCURACY=80` | Fail below this accuracy (CI gate) |
+
+Rate-limit and overload errors (429, 5xx) are retried with backoff; a rejected key stops that provider early.
 
 | Provider | Op validity | First-attempt validity | Accuracy | Expectation accuracy |
 | --- | --- | --- | --- | --- |
-| Offline mock (rule-based baseline) | 60% | 60% | 42.9% | 67.3% |
+| Offline mock (rule-based baseline) | 60% | 60% | 42.9% | 66.4% |
 | Claude (`claude-opus-5-5`) | *run `npm run eval` with `ANTHROPIC_API_KEY` set* | | | |
 | Gemini (`gemini-3.5-flash-lite`) | *run `npm run eval` with `GEMINI_API_KEY` set* | | | |
 
