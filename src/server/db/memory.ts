@@ -78,7 +78,7 @@ class MemoryCollection<T extends Row> implements Collection<T> {
   }
 }
 
-const COLLECTIONS = ["users", "projects", "versions", "messages", "shares", "comments"] as const;
+const COLLECTIONS = ["users", "projects", "versions", "messages", "shares", "comments", "counters"] as const;
 
 /** Creates an in-memory Db; with `file`, loads from and saves to that JSON file. */
 export async function createMemoryDb(file?: string): Promise<Db> {
@@ -120,5 +120,6 @@ export async function createMemoryDb(file?: string): Promise<Db> {
     messages: col("messages"),
     shares: col("shares", ["token"]),
     comments: col("comments"),
+    counters: col("counters"),
   };
 }

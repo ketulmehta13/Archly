@@ -86,6 +86,13 @@ export interface CommentRecord {
   createdAt: number;
 }
 
+/** A named counter, e.g. AI requests per UTC day for the global budget. */
+export interface CounterRecord {
+  id: string;
+  createdAt: number;
+  count: number;
+}
+
 export interface FindOptions<T> {
   sort?: { field: keyof T; dir: 1 | -1 };
   limit?: number;
@@ -110,6 +117,7 @@ export interface Db {
   messages: Collection<ChatMessageRecord>;
   shares: Collection<ShareRecord>;
   comments: Collection<CommentRecord>;
+  counters: Collection<CounterRecord>;
 }
 
 export class DuplicateKeyError extends Error {

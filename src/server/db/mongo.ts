@@ -87,6 +87,7 @@ const definitions = {
     },
     opts,
   ),
+  Counter: new MSchema({ ...base, count: { type: Number, required: true } }, opts),
 };
 
 type Row = { id: string };
@@ -179,5 +180,6 @@ export async function createMongoDb(uri: string): Promise<Db> {
     messages: new MongoCollection(model("ChatMessage")),
     shares: new MongoCollection(model("Share")),
     comments: new MongoCollection(model("Comment")),
+    counters: new MongoCollection(model("Counter")),
   };
 }

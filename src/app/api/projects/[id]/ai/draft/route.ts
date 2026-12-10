@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { authed, route } from "@/server/api";
 import { AiConfigError, AiProviderError, getProvider } from "@/server/ai";
-import { enforceRateLimit, HttpError, json, readJson } from "@/server/http";
+import { budgetedProvider } from "@/server/ai/budget";
+import { getDb } from "@/server/db";
+import { clientIp, enforceRateLimit, HttpError, json, readJson } from "@/server/http";
 import { draftForProject } from "@/server/projects/service";
 import { createRateLimiter } from "@/server/rate-limit";
 
@@ -15,6 +17,7 @@ export const maxDuration = 120;
 
 const perMinute = createRateLimiter({ limit: 10, windowMs: 60_000 });
 const perDay = createRateLimiter({ limit: 200, windowMs: 24 * 60 * 60_000 });
+const perIpMinute = createRateLimiter({ limit: 20, windowMs: 60_000 });
 
 const bodySchema = z.strictObject({
   message: z.string().trim().min(1, "Message is empty.").max(2000, "Message is too long (max 2000 characters)."),
@@ -24,20 +27,23 @@ const bodySchema = z.strictObject({
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const { user, db } = await authed(req);
   enforceRateLimit(perMinute, user.id);
-  enforceRateLimit(perDay, user.id);
+  enforceRateLimit(perIpMinute, clientIp(req));
   const { message, focus } = await readJson(req, bodySchema, 16_000);
 
-  let provider;
+  let configured;
   try {
-    provider = getProvider();
+    configured = getProvider();
   } catch (e) {
     if (e instanceof AiConfigError) throw new HttpError(503, e.message);
     throw e;
   }
+  // Past the daily quota or the global cap, the offline drafter answers instead.
+  const { provider, notice } = await budgetedProvider({ provider: configured, perDay, key: user.id, getDb });
 
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(100_000)]);
   try {
-    return json(await draftForProject(db, user, id, message, provider, signal, focus));
+    const result = await draftForProject(db, user, id, message, provider, signal, focus);
+    return json(notice ? { ...result, notice } : result);
   } catch (e) {
     if (e instanceof AiProviderError) {
       console.error(`[ai] ${provider.name} failed:`, e.message);

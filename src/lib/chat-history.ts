@@ -21,6 +21,8 @@ export interface ChatMessage {
   draft?: ChatDraft;
   error?: { message: string; errors?: OpError[] };
   provider?: string;
+  /** Why the answer came from the offline drafter (e.g. the daily AI budget is used up). */
+  notice?: string;
 }
 
 const HISTORY_TURNS = 10;

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { schemaSchema } from "@/core/schema/zod";
 import { validateSchema } from "@/core/schema/validate";
 import { AiConfigError, AiProviderError, draftWithRetry, getProvider } from "@/server/ai";
+import { budgetedProvider } from "@/server/ai/budget";
+import { getDb } from "@/server/db";
 import { clientIp, enforceRateLimit, errorResponse, HttpError, json, readJson } from "@/server/http";
 import { createRateLimiter } from "@/server/rate-limit";
 
@@ -31,7 +33,6 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const ip = clientIp(req);
     enforceRateLimit(perMinute, ip);
-    enforceRateLimit(perDay, ip);
 
     const body = await readJson(req, bodySchema, 2_000_000);
     const problems = validateSchema(body.schema);
@@ -40,13 +41,15 @@ export async function POST(req: Request): Promise<Response> {
     if (body.focus && !body.schema.tables.some((t) => t.name === body.focus))
       throw new HttpError(400, `Table '${body.focus}' is not in the schema.`);
 
-    let provider;
+    let configured;
     try {
-      provider = getProvider();
+      configured = getProvider();
     } catch (e) {
       if (e instanceof AiConfigError) throw new HttpError(503, e.message);
       throw e;
     }
+    // Past the daily quota or the global cap, the offline drafter answers instead.
+    const { provider, notice } = await budgetedProvider({ provider: configured, perDay, key: ip, getDb });
 
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(100_000)]);
     let result;
@@ -74,7 +77,13 @@ export async function POST(req: Request): Promise<Response> {
       throw e;
     }
 
-    const meta = { provider: provider.name, model: provider.model, attempts: result.attempts.length, usage: result.usage };
+    const meta = {
+      provider: provider.name,
+      model: provider.model,
+      attempts: result.attempts.length,
+      usage: result.usage,
+      ...(notice ? { notice } : {}),
+    };
     if (!result.ok)
       return json(
         {

@@ -11,6 +11,7 @@ import type { ChatMessage } from "@/stores/chat";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi } from "@/stores/ui";
 import { AskPanel } from "./ask-panel";
+import { BudgetNotice } from "./budget-notice";
 import { DraftCard } from "./draft-card";
 
 const SUGGESTIONS = [
@@ -30,6 +31,7 @@ function Message({ m }: { m: ChatMessage }) {
 
   return (
     <div className="mr-4 text-sm">
+      {m.notice && <BudgetNotice text={m.notice} />}
       {m.content && <p className="whitespace-pre-wrap">{m.content}</p>}
       {m.error && (
         <div className="mt-1 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
@@ -60,7 +62,8 @@ export function ChatPanel() {
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const mock = messages.findLast((m) => m.role === "assistant")?.provider === "mock";
+  const lastReply = messages.findLast((m) => m.role === "assistant");
+  const mock = lastReply?.provider === "mock";
   const selectedTable = useWorkspace((s) =>
     s.selection?.kind === "table" ? s.schema.tables.find((t) => t.id === s.selection?.id)?.name : undefined,
   );
@@ -112,7 +115,7 @@ export function ChatPanel() {
         {mock && (
           <span
             className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase"
-            title="No API key configured: using the offline rule-based drafter"
+            title={lastReply?.notice ?? "No API key configured: using the offline rule-based drafter"}
           >
             Mock
           </span>

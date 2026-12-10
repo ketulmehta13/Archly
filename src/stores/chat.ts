@@ -58,6 +58,7 @@ interface DraftResponse {
   error?: string;
   attempts?: number;
   provider?: string;
+  notice?: string;
 }
 
 const isMessage = (m: unknown): m is ChatMessage =>
@@ -114,7 +115,7 @@ export const useChat = create<ChatState>()(
             try {
               await flush(); // the server drafts against the saved working copy
               const r = await api.draft(projectId, message, focus);
-              reply = r.assistant;
+              reply = r.notice ? { ...r.assistant, notice: r.notice } : r.assistant;
               set((s) => ({ messages: s.messages.map((m) => (m.id === user.id ? r.user : m)) }));
             } catch (e) {
               reply = {
@@ -143,6 +144,7 @@ export const useChat = create<ChatState>()(
                 content: data.reply ?? "",
                 createdAt: Date.now(),
                 provider: data.provider,
+                ...(data.notice ? { notice: data.notice } : {}),
                 draft: ops.data.length
                   ? { ops: ops.data, warnings: data.warnings ?? [], status: "pending", attempts: data.attempts ?? 1 }
                   : undefined,
@@ -154,6 +156,7 @@ export const useChat = create<ChatState>()(
                 content: data.reply ?? "",
                 createdAt: Date.now(),
                 provider: data.provider,
+                ...(data.notice ? { notice: data.notice } : {}),
                 error: { message: data.error ?? `Request failed (${res.status}).`, errors: data.errors },
               };
             }

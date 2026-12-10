@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/fields";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
+import { BudgetNotice } from "./budget-notice";
 
 /** One question and its answer. Kept in memory only: answers are cheap to regenerate. */
 interface AskEntry {
@@ -15,6 +16,7 @@ interface AskEntry {
   question: string;
   sql?: string;
   explanation?: string;
+  notice?: string;
   error?: { message: string; problems?: string[] };
   pending?: boolean;
 }
@@ -52,10 +54,11 @@ export const useAsk = create<AskState>()((set, get) => ({
         ok?: boolean;
         sql?: string;
         explanation?: string;
+        notice?: string;
         error?: string;
         problems?: string[];
       };
-      if (res.ok && data.ok && data.sql) patch({ sql: data.sql, explanation: data.explanation });
+      if (res.ok && data.ok && data.sql) patch({ sql: data.sql, explanation: data.explanation, notice: data.notice });
       else
         patch({
           error: {
@@ -160,6 +163,7 @@ export function AskPanel() {
             )}
             {e.sql && (
               <div className="mr-2 text-sm">
+                {e.notice && <BudgetNotice text={e.notice} />}
                 {e.explanation && <p>{e.explanation}</p>}
                 <SqlBlock sql={e.sql} />
               </div>

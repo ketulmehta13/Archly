@@ -96,7 +96,7 @@ export const api = {
   duplicateProject: (id: string) => request<{ project: ProjectDTO }>("POST", `${base(id)}/duplicate`),
 
   draft: (id: string, message: string, focus?: string) =>
-    request<{ user: ChatMessage; assistant: ChatMessage }>("POST", `${base(id)}/ai/draft`, { message, focus }),
+    request<{ user: ChatMessage; assistant: ChatMessage; notice?: string }>("POST", `${base(id)}/ai/draft`, { message, focus }),
   apply: (id: string, body: { ops: Op[]; messageId?: string; revision?: number }) =>
     request<Committed>("POST", `${base(id)}/apply`, body),
   manual: (
