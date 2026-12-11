@@ -32,6 +32,7 @@ import { hasModuleCode } from "./code/module-code-panel";
 import { ModuleBar } from "./module-bar";
 import { BackendView } from "./modules/backend-view";
 import { FrontendView } from "./modules/frontend-view";
+import { DesignView } from "./modules/design-view";
 import { RequirementsView } from "./modules/requirements-view";
 import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
@@ -233,6 +234,8 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
                         <RequirementsView />
                       ) : module === "frontend" ? (
                         <FrontendView />
+                      ) : module === "design" ? (
+                        <DesignView />
                       ) : (
                         <BackendView />
                       )}

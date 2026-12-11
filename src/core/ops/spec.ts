@@ -27,6 +27,8 @@ import {
   frontendOpTone,
 } from "../modules/frontend/ops";
 import type { FrontendOp } from "../modules/frontend/ops";
+import { applyDesignSection, DESIGN_OP_KINDS, designOpSchema, designOpTone, describeDesignOp } from "../modules/design/ops";
+import type { DesignOp } from "../modules/design/ops";
 import type { Spec } from "../spec/types";
 import { describeOp, opTone } from "./describe";
 import type { OpError, OpWarning } from "./issues";
@@ -99,12 +101,20 @@ const MODULE_DEFS: Partial<Record<ModuleId, ModuleDef>> = {
     describe: describeFrontendOp,
     tone: frontendOpTone,
   },
+  design: {
+    id: "design",
+    kinds: DESIGN_OP_KINDS,
+    schema: designOpSchema,
+    apply: (spec, ops, indexOf, ctx) => applyDesignSection(spec, ops as DesignOp[], indexOf, ctx),
+    describe: describeDesignOp,
+    tone: designOpTone,
+  },
 };
 
 export const APPLY_ORDER: readonly ModuleId[] = MODULE_IDS;
 
 /** Every op the spec understands. */
-export type SpecOp = RequirementsOp | DatabaseOp | BackendOp | FrontendOp;
+export type SpecOp = RequirementsOp | DatabaseOp | BackendOp | FrontendOp | DesignOp;
 
 export const specOpSchema = z.union(
   Object.values(MODULE_DEFS).map((d) => d.schema) as unknown as [z.ZodType<SpecOp>, ...z.ZodType<SpecOp>[]],

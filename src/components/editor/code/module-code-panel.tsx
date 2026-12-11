@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { ModuleId } from "@/core/modules/common";
 import { openApiJson, openApiYaml } from "@/core/modules/backend/openapi";
 import { navigationModule, routeTree } from "@/core/modules/frontend/codegen";
+import { cssVariables, designTokensJson, shadcnTheme, tailwindTheme } from "@/core/modules/design/codegen";
 import { joinSpec } from "@/core/spec/types";
 import type { Spec } from "@/core/spec/types";
 import { downloadText } from "@/lib/download";
@@ -33,6 +34,12 @@ export const MODULE_CODE: Partial<Record<ModuleId, CodeView[]>> = {
   frontend: [
     { id: "routes", label: "Routes", language: "plaintext", filename: "routes.txt", code: routeTree },
     { id: "navigation", label: "navigation.ts", language: "typescript", filename: "navigation.ts", code: navigationModule },
+  ],
+  design: [
+    { id: "tailwind", label: "Tailwind v4", language: "css", filename: "theme.css", code: (s) => tailwindTheme(s.design) },
+    { id: "css", label: "CSS variables", language: "css", filename: "variables.css", code: (s) => cssVariables(s.design) },
+    { id: "shadcn", label: "shadcn/ui", language: "css", filename: "globals.css", code: (s) => shadcnTheme(s.design) },
+    { id: "tokens", label: "Tokens JSON", language: "json", filename: "tokens.json", code: (s) => designTokensJson(s.design) },
   ],
 };
 

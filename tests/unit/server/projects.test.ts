@@ -275,9 +275,26 @@ describe("versions, drafts, undo/redo", () => {
     expect(fresh.data.project.spec.requirements.features.length).toBeGreaterThan(2);
   });
 
-  it("refuses AI drafts for a module without an agent", async () => {
+  it("drafts with the design agent, which may only change the design", async () => {
     const { cookie, id } = await setup();
-    const r = await call(draft.POST, "POST", { cookie, params: { id }, body: { message: "x", module: "design" } });
+    const d = await call(draft.POST, "POST", {
+      cookie,
+      params: { id },
+      body: { message: "playful, for a kids' reading app", module: "design" },
+    });
+    expect(d.status).toBe(200);
+    expect(d.data.assistant.module).toBe("design");
+    const ops = d.data.assistant.draft.ops as { op: string }[];
+    expect(ops).toEqual([{ op: "applyPreset", preset: "playful" }]);
+    const applied = await call(apply.POST, "POST", { cookie, params: { id }, body: { ops, messageId: d.data.assistant.id } });
+    expect(applied.status).toBe(200);
+    expect(applied.data.version.module).toBe("design");
+    expect(applied.data.project.spec.design.presetId).toBe("playful");
+  });
+
+  it("refuses an unknown module", async () => {
+    const { cookie, id } = await setup();
+    const r = await call(draft.POST, "POST", { cookie, params: { id }, body: { message: "x", module: "export" } });
     expect(r.status).toBe(400);
   });
 

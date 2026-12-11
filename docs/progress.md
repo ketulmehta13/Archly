@@ -106,6 +106,20 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 
 **Checks:** lint, typecheck, 38 files / 484 unit tests (new: `tests/unit/modules/frontend.test.ts`, 18 tests) and build all passed.
 
+## Phase 5: Design studio
+
+**Built**
+- 8 presets (`design/presets.ts`): Clean SaaS, Calm Health, Playful, Developer Dark, Editorial, Fintech, Warm Market and Nature. Each is a full design whose light and dark colours pass every contrast check (a unit test enforces it).
+- 6 typed ops (`design/ops.ts`): applyPreset, setColor (one mode, or "both", which derives a readable dark value; neutrals need a mode), setTypography, setShape, fixContrast and resetDesign.
+- Contrast engine (`design/color.ts`, `design/contrast.ts`): WCAG luminance and ratios, 8 checked pairs per mode (text on background and cards, secondary text, links, button label, error text, success and warning badges), and a deterministic fix that nudges a colour just enough.
+- Validator: each failing pair per mode, with a one-click "Use #xxxxxx" fix, plus small body text.
+- Theme codegen (`design/codegen.ts`): Tailwind v4 theme, CSS variables, shadcn/ui variables and design-token JSON, plus Google Fonts and a modular type scale. All four are in the Code tab.
+- Live preview (`design/preview.ts`): a static sample screen of the user's app (their app name, pitch and menu, escaped) in an iframe with an empty sandbox (no scripts, no same-origin access). It shows the draft under review as well.
+- Design agent (prompt with presets and fonts) and an offline mock (feel → preset, "make the primary colour green", fonts, corners, density, fix contrast).
+- Design view (`modules/design-view.tsx`): one primary action "Export theme" (opens the Code tab). The controls column (presets, colours per mode, contrast table with "Fix", typography, shape) and the preview column each scroll on their own. Colour pickers and the radius slider save once when released, so dragging doesn't fill the history.
+
+**Checks:** lint, typecheck, 39 files / 507 unit tests (new: `tests/unit/modules/design.test.ts`, 22 tests; `projects.test.ts` now drafts with the design agent end to end) and build all passed.
+
 ## Git rule (from Phase 4 on)
 - Work directly on `main` (the `archly` branch was merged into it). Commit after each phase and push to `main` only after lint, typecheck, unit tests and build pass locally, because every push deploys to Vercel.
 - The e2e job in `.github/workflows/ci.yml` is disabled (`if: false`, "re-enable after manual testing"). The lint/typecheck/test/build job still runs.
@@ -118,6 +132,7 @@ At the user's request, Playwright e2e tests are no longer run or edited during t
 - Add: Requirements module journey (open the Requirements tab, send an idea, preview, apply, edit a feature, undo) and table tag chips in the inspector.
 - Update: `projects.spec.ts` / `editor.spec.ts` if they count side-panel tabs or toolbar buttons (canvas tools are now hidden outside the Database module).
 - Update: both specs expect the AI chat to be open on load and some use the top bar "Toggle AI chat" button. The chat is now collapsed by default: open it with the ✨ "Ask AI" button (or Ctrl/⌘ K) first. Module pages now use collapsed rows, "+ Add …" buttons and a "Generate endpoints" dialog.
+- Add: Design journey (apply a preset, change a colour with the picker, fix contrast, preview light / dark, Code tab theme files).
 - Add: Frontend journey (Generate pages dialog, page row edit, menu reorder, sitemap link by drag and delete).
 - Re-enable the e2e job in `.github/workflows/ci.yml` (remove `if: false`).
 - Add: collapsible chat journey (Ctrl/⌘ K, Esc, focus return, remembered state, overlay drawer below 1280px, badge + draft bar with the chat closed, Ask AI bar).
