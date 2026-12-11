@@ -17,6 +17,4 @@ export function useHealth(): Health {
   return useMemo(() => specHealth(joinSpec(schema, extras)), [schema, extras]);
 }
 
-/** Text colour for a 0–100 score: green when ready, amber when it needs work, muted at the start. */
-export const scoreTone = (score: number) =>
-  score >= 85 ? "text-added" : score >= 65 ? "text-primary" : score >= 40 ? "text-modified" : "text-muted-foreground";
+export { scoreTone } from "@/components/ui/score-ring";

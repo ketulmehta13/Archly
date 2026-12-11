@@ -1,13 +1,14 @@
 "use client";
 
-import { ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Copy, Plus, Settings2, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Kbd } from "@/components/ui/fields";
-import { Drawer, Menu, Tooltip } from "@/components/ui/overlays";
+import { Drawer, Menu, Popover, Tooltip } from "@/components/ui/overlays";
 import type { MenuItem } from "@/components/ui/overlays";
 import { cn } from "@/lib/utils";
+export { copyName } from "@/lib/naming";
 import { useUi } from "@/stores/ui";
 import type { AiContext } from "@/stores/ui";
 import { CHANGE_CLASS } from "./use-preview";
@@ -45,7 +46,11 @@ export function DocPage({
         <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-            {summary && <p className="mt-0.5 text-[13px] text-muted-foreground">{summary}</p>}
+            {summary && (
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
+                {summary}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-1.5">
             {settings}
@@ -59,8 +64,43 @@ export function DocPage({
   );
 }
 
+/** The module's settings (stack, framework…): a compact header button showing the current values, opening a popover. */
+export function SettingsPopover({
+  summary,
+  children,
+}: {
+  summary: string;
+  children: ReactNode;
+}) {
+  return (
+    <Popover
+      className="w-80"
+      trigger={
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 max-w-64 gap-1.5 text-muted-foreground hover:text-foreground"
+          aria-label={`Settings: ${summary}`}
+        >
+          <Settings2 />
+          <span className="truncate">{summary}</span>
+        </Button>
+      }
+    >
+      <p className="mb-3 text-[13px] font-semibold">Settings</p>
+      <div className="grid gap-3">{children}</div>
+    </Popover>
+  );
+}
+
 /** Faded sample rows: what a list module looks like once filled, behind its empty state. */
-export function SkeletonList({ rows = 4, badge }: { rows?: number; badge?: boolean }) {
+export function SkeletonList({
+  rows = 4,
+  badge,
+}: {
+  rows?: number;
+  badge?: boolean;
+}) {
   const widths = ["w-2/5", "w-1/3", "w-1/2", "w-1/4", "w-2/5", "w-1/3"];
   return (
     <div
@@ -68,9 +108,17 @@ export function SkeletonList({ rows = 4, badge }: { rows?: number; badge?: boole
       className="surface w-full overflow-hidden [mask-image:linear-gradient(to_bottom,black_30%,transparent)] select-none"
     >
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-10 items-center gap-3 border-b px-3 last:border-b-0">
+        <div
+          key={i}
+          className="flex h-10 items-center gap-3 border-b px-3 last:border-b-0"
+        >
           {badge && <span className="h-4 w-12 rounded bg-primary/15" />}
-          <span className={cn("h-2.5 rounded-full bg-foreground/10", widths[i % widths.length])} />
+          <span
+            className={cn(
+              "h-2.5 rounded-full bg-foreground/10",
+              widths[i % widths.length],
+            )}
+          />
           <span className="ml-auto h-2.5 w-16 rounded-full bg-foreground/5" />
         </div>
       ))}
@@ -101,7 +149,9 @@ export function ModuleEmpty({
         <div className="relative w-full">
           {preview ?? <SkeletonList />}
           <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
-            <div className="rounded-xl border bg-card p-2.5 text-primary shadow-float [&_svg]:size-5">{icon}</div>
+            <div className="rounded-xl border bg-card p-2.5 text-primary shadow-float [&_svg]:size-5">
+              {icon}
+            </div>
           </div>
         </div>
         <p className="mt-6 text-[15px] font-medium text-foreground">{text}</p>
@@ -123,9 +173,19 @@ export function ModuleEmpty({
 }
 
 /** A text button for links inside hints ("Add one", "Go to Requirements"). */
-export function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function LinkButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
-    <button type="button" onClick={onClick} className="rounded font-medium text-primary hover:underline">
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded font-medium text-primary hover:underline"
+    >
       {children}
     </button>
   );
@@ -162,12 +222,19 @@ export function DocSection({
       <header className="mb-2 flex min-h-7 items-center gap-2 px-0.5">
         <h2 className="text-[13px] font-semibold">{title}</h2>
         {count !== undefined && count > 0 && (
-          <span className="rounded-full bg-muted px-1.5 text-[11px] leading-[18px] font-medium text-muted-foreground">{count}</span>
+          <span className="rounded-full bg-muted px-1.5 text-[11px] leading-[18px] font-medium text-muted-foreground">
+            {count}
+          </span>
         )}
         <div className="ml-auto flex items-center gap-1">
           {action}
           {add && !isEmpty && (
-            <Button size="sm" variant="ghost" className="h-7 text-muted-foreground hover:text-foreground" onClick={() => setAdding(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-muted-foreground hover:text-foreground"
+              onClick={() => setAdding(true)}
+            >
               <Plus /> {add.label}
             </Button>
           )}
@@ -179,7 +246,9 @@ export function DocSection({
           {add && (
             <>
               {emptyHint ? " " : null}
-              <LinkButton onClick={() => setAdding(true)}>{add.label}</LinkButton>
+              <LinkButton onClick={() => setAdding(true)}>
+                {add.label}
+              </LinkButton>
             </>
           )}
         </p>
@@ -187,7 +256,12 @@ export function DocSection({
         <div className="surface overflow-hidden">{children}</div>
       )}
       {add && (
-        <Drawer open={adding} onOpenChange={setAdding} title={add.label} width="w-[min(100vw,420px)]">
+        <Drawer
+          open={adding}
+          onOpenChange={setAdding}
+          title={add.label}
+          width="w-[min(100vw,420px)]"
+        >
           {adding && add.render(close)}
         </Drawer>
       )}
@@ -198,7 +272,9 @@ export function DocSection({
 /** "Feature Checkout" → { kind: "Feature", label: "Checkout" } for the AI context chip. */
 const contextOf = (label: string): AiContext => {
   const i = label.indexOf(" ");
-  return i > 0 ? { kind: label.slice(0, i), label: label.slice(i + 1) } : { kind: "Item", label };
+  return i > 0
+    ? { kind: label.slice(0, i), label: label.slice(i + 1) }
+    : { kind: "Item", label };
 };
 
 /**
@@ -231,12 +307,13 @@ export function ExpandRow({
     const context = contextOf(label);
     useUi.getState().setAiContext(context);
     return () => {
-      if (useUi.getState().aiContext?.label === context.label) useUi.getState().setAiContext(null);
+      if (useUi.getState().aiContext?.label === context.label)
+        useUi.getState().setAiContext(null);
     };
   }, [open, label]);
 
   return (
-    <li className={cn("group relative border-b last:border-b-0", change && CHANGE_CLASS[change])}>
+    <li className={cn("group relative", change && CHANGE_CLASS[change])}>
       <button
         type="button"
         aria-haspopup="dialog"
@@ -245,13 +322,22 @@ export function ExpandRow({
         className="flex min-h-10 w-full min-w-0 items-center gap-3 px-3 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
       >
         {summary}
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground/50 transition-opacity group-hover:opacity-0" aria-hidden />
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground/50 transition-opacity group-hover:opacity-0"
+          aria-hidden
+        />
       </button>
       {(onDuplicate || onRemove) && (
         <span className="absolute top-1/2 right-2 flex -translate-y-1/2 gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
           {onDuplicate && (
             <Tooltip content="Duplicate">
-              <Button variant="ghost" size="icon-sm" aria-label={`Duplicate ${label}`} className="bg-card text-muted-foreground" onClick={onDuplicate}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Duplicate ${label}`}
+                className="bg-card text-muted-foreground"
+                onClick={onDuplicate}
+              >
                 <Copy />
               </Button>
             </Tooltip>
@@ -302,7 +388,15 @@ export function ExpandRow({
 }
 
 /** A labelled control inside a drawer or form. */
-export function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+export function Field({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <label className={cn("grid min-w-0 gap-1.5", className)}>
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
@@ -312,9 +406,20 @@ export function Field({ label, children, className }: { label: string; children:
 }
 
 /** Small tag in a row summary (MVP, public, Security…). */
-export function Tag({ children, className }: { children: ReactNode; className?: string }) {
+export function Tag({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <span className={cn("shrink-0 rounded-[5px] bg-muted px-1.5 py-0.5 text-[11px] leading-4 font-medium text-muted-foreground", className)}>
+    <span
+      className={cn(
+        "shrink-0 rounded-[5px] bg-muted px-1.5 py-0.5 text-[11px] leading-4 font-medium text-muted-foreground",
+        className,
+      )}
+    >
       {children}
     </span>
   );
@@ -362,10 +467,22 @@ export function InlineAdd({
 }
 
 /** Add + Cancel buttons of an add form. */
-export function FormButtons({ onClose, disabled }: { onClose: () => void; disabled?: boolean }) {
+export function FormButtons({
+  onClose,
+  disabled,
+}: {
+  onClose: () => void;
+  disabled?: boolean;
+}) {
   return (
     <div className="flex shrink-0 justify-end gap-1.5">
-      <Button type="button" size="sm" variant="ghost" className="h-8" onClick={onClose}>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="h-8"
+        onClick={onClose}
+      >
         Cancel
       </Button>
       <Button type="submit" size="sm" className="h-8" disabled={disabled}>
@@ -376,13 +493,28 @@ export function FormButtons({ onClose, disabled }: { onClose: () => void; disabl
 }
 
 /** Quiet text input for inline editing: no border until hovered or focused. */
-export const quietInput = "border-transparent bg-transparent hover:border-input focus-visible:border-input focus-visible:bg-card";
+export const quietInput =
+  "border-transparent bg-transparent hover:border-input focus-visible:border-input focus-visible:bg-card";
 
-export function RemoveButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+export function RemoveButton({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   if (disabled) return null;
   return (
     <Tooltip content={label}>
-      <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} className="shrink-0 text-muted-foreground hover:text-destructive">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={label}
+        onClick={onClick}
+        className="shrink-0 text-muted-foreground hover:text-destructive"
+      >
         <Trash2 />
       </Button>
     </Tooltip>
@@ -390,11 +522,24 @@ export function RemoveButton({ label, onClick, disabled }: { label: string; onCl
 }
 
 /** Remove action at the end of a drawer form. */
-export function RemoveRow({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+export function RemoveRow({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   if (disabled) return null;
   return (
     <div className="flex justify-end border-t pt-3">
-      <Button size="sm" variant="ghost" className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onClick}>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={onClick}
+      >
         <Trash2 /> {label}
       </Button>
     </div>
@@ -421,10 +566,36 @@ export function Chip({
       onClick={onClick}
       className={cn(
         "h-6 rounded-full border px-2.5 text-xs transition-colors duration-150 disabled:cursor-default disabled:opacity-70",
-        on ? "border-primary/40 bg-primary/10 text-primary" : "text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+        on
+          ? "border-primary/40 bg-primary/10 text-primary"
+          : "text-muted-foreground hover:border-foreground/20 hover:text-foreground",
       )}
     >
       {label}
     </button>
+  );
+}
+
+
+/** A group header inside a section's list ("MVP · 4", "orders · 5"). */
+export function GroupHeader({
+  label,
+  count,
+  mono,
+}: {
+  label: string;
+  count: number;
+  mono?: boolean;
+}) {
+  return (
+    <li
+      role="presentation"
+      className="flex h-7 items-center gap-1.5 bg-muted/40 px-3 text-[11px] font-medium tracking-wide text-muted-foreground"
+    >
+      <span className={cn(mono ? "font-mono normal-case" : "uppercase")}>
+        {label}
+      </span>
+      <span className="tabular-nums">{count}</span>
+    </li>
   );
 }

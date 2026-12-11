@@ -2,6 +2,7 @@ import type { ModuleId } from "@/core/modules/common";
 import type { OpWarning } from "@/core/ops/issues";
 import type { SpecOp } from "@/core/ops/spec";
 import type { Dialect, Schema } from "@/core/schema/types";
+import type { ModuleStatus } from "@/core/spec/progress";
 import type { SpecExtras } from "@/core/spec/types";
 import type { ChatMessage } from "./chat-history";
 import type { Positions } from "./graph";
@@ -45,6 +46,9 @@ export interface ProjectSummary {
   currentVersion: number;
   createdAt: number;
   updatedAt: number;
+  health: number;
+  modules: ModuleStatus[];
+  pitch: string;
 }
 
 export type VersionDTO = Version & { parent: number | null };

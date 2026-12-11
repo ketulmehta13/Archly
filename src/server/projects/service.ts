@@ -3,7 +3,9 @@ import type { ModuleId } from "@/core/modules/common";
 import type { OpWarning } from "@/core/ops/issues";
 import { applySpecOps, batchModule } from "@/core/ops/spec";
 import type { SpecOp } from "@/core/ops/spec";
+import { specHealth } from "@/core/spec/consistency";
 import { migrateExtras } from "@/core/spec/migrate";
+import type { ModuleStatus } from "@/core/spec/progress";
 import { emptyExtras, joinSpec, splitSpec } from "@/core/spec/types";
 import type { Spec, SpecExtras } from "@/core/spec/types";
 import { validateSchema } from "@/core/schema/validate";
@@ -28,7 +30,11 @@ import type {
   WorkspaceRole,
 } from "@/server/db/types";
 import { HttpError } from "@/server/http";
-import { can, projectAccess, requireWorkspace } from "@/server/workspaces/service";
+import {
+  can,
+  projectAccess,
+  requireWorkspace,
+} from "@/server/workspaces/service";
 
 /**
  * Project business logic. Every function takes the acting user and resolves
@@ -45,7 +51,8 @@ import { can, projectAccess, requireWorkspace } from "@/server/workspaces/servic
  * update filter, so two concurrent writers can't silently overwrite each other.
  */
 
-export const newId = (prefix: string) => `${prefix}_${randomBytes(12).toString("base64url")}`;
+export const newId = (prefix: string) =>
+  `${prefix}_${randomBytes(12).toString("base64url")}`;
 
 export interface ProjectDTO {
   id: string;
@@ -75,6 +82,11 @@ export interface ProjectSummary {
   currentVersion: number;
   createdAt: number;
   updatedAt: number;
+  /** Blueprint health, 0–100 (see `specHealth`). */
+  health: number;
+  /** Status of each module, in stepper order. */
+  modules: ModuleStatus[];
+  pitch: string;
 }
 
 export interface VersionDTO {
@@ -90,12 +102,17 @@ export interface VersionDTO {
 }
 
 /** Spec sections stored beside the schema, migrated for records saved before modules existed. */
-export const extrasOf = (r: { spec?: SpecExtras }): SpecExtras => (r.spec ? migrateExtras(r.spec).value : emptyExtras());
+export const extrasOf = (r: { spec?: SpecExtras }): SpecExtras =>
+  r.spec ? migrateExtras(r.spec).value : emptyExtras();
 
 /** The project's full spec (working copy). */
-export const projectSpec = (p: ProjectRecord): Spec => joinSpec(p.currentSchema, extrasOf(p));
+export const projectSpec = (p: ProjectRecord): Spec =>
+  joinSpec(p.currentSchema, extrasOf(p));
 
-export const toProjectDTO = (p: ProjectRecord, role: WorkspaceRole = "owner"): ProjectDTO => ({
+export const toProjectDTO = (
+  p: ProjectRecord,
+  role: WorkspaceRole = "owner",
+): ProjectDTO => ({
   id: p.id,
   name: p.name,
   dialect: p.dialect,
@@ -112,16 +129,23 @@ export const toProjectDTO = (p: ProjectRecord, role: WorkspaceRole = "owner"): P
   updatedAt: p.updatedAt,
 });
 
-const toSummary = (p: ProjectRecord): ProjectSummary => ({
-  id: p.id,
-  name: p.name,
-  dialect: p.dialect,
-  tables: p.currentSchema.tables.length,
-  relations: p.currentSchema.relations.length,
-  currentVersion: p.currentVersion,
-  createdAt: p.createdAt,
-  updatedAt: p.updatedAt,
-});
+const toSummary = (p: ProjectRecord): ProjectSummary => {
+  const spec = projectSpec(p);
+  const health = specHealth(spec);
+  return {
+    id: p.id,
+    name: p.name,
+    dialect: p.dialect,
+    tables: p.currentSchema.tables.length,
+    relations: p.currentSchema.relations.length,
+    currentVersion: p.currentVersion,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+    health: health.score,
+    modules: health.modules.map((m) => m.status),
+    pitch: spec.requirements.pitch,
+  };
+};
 
 export const toVersionDTO = (v: VersionRecord): VersionDTO => ({
   n: v.n,
@@ -147,18 +171,28 @@ export const toMessageDTO = (m: ChatMessageRecord): ChatMessage => ({
 });
 
 export const MAX_PROJECTS_PER_WORKSPACE = 200;
-const CONFLICT = "This project was changed elsewhere (another tab or device). Reload to get the latest version.";
+const CONFLICT =
+  "This project was changed elsewhere (another tab or device). Reload to get the latest version.";
 
 export function assertValidSchema(schema: Schema) {
   const issues = validateSchema(schema);
   if (issues.length)
-    throw new HttpError(400, `The schema is invalid: ${issues[0]!.message}`, issues.slice(0, 10).map((i) => i.message));
+    throw new HttpError(
+      400,
+      `The schema is invalid: ${issues[0]!.message}`,
+      issues.slice(0, 10).map((i) => i.message),
+    );
 }
 
-const cleanName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 80) || "Untitled schema";
+const cleanName = (name: string) =>
+  name.trim().replace(/\s+/g, " ").slice(0, 80) || "Untitled schema";
 
 /** The project, if the user may change it (editor or owner of its workspace); otherwise 404 / 403. */
-export async function ownedProject(db: Db, userId: string, id: string): Promise<ProjectRecord> {
+export async function ownedProject(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<ProjectRecord> {
   return (await projectAccess(db, userId, id, "edit")).project;
 }
 
@@ -177,7 +211,11 @@ function checkRevision(project: ProjectRecord, expected: number | undefined) {
 }
 
 /** Writes `patch` only if nobody else wrote since `project` was read. */
-async function write(db: Db, project: ProjectRecord, patch: Partial<ProjectRecord>): Promise<ProjectRecord> {
+async function write(
+  db: Db,
+  project: ProjectRecord,
+  patch: Partial<ProjectRecord>,
+): Promise<ProjectRecord> {
   const next = await db.projects.update(
     { id: project.id, ownerId: project.ownerId, revision: project.revision },
     { ...patch, revision: project.revision + 1, updatedAt: Date.now() },
@@ -242,8 +280,14 @@ export async function createProject(
   },
 ): Promise<ProjectRecord> {
   await requireWorkspace(db, user.id, input.workspaceId, "edit");
-  if ((await db.projects.count({ workspaceId: input.workspaceId })) >= MAX_PROJECTS_PER_WORKSPACE)
-    throw new HttpError(403, `A workspace can have at most ${MAX_PROJECTS_PER_WORKSPACE} projects.`);
+  if (
+    (await db.projects.count({ workspaceId: input.workspaceId })) >=
+    MAX_PROJECTS_PER_WORKSPACE
+  )
+    throw new HttpError(
+      403,
+      `A workspace can have at most ${MAX_PROJECTS_PER_WORKSPACE} projects.`,
+    );
   const schema = input.schema ?? emptySchema(input.dialect ?? "postgres");
   assertValidSchema(schema);
   const spec = input.spec ?? emptyExtras();
@@ -281,11 +325,18 @@ export async function createProject(
   return project;
 }
 
-export async function listProjects(db: Db, userId: string, workspaceId: string): Promise<ProjectSummary[]> {
+export async function listProjects(
+  db: Db,
+  userId: string,
+  workspaceId: string,
+): Promise<ProjectSummary[]> {
   await requireWorkspace(db, userId, workspaceId, "view");
   const rows = await db.projects.find(
     { workspaceId },
-    { sort: { field: "updatedAt", dir: -1 }, limit: MAX_PROJECTS_PER_WORKSPACE },
+    {
+      sort: { field: "updatedAt", dir: -1 },
+      limit: MAX_PROJECTS_PER_WORKSPACE,
+    },
   );
   return rows.map(toSummary);
 }
@@ -295,7 +346,13 @@ export async function updateProject(
   db: Db,
   userId: string,
   id: string,
-  patch: { name?: string; schema?: Schema; spec?: SpecExtras; positions?: Positions; revision?: number },
+  patch: {
+    name?: string;
+    schema?: Schema;
+    spec?: SpecExtras;
+    positions?: Positions;
+    revision?: number;
+  },
 ): Promise<ProjectRecord> {
   const project = await ownedProject(db, userId, id);
   checkRevision(project, patch.revision);
@@ -318,11 +375,18 @@ export async function updateProject(
   return write(db, project, next);
 }
 
-export async function deleteProject(db: Db, userId: string, id: string): Promise<void> {
+export async function deleteProject(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<void> {
   const { project, role } = await projectAccess(db, userId, id, "edit");
   // Editors may delete their own projects; anything else needs the workspace owner.
   if (project.ownerId !== userId && !can(role, "manage"))
-    throw new HttpError(403, "Only the workspace owner or the project's creator can delete it.");
+    throw new HttpError(
+      403,
+      "Only the workspace owner or the project's creator can delete it.",
+    );
   await db.projects.deleteMany({ id: project.id });
   await Promise.all([
     db.versions.deleteMany({ projectId: project.id }),
@@ -332,7 +396,11 @@ export async function deleteProject(db: Db, userId: string, id: string): Promise
   ]);
 }
 
-export async function duplicateProject(db: Db, user: UserRecord, id: string): Promise<ProjectRecord> {
+export async function duplicateProject(
+  db: Db,
+  user: UserRecord,
+  id: string,
+): Promise<ProjectRecord> {
   const source = await ownedProject(db, user.id, id);
   return createProject(db, user, {
     name: `${source.name} (copy)`.slice(0, 80),
@@ -359,8 +427,17 @@ export async function commitChange(
   user: UserRecord,
   id: string,
   change: ChangeInput,
-  meta: { label: string; source: VersionSource; revision?: number; messageId?: string },
-): Promise<{ project: ProjectRecord; version: VersionRecord | null; warnings: OpWarning[] }> {
+  meta: {
+    label: string;
+    source: VersionSource;
+    revision?: number;
+    messageId?: string;
+  },
+): Promise<{
+  project: ProjectRecord;
+  version: VersionRecord | null;
+  warnings: OpWarning[];
+}> {
   const project = await ownedProject(db, user.id, id);
   checkRevision(project, meta.revision);
 
@@ -370,7 +447,8 @@ export async function commitChange(
   let ops: SpecOp[] = [];
   let module: ModuleId | "mixed" | null = null;
   if (change.kind === "ops") {
-    if (change.ops.length === 0) throw new HttpError(400, "No changes to apply.");
+    if (change.ops.length === 0)
+      throw new HttpError(400, "No changes to apply.");
     const r = applySpecOps(joinSpec(schema, extras), change.ops);
     if (!r.ok)
       throw new HttpError(
@@ -392,8 +470,16 @@ export async function commitChange(
     module = "mixed";
   }
 
-  const base = await db.versions.findOne({ projectId: project.id, n: project.currentVersion });
-  if (change.kind === "checkpoint" && base && deepEqual(base.schema, schema) && deepEqual(extrasOf(base), extras))
+  const base = await db.versions.findOne({
+    projectId: project.id,
+    n: project.currentVersion,
+  });
+  if (
+    change.kind === "checkpoint" &&
+    base &&
+    deepEqual(base.schema, schema) &&
+    deepEqual(extrasOf(base), extras)
+  )
     return { project, version: null, warnings };
 
   const result = await addVersion(db, project, user, {
@@ -406,9 +492,15 @@ export async function commitChange(
     module,
   });
   if (meta.messageId) {
-    const msg = await db.messages.findOne({ id: meta.messageId, projectId: project.id });
+    const msg = await db.messages.findOne({
+      id: meta.messageId,
+      projectId: project.id,
+    });
     if (msg?.draft)
-      await db.messages.update({ id: msg.id, projectId: project.id }, { draft: { ...msg.draft, status: "applied" } });
+      await db.messages.update(
+        { id: msg.id, projectId: project.id },
+        { draft: { ...msg.draft, status: "applied" } },
+      );
   }
   return { ...result, warnings };
 }
@@ -438,14 +530,33 @@ export async function restoreVersion(
  * moves back to the parent of the current version. Redo walks forward again
  * until a new change is made.
  */
-export async function undo(db: Db, userId: string, id: string, revision?: number): Promise<ProjectRecord> {
+export async function undo(
+  db: Db,
+  userId: string,
+  id: string,
+  revision?: number,
+): Promise<ProjectRecord> {
   const project = await ownedProject(db, userId, id);
   checkRevision(project, revision);
-  const current = await db.versions.findOne({ projectId: project.id, n: project.currentVersion });
-  if (current && (!deepEqual(current.schema, project.currentSchema) || !deepEqual(extrasOf(current), extrasOf(project))))
-    return write(db, project, { currentSchema: current.schema, spec: extrasOf(current), dialect: current.schema.dialect });
+  const current = await db.versions.findOne({
+    projectId: project.id,
+    n: project.currentVersion,
+  });
+  if (
+    current &&
+    (!deepEqual(current.schema, project.currentSchema) ||
+      !deepEqual(extrasOf(current), extrasOf(project)))
+  )
+    return write(db, project, {
+      currentSchema: current.schema,
+      spec: extrasOf(current),
+      dialect: current.schema.dialect,
+    });
   if (current?.parent == null) throw new HttpError(409, "Nothing to undo.");
-  const parent = await db.versions.findOne({ projectId: project.id, n: current.parent });
+  const parent = await db.versions.findOne({
+    projectId: project.id,
+    n: current.parent,
+  });
   if (!parent) throw new HttpError(409, "Nothing to undo.");
   return write(db, project, {
     currentSchema: parent.schema,
@@ -456,11 +567,19 @@ export async function undo(db: Db, userId: string, id: string, revision?: number
   });
 }
 
-export async function redo(db: Db, userId: string, id: string, revision?: number): Promise<ProjectRecord> {
+export async function redo(
+  db: Db,
+  userId: string,
+  id: string,
+  revision?: number,
+): Promise<ProjectRecord> {
   const project = await ownedProject(db, userId, id);
   checkRevision(project, revision);
   const n = project.redo.at(-1);
-  const v = n === undefined ? null : await db.versions.findOne({ projectId: project.id, n });
+  const v =
+    n === undefined
+      ? null
+      : await db.versions.findOne({ projectId: project.id, n });
   if (!v) throw new HttpError(409, "Nothing to redo.");
   return write(db, project, {
     currentSchema: v.schema,
@@ -471,27 +590,51 @@ export async function redo(db: Db, userId: string, id: string, revision?: number
   });
 }
 
-export async function listVersions(db: Db, userId: string, id: string, limit = 100): Promise<VersionRecord[]> {
+export async function listVersions(
+  db: Db,
+  userId: string,
+  id: string,
+  limit = 100,
+): Promise<VersionRecord[]> {
   const { project } = await viewableProject(db, userId, id);
-  const rows = await db.versions.find({ projectId: project.id }, { sort: { field: "n", dir: -1 }, limit });
+  const rows = await db.versions.find(
+    { projectId: project.id },
+    { sort: { field: "n", dir: -1 }, limit },
+  );
   return rows.reverse();
 }
 
 /** A version's schema, or the working copy for "current". */
-export async function schemaAt(db: Db, project: ProjectRecord, ref: number | "current"): Promise<Schema> {
+export async function schemaAt(
+  db: Db,
+  project: ProjectRecord,
+  ref: number | "current",
+): Promise<Schema> {
   if (ref === "current") return project.currentSchema;
   const v = await db.versions.findOne({ projectId: project.id, n: ref });
   if (!v) throw new HttpError(404, `Version ${ref} not found.`);
   return v.schema;
 }
 
-export async function listMessages(db: Db, userId: string, id: string, limit = 100): Promise<ChatMessageRecord[]> {
+export async function listMessages(
+  db: Db,
+  userId: string,
+  id: string,
+  limit = 100,
+): Promise<ChatMessageRecord[]> {
   const { project } = await viewableProject(db, userId, id);
-  const rows = await db.messages.find({ projectId: project.id }, { sort: { field: "createdAt", dir: -1 }, limit });
+  const rows = await db.messages.find(
+    { projectId: project.id },
+    { sort: { field: "createdAt", dir: -1 }, limit },
+  );
   return rows.reverse();
 }
 
-export async function clearMessages(db: Db, userId: string, id: string): Promise<void> {
+export async function clearMessages(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<void> {
   const project = await ownedProject(db, userId, id);
   await db.messages.deleteMany({ projectId: project.id });
 }
@@ -506,7 +649,12 @@ export async function setMessageStatus(
   const project = await ownedProject(db, userId, id);
   const m = await db.messages.findOne({ id: messageId, projectId: project.id });
   if (!m?.draft) throw new HttpError(404, "Draft not found.");
-  return (await db.messages.update({ id: m.id, projectId: project.id }, { draft: { ...m.draft, status } })) ?? m;
+  return (
+    (await db.messages.update(
+      { id: m.id, projectId: project.id },
+      { draft: { ...m.draft, status } },
+    )) ?? m
+  );
 }
 
 /**
@@ -525,13 +673,18 @@ export async function draftForProject(
   module: ModuleId = "database",
 ): Promise<{ user: ChatMessage; assistant: ChatMessage }> {
   const project = await ownedProject(db, user.id, id);
-  if (!hasModuleAgent(module)) throw new HttpError(400, `The ${module} module has no AI agent.`);
+  if (!hasModuleAgent(module))
+    throw new HttpError(400, `The ${module} module has no AI agent.`);
   if (focus && !project.currentSchema.tables.some((t) => t.name === focus))
     throw new HttpError(400, `Table '${focus}' is not in the schema.`);
   // Each module has its own conversation; old messages without a module are database chat.
-  const sameModule = (m: ChatMessageRecord) => (m.module ?? "database") === module;
+  const sameModule = (m: ChatMessageRecord) =>
+    (m.module ?? "database") === module;
   const recent = (
-    await db.messages.find({ projectId: project.id }, { sort: { field: "createdAt", dir: -1 }, limit: 60 })
+    await db.messages.find(
+      { projectId: project.id },
+      { sort: { field: "createdAt", dir: -1 }, limit: 60 },
+    )
   )
     .filter(sameModule)
     .slice(0, 30);
@@ -540,8 +693,22 @@ export async function draftForProject(
 
   const result =
     module === "database"
-      ? await draftWithRetry({ provider, schema: project.currentSchema, request: message, history, focus, signal })
-      : await draftModule({ provider, module, spec: projectSpec(project), request: message, history, signal });
+      ? await draftWithRetry({
+          provider,
+          schema: project.currentSchema,
+          request: message,
+          history,
+          focus,
+          signal,
+        })
+      : await draftModule({
+          provider,
+          module,
+          spec: projectSpec(project),
+          request: message,
+          history,
+          signal,
+        });
 
   const now = Date.now();
   const userMsg: ChatMessageRecord = {
@@ -567,22 +734,37 @@ export async function draftForProject(
       errors: result.errors,
     };
   else if (result.ops.length)
-    assistant.draft = { ops: result.ops, warnings: result.warnings, status: "pending", attempts: result.attempts.length };
+    assistant.draft = {
+      ops: result.ops,
+      warnings: result.warnings,
+      status: "pending",
+      attempts: result.attempts.length,
+    };
 
   if (assistant.draft)
     for (const m of recent)
       if (m.draft?.status === "pending")
-        await db.messages.update({ id: m.id, projectId: project.id }, { draft: { ...m.draft, status: "superseded" } });
+        await db.messages.update(
+          { id: m.id, projectId: project.id },
+          { draft: { ...m.draft, status: "superseded" } },
+        );
   await db.messages.insert(userMsg);
   await db.messages.insert(assistant);
   return { user: toMessageDTO(userMsg), assistant: toMessageDTO(assistant) };
 }
 
 /** Label for applying a stored draft: "AI: <the request that produced it>". */
-export async function labelForDraft(db: Db, projectId: string, messageId: string | undefined): Promise<string> {
+export async function labelForDraft(
+  db: Db,
+  projectId: string,
+  messageId: string | undefined,
+): Promise<string> {
   if (!messageId) return draftLabel(undefined);
   const msg = await db.messages.findOne({ id: messageId, projectId });
   if (!msg) return draftLabel(undefined);
-  const before = await db.messages.find({ projectId, role: "user" }, { sort: { field: "createdAt", dir: -1 }, limit: 50 });
+  const before = await db.messages.find(
+    { projectId, role: "user" },
+    { sort: { field: "createdAt", dir: -1 }, limit: 50 },
+  );
   return draftLabel(before.find((m) => m.createdAt <= msg.createdAt)?.content);
 }

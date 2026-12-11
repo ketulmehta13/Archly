@@ -87,7 +87,7 @@ function MiniTable({ schema, table, added }: { schema: Schema; table: Table; add
 
 function Panel({ step, title, children }: { step: number; title: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-xl border bg-card/80 p-4 shadow-sm backdrop-blur">
+    <div className="flex min-w-0 flex-col surface p-4">
       <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
           {step}

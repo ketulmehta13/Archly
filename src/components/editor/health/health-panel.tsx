@@ -8,31 +8,12 @@ import { useChat } from "@/stores/chat";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { IssueCard } from "../issues/issues-panel";
-import { scoreTone, useHealth } from "./use-health";
+import { ScoreRing, scoreTone } from "@/components/ui/score-ring";
+import { useHealth } from "./use-health";
+
+export { ScoreRing };
 
 /** A circular 0–100 gauge. */
-export function ScoreRing({ score, size = 20, stroke = 2.5, className }: { score: number; size?: number; stroke?: number; className?: string }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={cn("-rotate-90", scoreTone(score), className)} aria-hidden>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity={0.15} strokeWidth={stroke} />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={c * (1 - Math.max(0, Math.min(100, score)) / 100)}
-        className="transition-[stroke-dashoffset] duration-300"
-      />
-    </svg>
-  );
-}
-
 /** Top-bar pill: the health score; opens the Health panel. */
 export function HealthPill() {
   const health = useHealth();

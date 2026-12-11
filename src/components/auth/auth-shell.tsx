@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export function AuthShell({ children, actions, center = true }: { children: ReactNode; actions?: ReactNode; center?: boolean }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center justify-between gap-3 border-b px-6 py-3">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/60 bg-background/70 px-6 backdrop-blur-md">
         <Link href="/" aria-label="Archly home">
           <Logo />
         </Link>

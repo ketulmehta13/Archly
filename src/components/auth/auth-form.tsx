@@ -75,7 +75,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
       >
         <ArrowLeft className="size-4" aria-hidden /> Back to home
       </Link>
-      <form onSubmit={(e) => void submit(e)} className="w-full rounded-xl border bg-card p-6 shadow-sm">
+      <form onSubmit={(e) => void submit(e)} className="surface w-full p-6">
         <h1 className="text-xl font-semibold tracking-tight">{copy.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Your projects, versions and AI chats are saved to your account.
