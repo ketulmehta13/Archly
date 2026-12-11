@@ -1,6 +1,6 @@
 "use client";
 
-import { Dices, Download, GitPullRequest, LayoutTemplate, Upload } from "lucide-react";
+import { Dices, GitPullRequest, LayoutTemplate, MoreHorizontal, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,10 @@ import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 
 const item =
-  "flex cursor-default items-center justify-between gap-6 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground";
+  "flex h-8 cursor-default items-center justify-between gap-6 rounded-md px-2 text-[13px] outline-none select-none data-[highlighted]:bg-muted";
 
-/** Import / export menu in the top bar. */
-export function ExportMenu() {
+/** The database "…" menu in the canvas toolbar: downloads, seed data, GitHub PR, import and templates. */
+export function DatabaseMenu() {
   const setImportOpen = useUi((s) => s.setImportOpen);
   const openTemplates = useUi((s) => s.openTemplates);
   const setSeedOpen = useUi((s) => s.setSeedOpen);
@@ -51,15 +51,15 @@ export function ExportMenu() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button variant="outline" size="sm" className="h-8">
-          <Download /> Export
+        <Button variant="ghost" size="icon" aria-label="Database actions" title="Import, templates, downloads" className="text-muted-foreground hover:text-foreground">
+          <MoreHorizontal />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align="end"
           sideOffset={6}
-          className="z-50 min-w-52 rounded-lg border bg-card p-1 text-card-foreground shadow-lg"
+          className="animate-fade z-50 min-w-56 rounded-lg border bg-card p-1 text-card-foreground shadow-float"
         >
           <DropdownMenu.Label className="px-2 py-1 text-[11px] font-medium text-muted-foreground uppercase">
             Download

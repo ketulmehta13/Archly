@@ -8,7 +8,7 @@
  * nothing else, so they always mean the same thing.
  */
 :root {
-  --background: #ffffff;
+  --background: #f8f9fb;
   --foreground: #0f172a;
   --card: #ffffff;
   --card-foreground: #0f172a;
@@ -28,8 +28,20 @@
   --removed: #dc2626;
   --modified: #d97706;
 
-  --canvas: #f6f7fb;
-  --canvas-dot: #d5d9e4;
+  --canvas: #f8f9fb;
+  --canvas-dot: #d3d8e3;
+
+  /* Raised surfaces over the dot grid. */
+  --surface: rgb(255 255 255 / 0.86);
+  --shadow-surface: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.05);
+  --shadow-float: 0 12px 32px -8px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.06);
+
+  /* HTTP methods: used only on method badges. */
+  --method-get: #15803d;
+  --method-post: #2563eb;
+  --method-put: #7c3aed;
+  --method-patch: #b45309;
+  --method-delete: #dc2626;
   --edge: #8b93a7;
   --edge-active: #4353ff;
   --node-header: #f8f9fd;
@@ -37,7 +49,7 @@
 }
 
 .dark {
-  --background: #0b0d12;
+  --background: #0a0c10;
   --foreground: #e6e8ee;
   --card: #12151c;
   --card-foreground: #e6e8ee;
@@ -57,8 +69,18 @@
   --removed: #f05252;
   --modified: #f59e0b;
 
-  --canvas: #0e1117;
-  --canvas-dot: #242a38;
+  --canvas: #0a0c10;
+  --canvas-dot: #1b202b;
+
+  --surface: rgb(18 21 28 / 0.8);
+  --shadow-surface: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-float: 0 16px 40px -10px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  --method-get: #4ade80;
+  --method-post: #60a5fa;
+  --method-put: #a78bfa;
+  --method-patch: #fbbf24;
+  --method-delete: #f87171;
   --edge: #5b6378;
   --edge-active: #7b88ff;
   --node-header: #171b24;
@@ -87,6 +109,14 @@
   --color-canvas: var(--canvas);
   --color-node-header: var(--node-header);
   --color-enum: var(--enum);
+  --color-surface: var(--surface);
+  --color-method-get: var(--method-get);
+  --color-method-post: var(--method-post);
+  --color-method-put: var(--method-put);
+  --color-method-patch: var(--method-patch);
+  --color-method-delete: var(--method-delete);
+  --shadow-surface: var(--shadow-surface);
+  --shadow-float: var(--shadow-float);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -102,9 +132,16 @@
   html.dark {
     color-scheme: dark;
   }
+  /* The dot grid from the landing page, behind every page. */
   body {
-    background: var(--background);
+    background-color: var(--background);
+    background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+    background-size: 20px 20px;
+    background-attachment: fixed;
     color: var(--foreground);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
@@ -113,9 +150,64 @@
   }
 }
 
+/* A raised card or panel over the dot grid: hairline border, soft shadow, translucent with blur. */
+@utility surface {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-surface);
+  backdrop-filter: blur(12px);
+}
+/* Floating chrome (command bar, review bar, toolbars, drawers). */
+@utility surface-float {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes archly-in-right {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+@keyframes archly-in-up {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+@keyframes archly-fade {
+  from {
+    opacity: 0;
+  }
+}
+@utility animate-in-right {
+  animation: archly-in-right 180ms ease-out;
+}
+@utility animate-in-up {
+  animation: archly-in-up 160ms ease-out;
+}
+@utility animate-fade {
+  animation: archly-fade 150ms ease-out;
+}
+
 /* --- React Flow theming ------------------------------------------------- */
 .react-flow {
-  --xy-background-color: var(--canvas);
+  --xy-background-color: var(--background);
   --xy-edge-stroke: var(--edge);
   --xy-edge-stroke-selected: var(--edge-active);
   --xy-minimap-background-color: var(--card);

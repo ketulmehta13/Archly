@@ -141,6 +141,19 @@ were added, and existing hashes verify.
 - Tests: `tests/unit/server/auth.test.ts` (legacy user with a fixed pre-rename hash signs in, legacy cookie, sign-out,
   reset flow, single use, expiry).
 
+## Premium design pass, shell (after the hotfix)
+- Global: dot grid on every page (`body`, fixed, 20px, fainter in dark), `surface` / `surface-float` utilities (hairline border, soft shadow, translucent + blur), method colour tokens (GET green, POST blue, PATCH amber, DELETE red), tabular numbers, 150–200ms motion with a reduced-motion override.
+- Shared pieces: `Drawer` (right sheet), `Menu` ("…" dropdown), `Popover` in `components/ui/overlays.tsx`; `DocPage`, `ModuleEmpty`, `ExpandRow` (row → detail drawer, hover duplicate / delete) in `modules/doc-parts.tsx`.
+- Editor: one 48px top bar (logo, `Workspace / Project` breadcrumb with inline rename, segmented pill stepper with status dots and issue counts, save status, Health pill, Share, Export, account menu, theme). The Database dialect moved into a canvas toolbar settings popover; the import/export menu became the canvas "…" menu. The right inspector starts collapsed.
+- AI: the left chat panel and the ✨ buttons are gone. A floating bottom-centre "Ask Archly…" pill (Ctrl/⌘ K) opens a right drawer with a context chip, live progress steps (Reading spec → Drafting → Validating → Ready), 3-line reply summaries and suggestion chips only when empty. The review bar sits above the pill: "N changes · Review each · Reject · Accept all".
+
+## Phase 6: consistency engine, health score, Export
+- `src/core/spec/consistency.ts`: database lint as issues plus cross-module rules (feature with no table / endpoint / page, role with no access), `checkSpec`, `specHealth` (per module 40% completion + 60% quality, penalties error 12 / warning 4 / info 1), grades.
+- Health: pill in the top bar, Health tab in the inspector (score ring, module bars, this-module / all scope, fixes, AI fix, "Open module").
+- Export step (`components/editor/export/export-view.tsx`): spec document (Markdown, PDF via print), starter project .zip (Next.js app router pages, API route handlers over an in-memory store, theme CSS, Prisma, SQL, OpenAPI, blueprint, README), OpenAPI JSON / YAML, SQL / Prisma, theme CSS / Tailwind / tokens, GitHub issues as JSON / CSV or created on a repo (`POST /api/projects/[id]/github/issues`, rate limited, max 50).
+- The starter was checked by generating it from the SaaS and Booking templates and running `next build` on each: both build and type-check.
+- Tests: `tests/unit/spec/consistency.test.ts`, `tests/unit/export/export.test.ts`. 42 files, 530 tests pass.
+
 ## Git rule (from Phase 4 on)
 - Work directly on `main` (the `archly` branch was merged into it). Commit after each phase and push to `main` only after lint, typecheck, unit tests and build pass locally, because every push deploys to Vercel.
 - The e2e job in `.github/workflows/ci.yml` is disabled (`if: false`, "re-enable after manual testing"). The lint/typecheck/test/build job still runs.
@@ -157,3 +170,5 @@ At the user's request, Playwright e2e tests are no longer run or edited during t
 - Add: Frontend journey (Generate pages dialog, page row edit, menu reorder, sitemap link by drag and delete).
 - Re-enable the e2e job in `.github/workflows/ci.yml` (remove `if: false`).
 - Add: collapsible chat journey (Ctrl/⌘ K, Esc, focus return, remembered state, overlay drawer below 1280px, badge + draft bar with the chat closed, Ask AI bar).
+- Update for the premium shell: the chat toggle is now the bottom "Ask Archly" pill (id `ai-command-bar`), ChatDock / Ask AI bar were removed, the module stepper is a pill group, the side panel starts collapsed and "Issues" became the "Health" tab; the dialect select and the import/export menu moved into the canvas toolbar.
+- Add: Export journey (download each file, starter zip contents) and the Health pill / panel.

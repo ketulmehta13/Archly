@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, Check, Eye, X } from "lucide-react";
+import { useUi } from "@/stores/ui";
 import { summarizeDiff } from "@/core/ops/changes";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/fields";
@@ -8,7 +9,7 @@ import type { ReviewPreview } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { useChat } from "@/stores/chat";
 
-/** Floating banner over the canvas while an AI draft is being reviewed. */
+/** Sticky bar at the bottom of the canvas while an AI draft is highlighted on it. */
 export function ReviewBar({
   messageId,
   preview,
@@ -23,17 +24,18 @@ export function ReviewBar({
   const apply = useChat((s) => s.apply);
   const discard = useChat((s) => s.discard);
   const exitReview = useChat((s) => s.exitReview);
+  const chatOpen = useUi((s) => s.chatOpen);
   const summary = preview.ok ? summarizeDiff(preview.before, preview.after, preview.changes) : null;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-4">
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
       <div
         role="region"
         aria-label="Draft review"
-        className="pointer-events-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card/95 px-3 py-2 shadow-lg backdrop-blur"
+        className="surface-float animate-in-up pointer-events-auto flex w-[min(720px,100%)] flex-wrap items-center gap-x-3 gap-y-2 py-1.5 pr-1.5 pl-3"
       >
-        <span className="flex items-center gap-1.5 text-sm font-medium">
-          <Eye className="size-4 text-primary" aria-hidden /> Reviewing AI draft
+        <span className="flex items-center gap-1.5 text-[13px] font-medium">
+          <Eye className="size-4 text-primary" aria-hidden /> {total} change{total === 1 ? "" : "s"}
         </span>
 
         {summary ? (
@@ -62,15 +64,20 @@ export function ReviewBar({
           )
         )}
 
-        <span className="ml-auto flex items-center gap-1.5">
-          <Button size="sm" disabled={!preview.ok || selected === 0} onClick={() => void apply(messageId)}>
-            <Check /> Apply {selected === total ? "all" : `${selected} of ${total}`}
+        <span className="ml-auto flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="h-8" onClick={exitReview} title="Hide the highlights and keep the draft">
+            Hide <Kbd>Esc</Kbd>
           </Button>
-          <Button size="sm" variant="outline" onClick={() => discard(messageId)}>
-            <X /> Discard
+          {!chatOpen && (
+            <Button size="sm" variant="ghost" className="h-8" onClick={() => useUi.getState().openChat()}>
+              Review each
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" className="h-8 text-muted-foreground hover:text-destructive" onClick={() => discard(messageId)}>
+            <X /> Reject
           </Button>
-          <Button size="sm" variant="ghost" onClick={exitReview} title="Close the preview and keep the draft">
-            Close <Kbd>Esc</Kbd>
+          <Button size="sm" className="h-8" disabled={!preview.ok || selected === 0} onClick={() => void apply(messageId)}>
+            <Check /> {selected === total ? (total === 1 ? "Accept" : "Accept all") : `Accept ${selected} of ${total}`}
           </Button>
         </span>
       </div>

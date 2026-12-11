@@ -13,6 +13,8 @@ import {
 } from "@xyflow/react";
 import type { Connection, EdgeTypes, IsValidConnection, NodeTypes } from "@xyflow/react";
 import { LayoutTemplate, Table2 } from "lucide-react";
+import { Kbd } from "@/components/ui/fields";
+import { CanvasToolbar } from "./canvas-toolbar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { connectColumnsOps, newTableOp } from "@/core/ops/builders";
 import { buildEdges, buildNodes, columnIdFromHandle } from "@/lib/graph";
@@ -155,6 +157,7 @@ export function SchemaCanvas() {
   return (
     <div className="relative h-full w-full">
       <EdgeMarkers />
+      <CanvasToolbar />
       {reviewing && reviewDraft && preview && (
         <ReviewBar
           messageId={reviewing}
@@ -170,9 +173,11 @@ export function SchemaCanvas() {
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onNodeDragStop={onNodeDragStop}
-        onNodeClick={(_, n) =>
-          select(n.type === "enum" ? { kind: "enum", id: n.id } : { kind: "table", id: n.id })
-        }
+        onNodeClick={(_, n) => {
+          select(n.type === "enum" ? { kind: "enum", id: n.id } : { kind: "table", id: n.id });
+          // The inspector starts collapsed: selecting something to edit opens it.
+          useUi.getState().setRightTab("inspect");
+        }}
         onPaneClick={() => select(null)}
         onConnect={onConnect}
         onConnectStart={() => setConnecting(true)}
@@ -191,26 +196,43 @@ export function SchemaCanvas() {
         className={connecting ? "dd-connecting" : undefined}
         aria-label="Schema diagram"
       >
-        <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--canvas-dot)" />
-        <Controls showInteractive={false} position="bottom-left" />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--canvas-dot)" />
+        <Controls showInteractive={false} position="bottom-left" className="!overflow-hidden !rounded-lg !border !shadow-surface" />
         <MiniMap
           position="bottom-right"
           pannable
           zoomable
           nodeClassName={(n) => (n.type === "enum" ? "dd-mini-enum" : "dd-mini-table")}
-          className="!rounded-md !border"
+          className="!overflow-hidden !rounded-lg !border !shadow-surface"
           ariaLabel="Diagram overview"
         />
       </ReactFlow>
 
       {empty && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="pointer-events-auto max-w-sm rounded-xl border bg-card p-6 text-center shadow-sm">
-            <Table2 className="mx-auto size-8 text-primary" aria-hidden />
-            <h2 className="mt-3 font-semibold">Your schema is empty</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Start from a template, describe what you need in the AI chat, or add your first table.
-            </p>
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
+          <div className="pointer-events-auto flex max-w-md flex-col items-center text-center">
+            {/* A faded preview of a filled diagram. */}
+            <div aria-hidden className="relative mb-6 h-28 w-80 select-none">
+              {[
+                ["left-0 top-2", "w-28"],
+                ["right-0 top-0", "w-24"],
+                ["left-28 top-16", "w-28"],
+              ].map(([pos, w]) => (
+                <div key={pos} className={`absolute ${pos} ${w} overflow-hidden rounded-lg border bg-card/70 opacity-70 shadow-surface`}>
+                  <div className="h-5 border-b bg-node-header" />
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="mx-2 my-1.5 h-1.5 rounded-full bg-foreground/10" />
+                  ))}
+                </div>
+              ))}
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="rounded-xl border bg-card p-2.5 text-primary shadow-float">
+                  <Table2 className="size-5" />
+                </div>
+              </div>
+            </div>
+            <p className="text-[15px] font-medium">Design your database</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">Start from a template, or add your first table.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button onClick={() => useUi.getState().openTemplates()}>
                 <LayoutTemplate /> Browse templates
@@ -219,9 +241,13 @@ export function SchemaCanvas() {
                 variant="outline"
                 onClick={() => runOps([newTableOp(useWorkspace.getState().schema, "users")], "Add table")}
               >
-                Add a table
+                Add manually
               </Button>
             </div>
+            <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
+              or press <Kbd>Ctrl</Kbd>
+              <Kbd>K</Kbd> to ask AI
+            </p>
           </div>
         </div>
       )}

@@ -3,10 +3,16 @@ import type { ModuleId } from "@/core/modules/common";
 import { readStored, STORAGE_KEYS, writeStored } from "@/lib/storage-keys";
 import type { Selection } from "./workspace";
 
-export type RightTab = "inspect" | "code" | "lint" | "issues" | "comments" | "history";
+export type RightTab = "inspect" | "health" | "code" | "lint" | "comments" | "history";
 
-/** The ✨ button that opens the AI chat; focus returns to it when the chat closes. */
-export const CHAT_TOGGLE_ID = "ai-chat-toggle";
+/** The AI command bar; focus returns to it when the AI panel closes. */
+export const CHAT_TOGGLE_ID = "ai-command-bar";
+
+/** What the AI will change, shown as a chip in its input (e.g. "Page: /checkout"). */
+export interface AiContext {
+  kind: string;
+  label: string;
+}
 
 interface PanelPrefs {
   chat?: boolean;
@@ -33,6 +39,12 @@ interface UiState {
   /** The module shown in the editor (module bar). */
   module: ModuleId;
   setModule: (module: ModuleId) => void;
+  /** The Export step (health check and downloads) is open instead of a module. */
+  exportOpen: boolean;
+  openExport: () => void;
+  /** The item open in a detail drawer, for the AI context chip. */
+  aiContext: AiContext | null;
+  setAiContext: (context: AiContext | null) => void;
   /** Entity awaiting delete confirmation. */
   pendingDelete: Selection;
   requestDelete: (target: Selection) => void;
@@ -85,10 +97,14 @@ interface UiState {
 
 export const useUi = create<UiState>()((set, get) => ({
   module: "database",
-  setModule: (module) => set({ module }),
+  setModule: (module) => set({ module, exportOpen: false, aiContext: null }),
+  exportOpen: false,
+  openExport: () => set({ exportOpen: true, chatOpen: false, aiContext: null }),
+  aiContext: null,
+  setAiContext: (aiContext) => set({ aiContext }),
   pendingDelete: null,
   requestDelete: (pendingDelete) => set({ pendingDelete }),
-  inspectorOpen: true,
+  inspectorOpen: false,
   setInspectorOpen: (inspectorOpen) => {
     set({ inspectorOpen });
     savePanel({ inspector: inspectorOpen });
@@ -113,8 +129,8 @@ export const useUi = create<UiState>()((set, get) => ({
     const prefs = readPanels();
     set({
       chatOpen: prefs.chat ?? false,
-      // Below 1024px the side panel covers the content, so it starts closed there.
-      inspectorOpen: prefs.inspector ?? window.innerWidth >= 1024,
+      // The side panel starts collapsed; it opens from the top bar (or when an item is selected).
+      inspectorOpen: prefs.inspector ?? false,
     });
   },
   chatMode: "draft",

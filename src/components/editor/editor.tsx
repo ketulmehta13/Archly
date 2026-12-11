@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactFlowProvider } from "@xyflow/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { useIsDark } from "@/components/theme";
 import { ConfirmDialog, TooltipProvider } from "@/components/ui/overlays";
@@ -11,8 +11,6 @@ import { deepEqual } from "@/core/util";
 import { starterSchema } from "@/lib/starter";
 import { runOps } from "@/lib/run-ops";
 import { inModule, useChat } from "@/stores/chat";
-import { moduleProgress } from "@/core/spec/progress";
-import { joinSpec } from "@/core/spec/types";
 import type { ChatMessage } from "@/lib/chat-history";
 import type { ProjectDTO, VersionDTO } from "@/lib/project-api";
 import { start as startSync, stop as stopSync } from "@/lib/project-sync";
@@ -21,15 +19,13 @@ import { cn, isTypingTarget } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { SchemaCanvas } from "./canvas/schema-canvas";
-import { AskAiBar } from "./chat/ask-ai-bar";
-import { ChatDock } from "./chat/chat-dock";
-import { DraftBar } from "./review/draft-bar";
+import { AiDock } from "./chat/ai-command-bar";
+import { ExportView } from "./export/export-view";
 import { ImportDialog } from "./io/import-dialog";
 import { GithubDialog } from "./github/github-dialog";
 import { SeedDialog } from "./io/seed-dialog";
 import { applyTemplate, TemplatesDialog } from "./io/templates-dialog";
 import { hasModuleCode } from "./code/module-code-panel";
-import { ModuleBar } from "./module-bar";
 import { BackendView } from "./modules/backend-view";
 import { FrontendView } from "./modules/frontend-view";
 import { DesignView } from "./modules/design-view";
@@ -89,10 +85,10 @@ function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
-      // Ctrl/⌘ K opens or closes the AI chat from anywhere, even while typing.
+      // Ctrl/⌘ K opens or closes the AI panel from anywhere, even while typing.
       if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        useUi.getState().toggleChat();
+        if (!useUi.getState().exportOpen) useUi.getState().toggleChat();
         return;
       }
       if (isTypingTarget(e.target)) return;
@@ -112,8 +108,8 @@ function useShortcuts() {
         e.preventDefault();
         useUi.getState().requestDelete(ws.selection.kind === "enum" ? ws.selection : { kind: "table", id: ws.selection.id });
       } else if (e.key === "Escape") {
-        // Below 1280px the chat is an overlay drawer: Esc closes it first.
-        if (useUi.getState().chatOpen && window.innerWidth < 1280) useUi.getState().closeChat();
+        // The AI panel floats over the module: Esc closes it first.
+        if (useUi.getState().chatOpen) useUi.getState().closeChat();
         else if (useChat.getState().reviewing) useChat.getState().exitReview();
         else ws.select(null);
       }
@@ -123,28 +119,9 @@ function useShortcuts() {
   }, []);
 }
 
-/**
- * Opens the chat by itself only on a module's first visit in this session while
- * it is still empty (sending from a button elsewhere also opens it: see the
- * chat store). It also leaves a draft preview that belongs to another module.
- */
-function useChatAutoOpen(hydrated: boolean) {
+/** Leaves a draft preview that belongs to another module when switching modules. */
+function useLeaveForeignReview() {
   const module = useUi((s) => s.module);
-  const schema = useWorkspace((s) => s.schema);
-  const extras = useWorkspace((s) => s.extras);
-  const viewer = useWorkspace((s) => s.role === "viewer");
-  const empty = useMemo(
-    () => moduleProgress(joinSpec(schema, extras))[module].status === "empty",
-    [schema, extras, module],
-  );
-  const seen = useRef(new Set<string>());
-
-  useEffect(() => {
-    if (!hydrated || seen.current.has(module)) return;
-    seen.current.add(module);
-    if (empty && !viewer) useUi.getState().revealChat();
-  }, [hydrated, module, empty, viewer]);
-
   useEffect(() => {
     const chat = useChat.getState();
     const reviewed = chat.messages.find((m) => m.id === chat.reviewing);
@@ -165,8 +142,9 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
   const rightTab = useUi((s) => s.rightTab);
   const module = useUi((s) => s.module);
   const dark = useIsDark();
+  const exportOpen = useUi((s) => s.exportOpen);
   useShortcuts();
-  useChatAutoOpen(hydrated);
+  useLeaveForeignReview();
 
   useEffect(() => {
     useUi.getState().loadPanels();
@@ -213,24 +191,19 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
   return (
     <ReactFlowProvider>
       <TooltipProvider delayDuration={300}>
-        <div className="flex h-dvh flex-col bg-background">
-          <TopBar />
-          {hydrated && <ModuleBar />}
+        <div className="flex h-dvh flex-col">
+          <TopBar ready={hydrated} />
           <div className="relative flex min-h-0 flex-1">
-            {hydrated && <ChatDock />}
-            <main className="relative flex min-w-0 flex-1 flex-col bg-canvas" aria-busy={!hydrated}>
+            <main className="relative flex min-w-0 flex-1 flex-col" aria-busy={!hydrated}>
               {hydrated ? (
-                module === "database" ? (
-                  <>
-                    <SchemaCanvas />
-                    <DraftBar floating />
-                    <AskAiBar floating />
-                  </>
+                exportOpen ? (
+                  <ExportView />
                 ) : (
                   <>
-                    <DraftBar />
-                    <div className="min-h-0 flex-1">
-                      {module === "requirements" ? (
+                    <div className="relative min-h-0 flex-1">
+                      {module === "database" ? (
+                        <SchemaCanvas />
+                      ) : module === "requirements" ? (
                         <RequirementsView />
                       ) : module === "frontend" ? (
                         <FrontendView />
@@ -240,7 +213,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
                         <BackendView />
                       )}
                     </div>
-                    <AskAiBar />
+                    <AiDock />
                   </>
                 )
               ) : (
@@ -253,7 +226,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
               <aside
                 aria-label="Side panel"
                 className={cn(
-                  "shrink-0 border-l bg-card transition-[width] duration-150",
+                  "animate-in-right shrink-0 border-l bg-card/90 backdrop-blur",
                   rightTab === "code" && (module === "database" || hasModuleCode(module))
                     ? "w-[min(560px,45vw)]"
                     : "w-[340px]",

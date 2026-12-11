@@ -46,20 +46,20 @@ import { CHANGE_CLASS, changeOf, removedItems, useModulePreview } from "./use-pr
 
 const run = (op: BackendOp, label: string) => runOps([op], label);
 
-/** Method badges use the existing change colours: reads green, writes amber, deletes red. */
+/** Method badges: GET green, POST blue, PUT violet, PATCH amber, DELETE red (method tokens, used nowhere else). */
 const METHOD_CLASS: Record<HttpMethod, string> = {
-  GET: "bg-added/15 text-added",
-  POST: "bg-primary/15 text-primary",
-  PUT: "bg-modified/15 text-modified",
-  PATCH: "bg-modified/15 text-modified",
-  DELETE: "bg-removed/15 text-removed",
+  GET: "bg-method-get/10 text-method-get",
+  POST: "bg-method-post/10 text-method-post",
+  PUT: "bg-method-put/10 text-method-put",
+  PATCH: "bg-method-patch/10 text-method-patch",
+  DELETE: "bg-method-delete/10 text-method-delete",
 };
 
 export function MethodBadge({ method }: { method: HttpMethod }) {
   return (
     <span
       className={cn(
-        "w-14 shrink-0 rounded px-1.5 py-0.5 text-center font-mono text-[11px] font-semibold",
+        "w-[52px] shrink-0 rounded-[5px] py-0.5 text-center font-mono text-[11px] font-semibold tracking-tight",
         METHOD_CLASS[method],
       )}
     >
