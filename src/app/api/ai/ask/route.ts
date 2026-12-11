@@ -4,6 +4,8 @@ import { validateSchema } from "@/core/schema/validate";
 import { AiConfigError, AiProviderError, getProvider } from "@/server/ai";
 import { askSchema } from "@/server/ai/ask";
 import { budgetedProvider } from "@/server/ai/budget";
+import { assertFlag, withAiLog } from "@/server/admin/settings";
+import { sessionUser } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { clientIp, enforceRateLimit, errorResponse, HttpError, json, readJson } from "@/server/http";
 import { createRateLimiter } from "@/server/rate-limit";
@@ -35,6 +37,11 @@ export async function POST(req: Request): Promise<Response> {
     if (validateSchema(body.schema).length) throw new HttpError(400, "The current schema is invalid.");
     if (body.schema.tables.length === 0) throw new HttpError(400, "Add some tables before asking questions.");
 
+    // Signed-in editors use the "AI in projects" switch; anonymous /try visitors the scratch-editor one.
+    const db = await getDb();
+    const viewer = await sessionUser(req).catch(() => null);
+    await assertFlag(db, viewer ? "ai" : "demoAi");
+
     let configured;
     try {
       configured = getProvider();
@@ -43,7 +50,9 @@ export async function POST(req: Request): Promise<Response> {
       throw e;
     }
     // Past the daily quota or the global cap, the offline drafter answers instead.
-    const { provider, notice } = await budgetedProvider({ provider: configured, perDay, key: ip, getDb });
+    const budgeted = await budgetedProvider({ provider: configured, perDay, key: ip, getDb });
+    const { notice } = budgeted;
+    const provider = withAiLog(budgeted.provider, db, { userId: viewer?.id ?? null, kind: viewer ? "draft" : "demo" });
 
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(50_000)]);
     try {

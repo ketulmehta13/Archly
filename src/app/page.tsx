@@ -14,6 +14,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { SiteBanner } from "@/components/site-banner";
 import { HeaderAuth, HeroCta } from "@/components/landing/auth-aware";
 import { FlowDemo } from "@/components/landing/flow-demo";
 import { EditorShot, ModuleFlow } from "@/components/landing/product-visuals";
@@ -23,6 +24,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { DEFAULT_PLANS, priceLabel } from "@/core/plans";
 import { TEMPLATES } from "@/core/templates";
 import { cn } from "@/lib/utils";
+import { pageSettings } from "@/server/admin/settings";
+
+/** Admin edits to the headline, banner and template list show up within a minute. */
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: { absolute: "Archly: the AI app architect" },
@@ -108,11 +113,16 @@ const FAQ = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const site = await pageSettings();
+  const hidden = new Set(site.hiddenTemplates);
+  const templates = TEMPLATES.filter((t) => !hidden.has(t.id));
+  const { headline, subheadline } = site.landing;
   const nav = buttonVariants({ variant: "ghost", size: "sm", className: "h-8 text-muted-foreground hover:text-foreground" });
   const plans = DEFAULT_PLANS.filter((p) => p.active);
   return (
     <div className="flex min-h-dvh flex-col">
+      <SiteBanner />
       <header className="sticky top-0 z-20 border-b border-border/60 bg-background/70 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-6">
           <Link href="/" aria-label="Archly home">
@@ -149,11 +159,17 @@ export default function Home() {
               <span className="size-1.5 rounded-full bg-added" aria-hidden /> Idea → Blueprint → Starter project
             </p>
             <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
-              Archly: <span className="text-primary">the AI app architect</span>
+              {headline ? (
+                headline
+              ) : (
+                <>
+                  Archly: <span className="text-primary">the AI app architect</span>
+                </>
+              )}
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-lg text-pretty text-muted-foreground">
-              Turn an app idea into a complete blueprint: requirements, database, backend, frontend and design. Every AI
-              change is reviewed before it lands, then exported as a starter project.
+              {subheadline ||
+                "Turn an app idea into a complete blueprint: requirements, database, backend, frontend and design. Every AI change is reviewed before it lands, then exported as a starter project."}
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <HeroCta />
@@ -232,7 +248,7 @@ export default function Home() {
               </Link>
             </div>
             <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {TEMPLATES.map((t) => (
+              {templates.map((t) => (
                 <li key={t.id}>
                   <Link
                     href={`/try?template=${t.id}`}

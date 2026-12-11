@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { audit } from "@/server/admin/audit";
+import { assertFlag } from "@/server/admin/settings";
 import { assertMemberQuota } from "@/server/billing/service";
 import { DuplicateKeyError } from "@/server/db/types";
 import type { Db, InviteRecord, UserRecord, WorkspaceRole } from "@/server/db/types";
@@ -72,6 +73,7 @@ export async function inviteMember(
   env: Record<string, string | undefined> = process.env,
 ): Promise<{ invite: InviteDTO; sent: boolean; devUrl?: string }> {
   const { workspace } = await requireWorkspace(db, user.id, workspaceId, "manage");
+  await assertFlag(db, "invites");
   const email = input.email.trim().toLowerCase();
   const existing = await db.users.findOne({ email });
   if (existing && (await roleIn(db, existing.id, workspaceId))) throw new HttpError(409, `${email} is already in this workspace.`);

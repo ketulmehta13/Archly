@@ -7,6 +7,7 @@ import { authed, route } from "@/server/api";
 import { BRANCH_RE, openPullRequest, PATH_RE, REPO_RE } from "@/server/github";
 import { enforceRateLimit, HttpError, json, readJson } from "@/server/http";
 import { assertProjectFeature } from "@/server/billing/service";
+import { assertFlag } from "@/server/admin/settings";
 import { ownedProject, schemaAt } from "@/server/projects/service";
 import { createRateLimiter } from "@/server/rate-limit";
 
@@ -49,6 +50,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   enforceRateLimit(perDay, user.id, "GitHub requests");
   const body = await readJson(req, bodySchema, 8_000);
   const project = await ownedProject(db, user.id, id);
+  await assertFlag(db, "github");
   await assertProjectFeature(db, project, "githubIssues");
 
   const before = body.from === "empty" ? emptySchema(project.dialect) : await schemaAt(db, project, body.from);

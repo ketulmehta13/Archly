@@ -5,13 +5,18 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { TemplateIcon } from "@/components/templates/template-icon";
 import { buttonVariants } from "@/components/ui/button";
 import { TEMPLATES, templateStats } from "@/core/templates";
+import { pageSettings } from "@/server/admin/settings";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Schema templates",
   description: "Start a database schema from a production-shaped template: SaaS multi-tenant, e-commerce, CRM, blog or booking system.",
 };
 
-export default function TemplatesPage() {
+export default async function TemplatesPage() {
+  const hidden = new Set((await pageSettings()).hiddenTemplates);
+  const templates = TEMPLATES.filter((t) => !hidden.has(t.id));
   return (
     <AuthShell
       center={false}
@@ -29,7 +34,7 @@ export default function TemplatesPage() {
         </p>
 
         <ul className="mt-6 grid gap-3 md:grid-cols-2">
-          {TEMPLATES.map((t) => {
+          {templates.map((t) => {
             const stats = templateStats(t.id);
             return (
               <li key={t.id} className="surface flex flex-col p-5 transition-shadow duration-150 hover:shadow-float">

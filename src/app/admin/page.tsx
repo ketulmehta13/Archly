@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { AdminConsole } from "@/components/admin/admin";
-import type { AdminSection } from "@/components/admin/admin";
+import { AdminConsole } from "@/components/admin/console";
+import type { AdminSection } from "@/components/admin/console";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { isAdmin } from "@/server/account/service";
 import { pageUser } from "@/server/auth";
@@ -9,7 +9,18 @@ import { pageUser } from "@/server/auth";
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
 // Mirrors ADMIN_SECTIONS (values from a client module can't be read on the server).
-const SECTIONS: readonly AdminSection[] = ["overview", "users", "upgrades", "plans", "audit"];
+const SECTIONS: readonly AdminSection[] = [
+  "overview",
+  "users",
+  "upgrades",
+  "support",
+  "plans",
+  "ai",
+  "content",
+  "moderation",
+  "audit",
+  "system",
+];
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ section?: string | string[] }> }) {
   const { section: raw } = await searchParams;

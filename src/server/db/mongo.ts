@@ -196,6 +196,51 @@ const definitions = {
     },
     opts,
   ),
+  Setting: new MSchema(
+    {
+      ...base,
+      flags: { type: Mixed, default: {} },
+      prompts: { type: Mixed, default: {} },
+      hiddenTemplates: { type: [String], default: [] },
+      hiddenPresets: { type: [String], default: [] },
+      banner: { type: Mixed },
+      landing: { type: Mixed },
+      updatedBy: { type: String, default: null },
+      updatedAt: { type: Number, required: true },
+    },
+    opts,
+  ),
+  AiLog: new MSchema(
+    {
+      ...base,
+      userId: { type: String, default: null, index: true },
+      projectId: { type: String, default: null },
+      kind: { type: String, required: true },
+      module: { type: String, default: null },
+      provider: { type: String, required: true },
+      model: { type: String, required: true },
+      ok: { type: Boolean, required: true },
+      error: { type: String, default: null },
+      latencyMs: { type: Number, required: true },
+      inputTokens: { type: Number, default: 0 },
+      outputTokens: { type: Number, default: 0 },
+    },
+    opts,
+  ),
+  Ticket: new MSchema(
+    {
+      ...base,
+      userId: { type: String, required: true, index: true },
+      email: { type: String, required: true },
+      name: { type: String, default: "" },
+      subject: { type: String, required: true },
+      category: { type: String, required: true },
+      status: { type: String, required: true, index: true },
+      messages: { type: Mixed, default: [] },
+      updatedAt: { type: Number, required: true },
+    },
+    opts,
+  ),
 };
 
 type Row = { id: string };
@@ -302,5 +347,8 @@ export async function createMongoDb(uri: string, env: Record<string, string | un
     upgrades: new MongoCollection(model("Upgrade")),
     invites: new MongoCollection(model("Invite")),
     audit: new MongoCollection(model("Audit")),
+    settings: new MongoCollection(model("Setting")),
+    ailogs: new MongoCollection(model("AiLog")),
+    tickets: new MongoCollection(model("Ticket")),
   };
 }

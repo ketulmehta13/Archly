@@ -21,7 +21,9 @@ async function userFromCookies(read: (name: string) => string | undefined): Prom
   const uid = pickSessionUid(read, authSecret());
   if (!uid) return null;
   const db = await getDb();
-  return db.users.findOne({ id: uid });
+  const user = await db.users.findOne({ id: uid });
+  // A suspended account is signed out everywhere at its next request.
+  return user && user.status !== "suspended" ? user : null;
 }
 
 /** The signed-in user for a route handler request, or null. */

@@ -22,7 +22,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { toast, Toaster } from "sonner";
 import { toastError } from "@/lib/toast-error";
@@ -70,6 +70,9 @@ const IDEA_EXAMPLES = [
 ];
 
 /** The "New project" dialog: start from an idea (the AI drafts the requirements), a template or a blank project. */
+/** Template ids an admin turned off (Admin → Content); the dashboard hides them. */
+const HiddenTemplates = createContext<string[]>([]);
+
 function NewProjectDialog({
   open,
   onOpenChange,
@@ -102,7 +105,9 @@ function NewProjectBody({ initialTemplate }: { initialTemplate?: string }) {
   const [idea, setIdea] = useState("");
   const [name, setName] = useState("");
   const [dialect, setDialect] = useState<Dialect>("postgres");
-  const [template, setTemplate] = useState(initialTemplate ?? TEMPLATES[0]?.id ?? "");
+  const hiddenTemplates = useContext(HiddenTemplates);
+  const templates = TEMPLATES.filter((t) => t.id === initialTemplate || !hiddenTemplates.includes(t.id));
+  const [template, setTemplate] = useState(initialTemplate ?? templates[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const templateMeta = findTemplate(template);
 
@@ -191,7 +196,7 @@ function NewProjectBody({ initialTemplate }: { initialTemplate?: string }) {
 
         {source === "template" && (
           <ul role="radiogroup" aria-label="Template" className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
-            {TEMPLATES.map((t) => {
+            {templates.map((t) => {
               const on = template === t.id;
               return (
                 <li key={t.id}>
@@ -506,7 +511,9 @@ export function ProjectsDashboard({
   currentWorkspace = "",
   role = "owner",
   isAdmin = false,
+  hiddenTemplates = [],
 }: {
+  hiddenTemplates?: string[];
   initial: ProjectSummary[];
   userName: string;
   isAdmin?: boolean;
@@ -669,7 +676,9 @@ export function ProjectsDashboard({
         </ul>
       )}
 
-      <NewProjectDialog open={creating} onOpenChange={setCreating} initialTemplate={initialTemplate} />
+      <HiddenTemplates.Provider value={hiddenTemplates}>
+        <NewProjectDialog open={creating} onOpenChange={setCreating} initialTemplate={initialTemplate} />
+      </HiddenTemplates.Provider>
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}

@@ -2,14 +2,25 @@ import { z } from "zod";
 import { PLAN_IDS } from "@/core/plans";
 import { route } from "@/server/api";
 import { listAudit } from "@/server/admin/audit";
-import { listUpgrades, listUsers, overview, requireAdmin, updateUser } from "@/server/admin/service";
+import { listShares, listUpgrades, listUsers, overview, requireAdmin, revokeShare, updateUser } from "@/server/admin/service";
+import { getSettings, listAiLogs, systemInfo, updateSettings } from "@/server/admin/settings";
+import type { SettingsPatch } from "@/server/admin/settings";
+import { describeStore } from "@/server/db";
+import { listTickets, replyAsAdmin, setTicketStatus } from "@/server/support/tickets";
+import { MODULE_IDS } from "@/core/modules/common";
+import { FLAG_IDS, MAX_PROMPT_CHARS } from "@/core/site";
 import { adminSetPlan, decidePlanRequest, listPlans, updatePlan } from "@/server/billing/service";
 import { HttpError, json, readJson } from "@/server/http";
 
 /**
  * Admin API (admins only; everyone else gets a 404).
  *   GET   /api/admin/overview | users | plans | upgrades?status= | audit?action=&actor=
- *   PATCH /api/admin/users  { id, emailVerified?, isAdmin?, plan? }
+ *         | settings | ai | support?status= | shares | system
+ *   PATCH /api/admin/users  { id, emailVerified?, isAdmin?, plan?, status? }
+ *   PATCH /api/admin/settings { flags?, prompts?, hiddenTemplates?, hiddenPresets?, banner?, landing? }
+ *   PATCH /api/admin/support { id, status }
+ *   POST  /api/admin/support { id, body }: reply
+ *   POST  /api/admin/shares { id }: withdraw a public link
  *   PATCH /api/admin/plans  { id, name?, tagline?, priceMonthly?, limits?, features?, active?, highlighted? }
  *   PATCH /api/admin/workspaces { id, plan }
  *   POST  /api/admin/upgrades { id, approve, note? }
@@ -37,6 +48,18 @@ export const GET = route<Params>(async (req, { section }) => {
       const actorId = params.get("actor")?.slice(0, 64) || undefined;
       return json({ entries: await listAudit(db, { action, actorId }) });
     }
+    case "settings":
+      return json({ settings: await getSettings(db, 0) });
+    case "ai":
+      return json(await listAiLogs(db));
+    case "support": {
+      const status = z.enum(TICKET_STATUSES).optional().catch(undefined).parse(params.get("status") ?? undefined);
+      return json({ tickets: await listTickets(db, status) });
+    }
+    case "shares":
+      return json({ shares: await listShares(db) });
+    case "system":
+      return json({ system: await systemInfo(db, describeStore()) });
     default:
       throw new HttpError(404, "Not found.");
   }
@@ -47,6 +70,24 @@ const userPatch = z.strictObject({
   emailVerified: z.boolean().optional(),
   isAdmin: z.boolean().optional(),
   plan: z.enum(PLAN_IDS).optional(),
+  status: z.enum(["active", "suspended"]).optional(),
+});
+
+const TICKET_STATUSES = ["open", "answered", "closed"] as const;
+const settingsPatch = z.strictObject({
+  flags: z.partialRecord(z.enum(FLAG_IDS), z.boolean()).optional(),
+  prompts: z.partialRecord(z.enum(MODULE_IDS), z.string().max(MAX_PROMPT_CHARS)).optional(),
+  hiddenTemplates: z.array(z.string().max(40)).max(50).optional(),
+  hiddenPresets: z.array(z.string().max(40)).max(50).optional(),
+  banner: z
+    .strictObject({
+      text: z.string().trim().max(200),
+      href: z.string().trim().max(300),
+      tone: z.enum(["info", "warning"]),
+      active: z.boolean(),
+    })
+    .optional(),
+  landing: z.strictObject({ headline: z.string().trim().max(120), subheadline: z.string().trim().max(300) }).optional(),
 });
 
 const limit = z.number().int().min(0).max(1_000_000).nullable();
@@ -88,6 +129,18 @@ export const PATCH = route<Params>(async (req, { section }) => {
       await adminSetPlan(db, admin, id, plan);
       return json({ ok: true });
     }
+    case "settings": {
+      const patch = await readJson(req, settingsPatch, 40_000);
+      return json({ settings: await updateSettings(db, admin, patch as SettingsPatch) });
+    }
+    case "support": {
+      const { id, status } = await readJson(
+        req,
+        z.strictObject({ id: z.string().min(1).max(64), status: z.enum(TICKET_STATUSES) }),
+        1_000,
+      );
+      return json({ ticket: await setTicketStatus(db, admin, id, status) });
+    }
     default:
       throw new HttpError(404, "Not found.");
   }
@@ -101,7 +154,25 @@ const decision = z.strictObject({
 
 export const POST = route<Params>(async (req, { section }) => {
   const { admin, db } = await requireAdmin(req);
-  if (section !== "upgrades") throw new HttpError(404, "Not found.");
-  const { id, approve, note } = await readJson(req, decision, 2_000);
-  return json({ upgrade: await decidePlanRequest(db, admin, id, approve, note) });
+  switch (section) {
+    case "upgrades": {
+      const { id, approve, note } = await readJson(req, decision, 2_000);
+      return json({ upgrade: await decidePlanRequest(db, admin, id, approve, note) });
+    }
+    case "support": {
+      const { id, body } = await readJson(
+        req,
+        z.strictObject({ id: z.string().min(1).max(64), body: z.string().trim().min(1).max(5000) }),
+        12_000,
+      );
+      return json({ ticket: await replyAsAdmin(db, admin, id, body, req) });
+    }
+    case "shares": {
+      const { id } = await readJson(req, z.strictObject({ id: z.string().min(1).max(64) }), 1_000);
+      await revokeShare(db, admin, id);
+      return json({ ok: true });
+    }
+    default:
+      throw new HttpError(404, "Not found.");
+  }
 });

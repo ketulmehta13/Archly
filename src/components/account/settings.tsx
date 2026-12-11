@@ -1,6 +1,20 @@
 "use client";
 
-import { ArrowLeft, Copy, CreditCard, Loader2, LogOut, MoreHorizontal, ShieldCheck, User, UserPlus, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  CreditCard,
+  LifeBuoy,
+  Loader2,
+  LogOut,
+  MessageSquarePlus,
+  MoreHorizontal,
+  Send,
+  ShieldCheck,
+  User,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -9,19 +23,21 @@ import { toast, Toaster } from "sonner";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useIsDark } from "@/components/theme";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/fields";
-import { ConfirmDialog, Menu } from "@/components/ui/overlays";
+import { Input, Label, Select, Textarea } from "@/components/ui/fields";
+import { ConfirmDialog, Drawer, Menu } from "@/components/ui/overlays";
+import { TICKET_CATEGORIES, TICKET_CATEGORY_LABEL } from "@/core/site";
+import type { TicketCategory } from "@/core/site";
 import { atLimit, limitLabel, priceLabel } from "@/core/plans";
 import type { PlanId } from "@/core/plans";
 import { api } from "@/lib/project-api";
-import type { AccountDTO, BillingDTO, MemberDTO, MembersDTO, WorkspaceRole } from "@/lib/project-api";
+import type { AccountDTO, BillingDTO, MemberDTO, MembersDTO, TicketRecord, WorkspaceRole } from "@/lib/project-api";
 import { toastError } from "@/lib/toast-error";
 import { cn } from "@/lib/utils";
 import { PlanCards, VerifyNotice } from "./journey";
 
-/** Account settings: profile, password, the workspace's plan and usage, and its members. */
+/** Account settings: profile, password, the workspace's plan and usage, its members, and support requests. */
 
-export const SETTINGS_TABS = ["profile", "security", "plan", "members"] as const;
+export const SETTINGS_TABS = ["profile", "security", "plan", "members", "help"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 const TAB: Record<SettingsTab, { label: string; icon: ReactNode }> = {
@@ -29,6 +45,7 @@ const TAB: Record<SettingsTab, { label: string; icon: ReactNode }> = {
   security: { label: "Password", icon: <ShieldCheck /> },
   plan: { label: "Plan and usage", icon: <CreditCard /> },
   members: { label: "Members", icon: <Users /> },
+  help: { label: "Help", icon: <LifeBuoy /> },
 };
 
 interface CurrentWorkspace {
@@ -664,6 +681,207 @@ function MembersTab({ workspace, me }: { workspace: CurrentWorkspace; me: string
   );
 }
 
+// ---------------------------------------------------------------- help
+
+const TICKET_STATUS_LABEL = { open: "Waiting for us", answered: "Answered", closed: "Closed" } as const;
+
+function HelpTab() {
+  const [tickets, setTickets] = useState<TicketRecord[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [subject, setSubject] = useState("");
+  const [category, setCategory] = useState<TicketCategory>("question");
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [reply, setReply] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    api
+      .tickets()
+      .then((r) => live && setTickets(r.tickets))
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Couldn't load your requests."));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const upsert = (t: TicketRecord) => setTickets((ts) => [t, ...(ts ?? []).filter((x) => x.id !== t.id)]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { ticket } = await api.openTicket({ subject: subject.trim(), category, body: body.trim() });
+      upsert(ticket);
+      setSubject("");
+      setBody("");
+      toast.success("Request sent", { description: "We'll reply here and by email." });
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const sendReply = async (t: TicketRecord) => {
+    setBusy(true);
+    try {
+      upsert((await api.replyTicket(t.id, reply.trim())).ticket);
+      setReply("");
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const close = async (t: TicketRecord) => {
+    try {
+      upsert((await api.closeTicket(t.id)).ticket);
+      toast.success("Request closed");
+    } catch (err) {
+      toastError(err);
+    }
+  };
+  const current = tickets?.find((t) => t.id === open) ?? null;
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={(e) => void submit(e)}>
+        <Section
+          title="Ask for help"
+          description="Questions, bugs, plans and payments. We usually reply within a working day."
+          footer={
+            <Button type="submit" size="sm" disabled={busy || !subject.trim() || !body.trim()}>
+              {busy ? <Loader2 className="animate-spin" /> : <MessageSquarePlus />} Send request
+            </Button>
+          }
+        >
+          <div className="grid gap-3">
+            <div className="flex flex-wrap gap-3">
+              <div className="grid min-w-56 flex-1 gap-1.5">
+                <Label htmlFor="ticket-subject">Subject</Label>
+                <Input id="ticket-subject" className="h-9" maxLength={120} value={subject} onChange={(e) => setSubject(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="ticket-category">Topic</Label>
+                <Select
+                  id="ticket-category"
+                  className="h-9 w-48"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as TicketCategory)}
+                >
+                  {TICKET_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {TICKET_CATEGORY_LABEL[c]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="ticket-body">Message</Label>
+              <Textarea
+                id="ticket-body"
+                rows={5}
+                maxLength={5000}
+                placeholder="What happened, what you expected, and the project name if it's about one."
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+              />
+            </div>
+          </div>
+        </Section>
+      </form>
+
+      <Section title="Your requests">
+        {error ? (
+          <p className="text-sm text-destructive">{error}</p>
+        ) : !tickets ? (
+          <Skeleton className="h-20" />
+        ) : tickets.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No requests yet.</p>
+        ) : (
+          <ul className="-mx-5 -mb-5 divide-y border-t">
+            {tickets.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => setOpen(t.id)}
+                  className="flex w-full items-center gap-3 px-5 py-2.5 text-left text-[13px] hover:bg-muted/40"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{t.subject}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {TICKET_CATEGORY_LABEL[t.category as TicketCategory] ?? t.category} · updated {date(t.updatedAt)}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                      t.status === "answered" ? "bg-added/10 text-added" : t.status === "open" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {TICKET_STATUS_LABEL[t.status]}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Drawer
+        open={current !== null}
+        onOpenChange={(o) => !o && setOpen(null)}
+        width="w-[min(100vw,520px)]"
+        title={current?.subject ?? "Request"}
+        description={current ? TICKET_STATUS_LABEL[current.status] : undefined}
+        actions={
+          current && current.status !== "closed" ? (
+            <Button size="sm" variant="ghost" onClick={() => void close(current)}>
+              Close request
+            </Button>
+          ) : undefined
+        }
+        footer={
+          current && (
+            <div className="flex w-full items-end gap-2">
+              <Textarea
+                aria-label="Reply"
+                rows={3}
+                className="flex-1"
+                maxLength={5000}
+                placeholder={current.status === "closed" ? "Replying opens the request again." : "Write a reply"}
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+              />
+              <Button disabled={busy || !reply.trim()} onClick={() => void sendReply(current)}>
+                {busy ? <Loader2 className="animate-spin" /> : <Send />} Send
+              </Button>
+            </div>
+          )
+        }
+      >
+        {current && (
+          <ol className="space-y-3">
+            {current.messages.map((m, i) => (
+              <li
+                key={i}
+                className={cn("rounded-lg p-3 text-[13px]", m.from === "admin" ? "mr-8 bg-primary/5 ring-1 ring-primary/15" : "ml-8 bg-muted/60")}
+              >
+                <p className="flex justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">{m.from === "admin" ? "Archly support" : "You"}</span>
+                  {new Date(m.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                </p>
+                <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Drawer>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- page
 
 export function SettingsPage({
@@ -722,6 +940,7 @@ export function SettingsPage({
           {tab === "security" && <SecurityTab />}
           {tab === "plan" && <PlanTab />}
           {tab === "members" && <MembersTab workspace={workspace} me={account.id} />}
+          {tab === "help" && <HelpTab />}
         </div>
       </div>
       <Toaster theme={dark ? "dark" : "light"} position="bottom-right" />
