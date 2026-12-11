@@ -3,6 +3,7 @@ import type { ModuleId } from "@/core/modules/common";
 /** The one primary action of each module page, where it has one the Issues panel can link to. */
 export const PRIMARY_LABEL: Partial<Record<ModuleId, string>> = {
   backend: "Generate endpoints",
+  frontend: "Generate pages",
 };
 
 /**

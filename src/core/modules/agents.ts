@@ -1,6 +1,7 @@
 import type { Spec } from "../spec/types";
 import { BACKEND_EXAMPLE, BACKEND_OP_REFERENCE, BACKEND_ROLE, backendContext } from "./backend/prompt";
 import type { ModuleId } from "./common";
+import { FRONTEND_EXAMPLE, FRONTEND_OP_REFERENCE, FRONTEND_ROLE, frontendContext } from "./frontend/prompt";
 import { REQUIREMENTS_EXAMPLE, REQUIREMENTS_OP_REFERENCE, REQUIREMENTS_ROLE, requirementsContext } from "./requirements/prompt";
 
 /**
@@ -32,6 +33,12 @@ export const MODULE_AGENTS: Partial<Record<ModuleId, ModuleAgent>> = {
     reference: BACKEND_OP_REFERENCE,
     example: BACKEND_EXAMPLE,
     context: backendContext,
+  },
+  frontend: {
+    role: FRONTEND_ROLE,
+    reference: FRONTEND_OP_REFERENCE,
+    example: FRONTEND_EXAMPLE,
+    context: frontendContext,
   },
 };
 

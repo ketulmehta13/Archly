@@ -144,12 +144,13 @@ export const pathParams = (path: string) => [...path.matchAll(/:([a-zA-Z_][a-zA-
 /** Paths are the same route when they only differ in param names. */
 const routeKey = (m: HttpMethod, path: string) => `${m} ${path.replace(/:[^/]+/g, ":")}`;
 
-function findEndpoint(b: Backend, ref: string): Endpoint {
+/** An endpoint by id or "METHOD /path" (param names may differ). */
+export function findEndpoint(b: Backend, ref: string, field = "endpoint"): Endpoint {
   const byId = b.endpoints.find((e) => e.id === ref);
   if (byId) return byId;
   const m = /^\s*(GET|POST|PUT|PATCH|DELETE)\s+(\S+)\s*$/i.exec(ref);
   if (m) {
-    const key = routeKey(m[1]!.toUpperCase() as HttpMethod, normalizePath(m[2]!, "endpoint"));
+    const key = routeKey(m[1]!.toUpperCase() as HttpMethod, normalizePath(m[2]!, field));
     const hit = b.endpoints.find((e) => routeKey(e.method, e.path) === key);
     if (hit) return hit;
   }
@@ -159,7 +160,7 @@ function findEndpoint(b: Backend, ref: string): Endpoint {
     .join(", ");
   invalid(
     `Endpoint '${ref}' does not exist. Refer to it as "METHOD /path".${known ? ` Existing: ${known}.` : " There are none yet."}`,
-    "endpoint",
+    field,
   );
 }
 

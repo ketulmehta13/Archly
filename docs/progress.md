@@ -93,6 +93,23 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 
 **Checks:** lint, typecheck, 37 files / 466 unit tests (new: `tests/unit/lib/panels.test.ts`) and build all passed. Visual check at 1366/1440/1920 in light and dark is deferred to the final browser pass (browser check rule).
 
+## Phase 4: Frontend module
+
+**Built**
+- Frontend section: framework (Next.js App Router / React + Vite), pages (name, route with [params], purpose, roles, layout, nested components, data needs: endpoint + when), layouts, main menu (ordered) and links between pages.
+- 13 typed ops (`src/core/modules/frontend/ops.ts`). Pages are referenced by name or route and endpoints as "METHOD /path". Routes are normalized (":id" / "{id}" become "[id]") and clashes rejected. Removing a page cleans up the menu and links, removing a component removes its children, and removing a role or layout clears references to it.
+- `generatePages`: a deterministic generator (`frontend/generate.ts`) creates Home plus list / detail / new pages per API resource (or one page per MVP feature before there is an API), adds them to the menu and links list pages to their detail and new pages. The AI, the "Generate pages" dialog and the validator fix all share it.
+- Validator (`frontend/validate.ts`): deleted roles, endpoints and layouts; pages nobody can reach; no menu; route params with no data; public pages calling sign-in endpoints; roles that may open a page but not call its endpoint. Most issues have a one-click fix, and "No pages" links to the primary action.
+- Code tab: route file tree and a typed `navigation.ts` (routes, roles, data, menu), deterministic (`frontend/codegen.ts`).
+- Frontend agent (prompt with read-only requirements and API context) and an offline mock (generate pages, "add a dashboard page for admins", "add a checkout page that loads the cart", menu, links, framework).
+- Frontend view (`modules/frontend-view.tsx`), following the UX rules: one primary action "Generate pages" (a dialog previewing the pages to add), a collapsed Settings row, collapsed page rows (route, roles, layout, menu, data needs, component tree), main menu ordering, links and layouts. A Pages | Sitemap switch: the sitemap (`modules/frontend-sitemap.tsx`) draws one card per page with arrows for links. Drag between pages to link them; select a link and press Delete to remove it.
+
+**Checks:** lint, typecheck, 38 files / 484 unit tests (new: `tests/unit/modules/frontend.test.ts`, 18 tests) and build all passed.
+
+## Git rule (from Phase 4 on)
+- Work directly on `main` (the `archly` branch was merged into it). Commit after each phase and push to `main` only after lint, typecheck, unit tests and build pass locally, because every push deploys to Vercel.
+- The e2e job in `.github/workflows/ci.yml` is disabled (`if: false`, "re-enable after manual testing"). The lint/typecheck/test/build job still runs.
+
 ## Testing rule (from Phase 1 on)
 At the user's request, Playwright e2e tests are no longer run or edited during the build. After each phase: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Broken or missing e2e coverage is listed below.
 
@@ -101,4 +118,6 @@ At the user's request, Playwright e2e tests are no longer run or edited during t
 - Add: Requirements module journey (open the Requirements tab, send an idea, preview, apply, edit a feature, undo) and table tag chips in the inspector.
 - Update: `projects.spec.ts` / `editor.spec.ts` if they count side-panel tabs or toolbar buttons (canvas tools are now hidden outside the Database module).
 - Update: both specs expect the AI chat to be open on load and some use the top bar "Toggle AI chat" button. The chat is now collapsed by default: open it with the ✨ "Ask AI" button (or Ctrl/⌘ K) first. Module pages now use collapsed rows, "+ Add …" buttons and a "Generate endpoints" dialog.
+- Add: Frontend journey (Generate pages dialog, page row edit, menu reorder, sitemap link by drag and delete).
+- Re-enable the e2e job in `.github/workflows/ci.yml` (remove `if: false`).
 - Add: collapsible chat journey (Ctrl/⌘ K, Esc, focus return, remembered state, overlay drawer below 1280px, badge + draft bar with the chat closed, Ask AI bar).

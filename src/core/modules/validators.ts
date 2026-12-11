@@ -3,6 +3,7 @@ import { sortIssues } from "../spec/issues";
 import type { Spec } from "../spec/types";
 import type { ModuleId } from "./common";
 import { validateBackend } from "./backend/validate";
+import { validateFrontend } from "./frontend/validate";
 import { validateRequirements } from "./requirements/validate";
 
 /**
@@ -13,6 +14,7 @@ import { validateRequirements } from "./requirements/validate";
 const VALIDATORS: Partial<Record<ModuleId, (spec: Spec) => SpecIssue[]>> = {
   requirements: (spec) => validateRequirements(spec.requirements),
   backend: validateBackend,
+  frontend: validateFrontend,
 };
 
 export function validateModule(module: ModuleId, spec: Spec): SpecIssue[] {
