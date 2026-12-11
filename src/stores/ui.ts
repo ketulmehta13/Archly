@@ -1,10 +1,14 @@
 import { create } from "zustand";
+import type { ModuleId } from "@/core/modules/common";
 import type { Selection } from "./workspace";
 
 export type RightTab = "inspect" | "code" | "lint" | "comments" | "history";
 
 /** Ephemeral UI state that is not part of the schema or history. */
 interface UiState {
+  /** The module shown in the editor (module bar). */
+  module: ModuleId;
+  setModule: (module: ModuleId) => void;
   /** Entity awaiting delete confirmation. */
   pendingDelete: Selection;
   requestDelete: (target: Selection) => void;
@@ -41,6 +45,8 @@ interface UiState {
 }
 
 export const useUi = create<UiState>()((set) => ({
+  module: "database",
+  setModule: (module) => set({ module }),
   pendingDelete: null,
   requestDelete: (pendingDelete) => set({ pendingDelete }),
   inspectorOpen: true,

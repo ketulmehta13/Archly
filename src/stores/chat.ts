@@ -3,8 +3,8 @@ import { persist } from "zustand/middleware";
 import { guardedLocalStorage } from "@/lib/storage";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 import type { OpError, OpWarning } from "@/core/ops/issues";
-import { opsSchema } from "@/core/ops/types";
-import type { Op } from "@/core/ops/types";
+import { specOpsSchema } from "@/core/ops/spec";
+import type { SpecOp } from "@/core/ops/spec";
 import { draftLabel, toHistory } from "@/lib/chat-history";
 import type { ChatDraft, ChatMessage } from "@/lib/chat-history";
 import { applyDraftRemote } from "@/lib/project-actions";
@@ -44,7 +44,7 @@ interface ChatState {
 const MAX_MESSAGES = 60;
 
 /** The draft ops the user kept ticked. */
-export function selectedOps(draft: ChatDraft, excluded: number[]): Op[] {
+export function selectedOps(draft: ChatDraft, excluded: number[]): SpecOp[] {
   return excluded.length ? draft.ops.filter((_, i) => !excluded.includes(i)) : draft.ops;
 }
 const newId = () =>
@@ -137,7 +137,7 @@ export const useChat = create<ChatState>()(
               body: JSON.stringify({ schema: useWorkspace.getState().schema, message, history, focus }),
             });
             const data = (await res.json().catch(() => ({}))) as DraftResponse;
-            const ops = opsSchema.safeParse(data.ops ?? []);
+            const ops = specOpsSchema.safeParse(data.ops ?? []);
             if (res.ok && data.ok && ops.success) {
               reply = {
                 id: newId(),

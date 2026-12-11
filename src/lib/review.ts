@@ -1,8 +1,10 @@
-import { applyOps } from "@/core/ops/apply";
+import { applySpecOps } from "@/core/ops/spec";
+import type { SpecOp } from "@/core/ops/spec";
+import { emptyExtras, joinSpec } from "@/core/spec/types";
+import type { SpecExtras } from "@/core/spec/types";
 import type { OpError, OpWarning } from "@/core/ops/issues";
 import { diffSchemas } from "@/core/ops/changes";
 import type { SchemaChanges } from "@/core/ops/changes";
-import type { Op } from "@/core/ops/types";
 import type { Schema } from "@/core/schema/types";
 import type { RelationEdge, SchemaNode } from "./graph";
 
@@ -44,15 +46,17 @@ export function mergeForReview(before: Schema, after: Schema): Schema {
   return { ...after, tables, relations, enums };
 }
 
-export function previewOps(before: Schema, ops: Op[]): ReviewPreview {
-  const r = applyOps(before, ops);
+/** Previews a draft (any module's ops) on top of the current spec; the canvas shows its database part. */
+export function previewOps(before: Schema, ops: SpecOp[], extras: SpecExtras = emptyExtras()): ReviewPreview {
+  const r = applySpecOps(joinSpec(before, extras), ops);
   if (!r.ok) return { ok: false, errors: r.errors };
+  const after = r.spec.database;
   return {
     ok: true,
     before,
-    after: r.schema,
-    merged: mergeForReview(before, r.schema),
-    changes: diffSchemas(before, r.schema),
+    after,
+    merged: mergeForReview(before, after),
+    changes: diffSchemas(before, after),
     warnings: r.warnings,
   };
 }

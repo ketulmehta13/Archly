@@ -23,7 +23,12 @@ const DEBOUNCE_MS = 900;
 
 let projectId: string | null = null;
 let revision = 0;
-let sent: { schema: unknown; positions: unknown; name: unknown } = { schema: null, positions: null, name: null };
+let sent: { schema: unknown; extras: unknown; positions: unknown; name: unknown } = {
+  schema: null,
+  extras: null,
+  positions: null,
+  name: null,
+};
 let timer: ReturnType<typeof setTimeout> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let unsubscribe: (() => void) | null = null;
@@ -45,7 +50,7 @@ export function acknowledge(project: Pick<ProjectDTO, "revision">) {
 /** Marks the current editor state as what the server has (e.g. after adopting a server schema). */
 export function markSynced() {
   const s = useWorkspace.getState();
-  sent = { schema: s.schema, positions: s.positions, name: s.projectName };
+  sent = { schema: s.schema, extras: s.extras, positions: s.positions, name: s.projectName };
 }
 
 export function handleWriteError(e: unknown) {
@@ -56,7 +61,9 @@ export function handleWriteError(e: unknown) {
 }
 
 function changed(s: WorkspaceState) {
-  return s.schema !== sent.schema || s.positions !== sent.positions || s.projectName !== sent.name;
+  return (
+    s.schema !== sent.schema || s.extras !== sent.extras || s.positions !== sent.positions || s.projectName !== sent.name
+  );
 }
 
 async function save() {
@@ -68,13 +75,14 @@ async function save() {
     if (!changed(s) || useSync.getState().status === "conflict") return;
     const body: Parameters<typeof api.updateProject>[1] = { revision: rev };
     if (s.schema !== sent.schema) body.schema = s.schema;
+    if (s.extras !== sent.extras) body.spec = s.extras;
     if (s.positions !== sent.positions) body.positions = s.positions;
     if (s.projectName !== sent.name) body.name = s.projectName;
     setStatus("saving");
     try {
       const { project } = await api.updateProject(id, body);
       acknowledge(project);
-      sent = { schema: s.schema, positions: s.positions, name: s.projectName };
+      sent = { schema: s.schema, extras: s.extras, positions: s.positions, name: s.projectName };
       setStatus(changed(useWorkspace.getState()) ? "dirty" : "saved");
     } catch (e) {
       handleWriteError(e);
@@ -110,7 +118,7 @@ export function start(project: ProjectDTO) {
   markSynced();
   setStatus("saved");
   unsubscribe = useWorkspace.subscribe((s) => {
-    if (s.projectId !== projectId || useSync.getState().status === "conflict") return;
+    if (s.projectId !== projectId || s.role === "viewer" || useSync.getState().status === "conflict") return;
     if (changed(s)) {
       if (useSync.getState().status !== "saving") setStatus("dirty");
       schedule();

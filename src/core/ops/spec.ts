@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { defaultContext, MODULE_IDS, MODULE_LABEL } from "../modules/common";
 import type { ModuleContext, ModuleId } from "../modules/common";
-import { applyDatabaseSection, DATABASE_OP_KINDS, databaseOpSchema } from "../modules/database/ops";
+import { applyDatabaseSection, DATABASE_OP_KINDS, databaseOpSchema, isSchemaOp } from "../modules/database/ops";
 import type { DatabaseOp, SectionResult } from "../modules/database/ops";
 import type { Spec } from "../spec/types";
+import { describeOp, opTone } from "./describe";
 import type { OpError, OpWarning } from "./issues";
 import { MAX_OPS_PER_BATCH } from "./types";
 
@@ -25,7 +26,12 @@ interface ModuleDef {
   kinds: readonly string[];
   schema: z.ZodType;
   apply: (spec: Spec, ops: never[], indexOf: (i: number) => number, ctx: ModuleContext) => SectionResult;
+  /** One-line, human-readable summary of an op (chat, review card, history). */
+  describe: (op: never) => string;
+  tone: (op: never) => OpTone;
 }
+
+export type OpTone = "add" | "remove" | "change";
 
 /** Registered module reducers. A module without an entry accepts no ops yet. */
 const MODULE_DEFS: Partial<Record<ModuleId, ModuleDef>> = {
@@ -34,6 +40,16 @@ const MODULE_DEFS: Partial<Record<ModuleId, ModuleDef>> = {
     kinds: DATABASE_OP_KINDS,
     schema: databaseOpSchema,
     apply: (spec, ops, indexOf, ctx) => applyDatabaseSection(spec, ops as DatabaseOp[], indexOf, ctx),
+    describe: (op: DatabaseOp) =>
+      isSchemaOp(op)
+        ? describeOp(op)
+        : `Link table ${op.table} to ${[
+            op.features ? `features: ${op.features.join(", ") || "none"}` : "",
+            op.roles ? `roles: ${op.roles.join(", ") || "none"}` : "",
+          ]
+            .filter(Boolean)
+            .join("; ")}`,
+    tone: (op: DatabaseOp) => (isSchemaOp(op) ? opTone(op) : "change"),
   },
 };
 
@@ -154,6 +170,16 @@ export function applySpecOps(spec: Spec, ops: readonly SpecOp[], ctx: ModuleCont
   return errors.length
     ? { ok: false, spec: next, errors, warnings, modules }
     : { ok: true, spec: next, warnings, modules };
+}
+
+export function describeSpecOp(op: SpecOp): string {
+  const m = moduleOfOp(op);
+  return m ? MODULE_DEFS[m]!.describe(op as never) : op.op;
+}
+
+export function specOpTone(op: SpecOp): OpTone {
+  const m = moduleOfOp(op);
+  return m ? MODULE_DEFS[m]!.tone(op as never) : "change";
 }
 
 /** The single module a batch changes, or "mixed" (used to label versions). */

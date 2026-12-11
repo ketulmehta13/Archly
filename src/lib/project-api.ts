@@ -1,17 +1,32 @@
-import type { Op } from "@/core/ops/types";
+import type { ModuleId } from "@/core/modules/common";
 import type { OpWarning } from "@/core/ops/issues";
+import type { SpecOp } from "@/core/ops/spec";
 import type { Dialect, Schema } from "@/core/schema/types";
+import type { SpecExtras } from "@/core/spec/types";
 import type { ChatMessage } from "./chat-history";
 import type { Positions } from "./graph";
 import type { Version, VersionSource } from "./versions";
 
 /** Browser-side client for the project API (shapes mirror src/server/projects/service.ts). */
 
+export type WorkspaceRole = "owner" | "editor" | "viewer";
+
+export interface WorkspaceDTO {
+  id: string;
+  name: string;
+  personal: boolean;
+  role: WorkspaceRole;
+  createdAt: number;
+}
+
 export interface ProjectDTO {
   id: string;
   name: string;
   dialect: Dialect;
   schema: Schema;
+  spec: SpecExtras;
+  workspaceId: string | null;
+  role: WorkspaceRole;
   positions: Positions;
   currentVersion: number;
   latestVersion: number;
@@ -87,21 +102,45 @@ export const api = {
   me: () => request<{ user: { id: string; email: string; name: string } | null }>("GET", "/api/auth"),
   logout: () => request<{ ok: true }>("POST", "/api/auth/logout"),
 
+  workspaces: () => request<{ workspaces: WorkspaceDTO[]; current: string }>("GET", "/api/workspaces"),
+  createWorkspace: (name: string) => request<{ workspace: WorkspaceDTO }>("POST", "/api/workspaces", { name }),
+  switchWorkspace: (id: string) => request<{ ok: true }>("POST", "/api/workspaces/current", { id }),
+  renameWorkspace: (id: string, name: string) =>
+    request<{ workspace: WorkspaceDTO }>("PATCH", `/api/workspaces/${encodeURIComponent(id)}`, { name }),
+
   listProjects: () => request<{ projects: ProjectSummary[] }>("GET", "/api/projects"),
-  createProject: (body: { name: string; dialect?: Dialect; schema?: Schema; positions?: Positions; template?: string }) =>
-    request<{ project: ProjectDTO }>("POST", "/api/projects", body),
-  updateProject: (id: string, body: { name?: string; schema?: Schema; positions?: Positions; revision?: number }) =>
-    request<{ project: ProjectDTO }>("PATCH", base(id), body),
+  createProject: (body: {
+    name: string;
+    dialect?: Dialect;
+    schema?: Schema;
+    spec?: SpecExtras;
+    positions?: Positions;
+    template?: string;
+  }) => request<{ project: ProjectDTO }>("POST", "/api/projects", body),
+  updateProject: (
+    id: string,
+    body: { name?: string; schema?: Schema; spec?: SpecExtras; positions?: Positions; revision?: number },
+  ) => request<{ project: ProjectDTO }>("PATCH", base(id), body),
   deleteProject: (id: string) => request<{ ok: true }>("DELETE", base(id)),
   duplicateProject: (id: string) => request<{ project: ProjectDTO }>("POST", `${base(id)}/duplicate`),
 
-  draft: (id: string, message: string, focus?: string) =>
-    request<{ user: ChatMessage; assistant: ChatMessage; notice?: string }>("POST", `${base(id)}/ai/draft`, { message, focus }),
-  apply: (id: string, body: { ops: Op[]; messageId?: string; revision?: number }) =>
+  draft: (id: string, message: string, focus?: string, module?: ModuleId) =>
+    request<{ user: ChatMessage; assistant: ChatMessage; notice?: string }>("POST", `${base(id)}/ai/draft`, {
+      message,
+      focus,
+      ...(module && module !== "database" ? { module } : {}),
+    }),
+  apply: (id: string, body: { ops: SpecOp[]; messageId?: string; revision?: number }) =>
     request<Committed>("POST", `${base(id)}/apply`, body),
   manual: (
     id: string,
-    body: { label: string; ops?: Op[]; schema?: Schema; source?: Extract<VersionSource, "manual" | "import">; revision?: number },
+    body: {
+      label: string;
+      ops?: SpecOp[];
+      schema?: Schema;
+      source?: Extract<VersionSource, "manual" | "import">;
+      revision?: number;
+    },
   ) => request<Committed>("POST", `${base(id)}/manual`, body),
   restore: (id: string, n: number, revision?: number) =>
     request<{ project: ProjectDTO; version: VersionDTO }>("POST", `${base(id)}/versions/${n}/restore`, { revision }),

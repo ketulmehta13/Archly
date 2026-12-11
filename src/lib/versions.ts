@@ -1,11 +1,14 @@
-import type { Op } from "@/core/ops/types";
+import type { ModuleId } from "@/core/modules/common";
+import type { SpecOp } from "@/core/ops/spec";
 import type { Schema } from "@/core/schema/types";
+import type { SpecExtras } from "@/core/spec/types";
 
 /**
- * Versions are named, persistent checkpoints of the schema (unlike undo
- * history, which is in-memory and per session). Each stores the full schema
- * snapshot plus the ops that produced it, so restores are exact and diffs /
- * migrations between any two versions are a pure function of the snapshots.
+ * Versions are named, persistent checkpoints of the whole spec (unlike undo
+ * history, which is in-memory and per session). Each stores the full snapshot
+ * (the database schema plus every other section) and the ops that produced
+ * it, so restores are exact and diffs / migrations between any two versions
+ * are a pure function of the snapshots.
  */
 
 export type VersionSource = "initial" | "ai" | "manual" | "restore" | "import";
@@ -16,13 +19,17 @@ export interface Version {
   source: VersionSource;
   createdAt: number;
   schema: Schema;
-  ops: Op[];
+  /** Other spec sections; missing on versions saved before modules existed. */
+  spec?: SpecExtras;
+  /** Module the change was made in. */
+  module?: ModuleId | "mixed" | null;
+  ops: SpecOp[];
 }
 
 export const MAX_VERSIONS = 50;
 
-export function initialVersion(schema: Schema, now = Date.now()): Version {
-  return { n: 1, label: "Starting point", source: "initial", createdAt: now, schema, ops: [] };
+export function initialVersion(schema: Schema, now = Date.now(), spec?: SpecExtras): Version {
+  return { n: 1, label: "Starting point", source: "initial", createdAt: now, schema, ...(spec ? { spec } : {}), ops: [] };
 }
 
 /**
@@ -31,11 +38,18 @@ export function initialVersion(schema: Schema, now = Date.now()): Version {
  */
 export function appendVersion(
   versions: Version[],
-  entry: { schema: Schema; label: string; source: VersionSource; ops?: Op[] },
+  entry: {
+    schema: Schema;
+    spec?: SpecExtras;
+    label: string;
+    source: VersionSource;
+    ops?: SpecOp[];
+    module?: ModuleId | "mixed" | null;
+  },
   now = Date.now(),
 ): Version[] {
   const latest = versions.at(-1);
-  if (latest && latest.schema === entry.schema) return versions;
+  if (latest && latest.schema === entry.schema && latest.spec === entry.spec) return versions;
   const label = entry.label.trim().slice(0, 120) || `Version ${(latest?.n ?? 0) + 1}`;
   const next: Version = {
     n: (latest?.n ?? 0) + 1,
@@ -43,6 +57,8 @@ export function appendVersion(
     source: entry.source,
     createdAt: now,
     schema: entry.schema,
+    ...(entry.spec ? { spec: entry.spec } : {}),
+    ...(entry.module ? { module: entry.module } : {}),
     ops: entry.ops ?? [],
   };
   return [...versions, next].slice(-MAX_VERSIONS);
