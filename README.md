@@ -1,20 +1,22 @@
-# DraftDB
+# Archly: the AI app architect
 
-**AI drafts your schema. You approve it.**
+[![CI](https://github.com/ketulmehta13/Archly/actions/workflows/ci.yml/badge.svg)](https://github.com/ketulmehta13/Archly/actions/workflows/ci.yml)
 
-[![CI](https://github.com/ketulmehta13/DraftDB/actions/workflows/ci.yml/badge.svg)](https://github.com/ketulmehta13/DraftDB/actions/workflows/ci.yml)
+Archly turns an app idea into a full blueprint (requirements, database, backend, frontend, design), with every AI change reviewed before it lands. The database designer (formerly DraftDB) is the first module and is live today; the other modules are on the roadmap.
 
-DraftDB is an AI database schema designer. Describe a change in plain English, review the AI's draft on an ERD canvas, and ship it as a real migration: SQL, Prisma or a GitHub pull request.
+Formerly DraftDB.
 
-**[Try the live demo →](https://draftdb-ai.vercel.app/try?template=saas)** No account needed.
+The database module is an AI schema designer: describe a change in plain English, review the AI's draft on an ERD canvas, and ship it as a real migration: SQL, Prisma or a GitHub pull request.
 
-![DraftDB demo: open the SaaS template, draft a change with AI, review it, apply it, then see the migration safety check flag a dropped column](docs/screenshots/demo.gif)
+**[Try the live demo →](https://archly-ai.vercel.app/try?template=saas)** No account needed.
+
+![Archly demo: open the SaaS template, draft a change with AI, review it, apply it, then see the migration safety check flag a dropped column](docs/screenshots/demo.gif)
 
 ## The problem
 
 Designing a schema with an LLM usually means pasting DDL into a chat and getting a whole new schema back. That makes it hard to see what changed, easy to lose an index or a foreign key, and impossible to trust as a migration. Visual ERD tools have the opposite problem: every change is manual.
 
-DraftDB keeps the schema as structured data and has the AI propose **small, typed edits (ops)** against it. Each op is validated by the same engine as a manual edit, previewed as a diff on the canvas, and applied only when you approve it. The result is always a valid schema with a version history, a precise migration and nothing silently rewritten.
+Archly keeps the schema as structured data and has the AI propose **small, typed edits (ops)** against it. Each op is validated by the same engine as a manual edit, previewed as a diff on the canvas, and applied only when you approve it. The result is always a valid schema with a version history, a precise migration and nothing silently rewritten.
 
 ## Features
 
@@ -28,9 +30,19 @@ DraftDB keeps the schema as structured data and has the AI propose **small, type
 - **Schema linter.** Missing keys, unindexed foreign keys, naming drift and more, with one-click fixes or *Fix with AI*.
 - **Seed data.** Deterministic, realistic rows that respect foreign keys, unique constraints and enums.
 - **Share and review.** View-only or comment links; reviewers comment on specific tables.
-- **MCP server.** `draftdb-mcp` gives Claude Code, Cursor and other MCP clients the same validated ops, linter, exports and safety check on a `draftdb.schema.json` in your repository.
+- **MCP server.** `archly-mcp` gives Claude Code, Cursor and other MCP clients the same validated ops, linter, exports and safety check on an `archly.schema.json` in your repository (repositories that already have a `draftdb.schema.json` keep using it).
 - **GitHub PRs.** Open a pull request with a timestamped migration and the regenerated `schema.prisma`.
 - **Templates, accounts and projects.** Five starter schemas, server-side projects with versions, autosave and conflict detection, and an account-free `/try` editor.
+
+## Roadmap
+
+- **Requirements:** features, roles and user stories drafted from an app idea, with an MVP / later split.
+- **Backend:** stack, auth, a permission matrix, endpoints and jobs, exported as OpenAPI.
+- **Frontend:** pages, components, data needs and navigation on a sitemap canvas.
+- **Design studio:** theme tokens and presets for your app, with a live preview and theme export.
+- **Consistency engine:** deterministic checks that the modules fit together, and a spec health score.
+- **Export:** a spec document, OpenAPI, SQL / Prisma, theme files and a starter repository.
+- **Admin panel:** users, plans, AI settings, prompts, moderation, content and audit logs.
 
 ## Screenshots
 
@@ -46,7 +58,7 @@ The screenshots and GIF are produced by `scripts/capture.ts` (Playwright) agains
 
 ```bash
 npm run build
-DRAFTDB_STORE=memory MOCK_AI=1 AUTH_SECRET=capture-only-secret-0123456789abcdef npx next start -p 3100
+ARCHLY_STORE=memory MOCK_AI=1 AUTH_SECRET=capture-only-secret-0123456789abcdef npx next start -p 3100
 CAPTURE_URL=http://localhost:3100 npm run capture        # docs/screenshots/*.png + demo.webm
 ffmpeg -y -i docs/screenshots/demo.webm -vf "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" docs/screenshots/demo.gif
 ```
@@ -135,8 +147,8 @@ sequenceDiagram
 Requires **Node.js 22+**.
 
 ```bash
-git clone https://github.com/ketulmehta13/DraftDB.git
-cd DraftDB
+git clone https://github.com/ketulmehta13/Archly.git
+cd Archly
 npm install
 cp .env.example .env.local   # optional in development
 npm run dev                  # http://localhost:3000
@@ -150,7 +162,7 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `MONGODB_URI` | production | MongoDB connection string. When unset in development, data goes to `./.data/draftdb.json` |
+| `MONGODB_URI` | production | MongoDB connection string. When unset in development, data goes to `./.data/draftdb.json` (file name kept from before the rename). The database name comes from the URI and was not renamed, and neither were the collections, so existing projects keep loading |
 | `AUTH_SECRET` | production | 32+ character secret that signs session cookies (`openssl rand -base64 48`) |
 | `AI_PROVIDER` | no | `anthropic` or `gemini`; defaults to whichever key is set |
 | `ANTHROPIC_API_KEY` | for AI | Anthropic key (server only) |
@@ -160,7 +172,7 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 | `MOCK_AI` | no | `1` forces the offline rule-based drafter. Used automatically in development without a key |
 | `APP_BASE_URL` | no | Public URL, accepted as a same-origin host behind proxies |
 | `LIVE_IMPORT_ALLOW_PRIVATE` | no | `1` lets live database import reach private / loopback hosts in production (always allowed in development) |
-| `DRAFTDB_STORE` | no | `memory` keeps data in memory only (tests, e2e) |
+| `ARCHLY_STORE` | no | `memory` keeps data in memory only (tests, e2e). The older name `DRAFTDB_STORE` still works |
 
 ## Scripts
 
@@ -227,7 +239,7 @@ Cost is estimated at paid-tier list prices from `evals/pricing.json` (about 2,20
 
 ## Migration safety check
 
-A migration that compiles can still lose data or lock a busy table for minutes. Before you download a migration or open a pull request, DraftDB compares the two schemas by stable id (`src/core/safety/`, pure and framework-free) and lists what could go wrong, each with why it matters and a safer alternative.
+A migration that compiles can still lose data or lock a busy table for minutes. Before you download a migration or open a pull request, Archly compares the two schemas by stable id (`src/core/safety/`, pure and framework-free) and lists what could go wrong, each with why it matters and a safer alternative.
 
 | Severity | Examples |
 | --- | --- |
@@ -235,17 +247,17 @@ A migration that compiles can still lose data or lock a busy table for minutes. 
 | **Warning** | type changes that rewrite the table; converting a column to an enum; adding a unique constraint or a foreign key to existing columns; `CREATE INDEX` without `CONCURRENTLY` on an existing PostgreSQL table; volatile defaults such as `gen_random_uuid()` |
 | **Info** | explicit renames (data kept, but app code must change); new enum values |
 
-**Table sizes change the verdict.** After a live PostgreSQL import, DraftDB reads each table's planner estimate (`pg_class.reltuples`, never the data itself); you can also type an estimate per table in the safety panel. A data-dependent finding on an empty table drops to info, and a locking finding on a table of 1,000,000+ rows becomes a danger.
+**Table sizes change the verdict.** After a live PostgreSQL import, Archly reads each table's planner estimate (`pg_class.reltuples`, never the data itself); you can also type an estimate per table in the safety panel. A data-dependent finding on an empty table drops to info, and a locking finding on a table of 1,000,000+ rows becomes a danger.
 
 Findings appear in three places: the Code tab's migration view (with a confirmation checkbox that gates **Download**), as `-- [DANGER] …` comments at the top of the generated SQL, and as a "Safety check" section in the GitHub PR body. The rules describe PostgreSQL 12+ and MySQL 8 (InnoDB) behaviour; they are heuristics over the schema, not a replacement for testing the migration against a copy of production.
 
 ## MCP server
 
-`draftdb-mcp` puts the same engine in a coding agent. Claude Code, Cursor or any MCP client can read and change a schema stored in `draftdb.schema.json` in your repository. Every change goes through `applyOps` and the validator, comes with the migration safety check, and is saved as a version in `.draftdb/versions/`.
+`archly-mcp` puts the same engine in a coding agent. Claude Code, Cursor or any MCP client can read and change a schema stored in `archly.schema.json` in your repository. Every change goes through `applyOps` and the validator, comes with the migration safety check, and is saved as a version in `.draftdb/versions/`.
 
 | Tool | What it does |
 | --- | --- |
-| `init_schema`, `import_schema` | Start empty, or from a `.sql`, `schema.prisma` or DraftDB `.json` file in the project (parsed, never executed) |
+| `init_schema`, `import_schema` | Start empty, or from a `.sql`, `schema.prisma` or Archly `.json` file in the project (parsed, never executed) |
 | `get_schema`, `describe_ops` | Read the schema; the op format with every op's JSON shape |
 | `propose_ops` | Dry run: validation errors, or the diff, migration SQL and safety findings. Saves nothing |
 | `apply_ops` | Validate and save as a new version; invalid ops change nothing |
@@ -259,15 +271,15 @@ Errors come back as tool results the agent can act on, and nothing outside the p
 
 ```bash
 # Claude Code, from your project folder
-claude mcp add draftdb -- node /absolute/path/to/DraftDB/packages/mcp/dist/cli.js
+claude mcp add archly -- node /absolute/path/to/Archly/packages/mcp/dist/cli.js
 ```
 
 ```jsonc
 // Cursor: .cursor/mcp.json
-{ "mcpServers": { "draftdb": { "command": "node", "args": ["/absolute/path/to/DraftDB/packages/mcp/dist/cli.js", "--root", "/absolute/path/to/your/project"] } } }
+{ "mcpServers": { "archly": { "command": "node", "args": ["/absolute/path/to/Archly/packages/mcp/dist/cli.js", "--root", "/absolute/path/to/your/project"] } } }
 ```
 
-Once the package is on npm, the command becomes `npx -y draftdb-mcp`. See [packages/mcp/README.md](packages/mcp/README.md) for an example session, and [docs/mcp-hosted.md](docs/mcp-hosted.md) for the design of mode 2: hosted projects through a personal API token.
+Once the package is on npm, the command becomes `npx -y archly-mcp`. See [packages/mcp/README.md](packages/mcp/README.md) for an example session, and [docs/mcp-hosted.md](docs/mcp-hosted.md) for the design of mode 2: hosted projects through a personal API token.
 
 **Example.** Asked to "drop users.nickname", the agent's `propose_ops` call returns, before anything is saved:
 
@@ -308,8 +320,8 @@ A new AI draft opens in review mode: the canvas previews the result with additio
 
 - **Code tab:** live, read-only Monaco view of the schema as SQL DDL (PostgreSQL or MySQL), a Prisma schema or Mongoose models, with copy and download. Generators live in `src/core/codegen/` and are pure functions of the schema.
 - **Migration view:** SQL that moves any saved version to the current schema. Entities are matched by stable id, so renames become `RENAME` statements rather than drop + add. Statements are ordered to run top to bottom (drop FKs/indexes → drop tables → enums → renames → column changes → create tables/indexes → add FKs). Every migration goes through the [safety check](#migration-safety-check). PostgreSQL output is wrapped in a transaction. Each History entry has a **Migration** shortcut.
-- **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts`, DraftDB `.json`, or the diagram as PNG/SVG. The diagram is rendered from the schema and saved positions by a pure function (`src/lib/erd-svg.ts`), in the current theme.
-- **Import:** paste or drop SQL DDL, a Prisma schema or a DraftDB JSON export (Export → Import…). SQL and Prisma go through `POST /api/import`, which is rate-limited and capped at 512 KB. Input is tokenised and parsed, **never executed**. Statements other than schema definitions (INSERT, SET, GRANT, …) are ignored with a note. The parsed result becomes ops that pass through the normal validator: an op that fails is skipped with a warning instead of failing the import. Importing replaces the schema as one undoable step and saves a version.
+- **Export menu:** download `.sql`, `.prisma`, Mongoose `.ts`, Archly `.json`, or the diagram as PNG/SVG. The diagram is rendered from the schema and saved positions by a pure function (`src/lib/erd-svg.ts`), in the current theme.
+- **Import:** paste or drop SQL DDL, a Prisma schema or a Archly JSON export (Export → Import…). SQL and Prisma go through `POST /api/import`, which is rate-limited and capped at 512 KB. Input is tokenised and parsed, **never executed**. Statements other than schema definitions (INSERT, SET, GRANT, …) are ignored with a note. The parsed result becomes ops that pass through the normal validator: an op that fails is skipped with a warning instead of failing the import. Importing replaces the schema as one undoable step and saves a version.
 
 ### Templates
 

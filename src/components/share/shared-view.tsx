@@ -15,6 +15,7 @@ import type { Positions } from "@/lib/graph";
 import { shareApi } from "@/lib/project-api";
 import type { CommentDTO, ShareRole } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
+import { readStored, STORAGE_KEYS, writeStored } from "@/lib/storage-keys";
 
 export interface SharedViewProps {
   token: string;
@@ -24,7 +25,7 @@ export interface SharedViewProps {
   viewer: { name: string } | null;
 }
 
-const NAME_KEY = "draftdb:guest-name";
+const NAME_KEY = STORAGE_KEYS.guestName;
 
 export function SharedView({ token, role, project, comments: initial, viewer }: SharedViewProps) {
   const dark = useIsDark();
@@ -38,7 +39,7 @@ export function SharedView({ token, role, project, comments: initial, viewer }: 
 
   useEffect(() => {
     // Restore the remembered guest name (browser storage is only readable after mount).
-    setGuestName(localStorage.getItem(NAME_KEY) ?? "");
+    setGuestName(readStored(NAME_KEY) ?? "");
   }, []);
 
   const { svg, width, height } = useMemo(
@@ -60,7 +61,7 @@ export function SharedView({ token, role, project, comments: initial, viewer }: 
   const post = async (body: string) => {
     try {
       const name = guestName.trim();
-      if (!viewer && name) localStorage.setItem(NAME_KEY, name);
+      if (!viewer && name) writeStored(NAME_KEY, name);
       const { comment } = await shareApi.addComment(token, {
         target: selected,
         body,
@@ -86,7 +87,7 @@ export function SharedView({ token, role, project, comments: initial, viewer }: 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
-        <Link href="/" aria-label="DraftDB home">
+        <Link href="/" aria-label="Archly home">
           <Logo />
         </Link>
         <div className="mx-1 h-5 w-px bg-border" aria-hidden />

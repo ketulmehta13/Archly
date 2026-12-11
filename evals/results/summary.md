@@ -1,4 +1,4 @@
-# DraftDB AI eval summary
+# Archly AI eval summary
 
 ## Tuning set
 

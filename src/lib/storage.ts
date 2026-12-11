@@ -1,4 +1,5 @@
 import { createJSONStorage } from "zustand/middleware";
+import { readStored } from "./storage-keys";
 
 /**
  * localStorage for zustand `persist` that refuses to write until the store has
@@ -16,7 +17,7 @@ export function pausePersistence(value: boolean) {
 
 export function guardedLocalStorage<S>(hasHydrated: () => boolean) {
   return createJSONStorage<S>(() => ({
-    getItem: (key) => localStorage.getItem(key),
+    getItem: (key) => readStored(key),
     setItem: (key, value) => {
       if (!paused && hasHydrated()) localStorage.setItem(key, value);
     },

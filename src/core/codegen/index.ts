@@ -16,7 +16,7 @@ export const EXPORT_META: Record<ExportFormat, { label: string; filename: string
   sql: { label: "SQL DDL", filename: "schema.sql", mime: "application/sql", language: "sql" },
   prisma: { label: "Prisma", filename: "schema.prisma", mime: "text/plain", language: "prisma" },
   mongoose: { label: "Mongoose", filename: "models.ts", mime: "text/typescript", language: "typescript" },
-  json: { label: "DraftDB JSON", filename: "schema.draftdb.json", mime: "application/json", language: "json" },
+  json: { label: "Archly JSON", filename: "schema.archly.json", mime: "application/json", language: "json" },
 };
 
 export function exportSchema(schema: Schema, format: ExportFormat): string {

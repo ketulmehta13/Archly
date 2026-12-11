@@ -1,5 +1,5 @@
 /**
- * DraftDB schema model.
+ * Archly schema model.
  *
  * The schema is stored as structured JSON. Every entity carries a stable `id`
  * so renames can be tracked (migration diffs emit RENAME instead of DROP+ADD,

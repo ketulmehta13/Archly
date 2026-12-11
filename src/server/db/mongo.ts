@@ -160,14 +160,14 @@ class MongoCollection<T extends Row> implements Collection<T> {
   }
 }
 
-const globalCache = globalThis as unknown as { __draftdbMongo?: Promise<typeof mongoose> };
+const globalCache = globalThis as unknown as { __archlyMongo?: Promise<typeof mongoose> };
 
 export async function createMongoDb(uri: string): Promise<Db> {
-  globalCache.__draftdbMongo ??= mongoose.connect(uri, { serverSelectionTimeoutMS: 8000, maxPoolSize: 10 });
+  globalCache.__archlyMongo ??= mongoose.connect(uri, { serverSelectionTimeoutMS: 8000, maxPoolSize: 10 });
   try {
-    await globalCache.__draftdbMongo;
+    await globalCache.__archlyMongo;
   } catch (e) {
-    globalCache.__draftdbMongo = undefined;
+    globalCache.__archlyMongo = undefined;
     throw e;
   }
   const model = (name: keyof typeof definitions) =>

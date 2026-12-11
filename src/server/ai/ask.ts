@@ -31,7 +31,7 @@ export type AskResult =
     };
 
 export function buildAskSystemPrompt(dialect: Dialect): string {
-  return `You are DraftDB's query assistant. You answer questions about a ${DIALECT_LABEL[dialect]} database by writing ONE SQL query against the schema you are given.
+  return `You are Archly's query assistant. You answer questions about a ${DIALECT_LABEL[dialect]} database by writing ONE SQL query against the schema you are given.
 
 Rules:
   - Output ONLY a JSON object {"sql": string, "explanation": string}.

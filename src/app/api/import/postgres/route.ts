@@ -7,7 +7,7 @@ import { createRateLimiter } from "@/server/rate-limit";
 
 /**
  * POST /api/import/postgres — read a live PostgreSQL schema (read-only) and
- * return it as a DraftDB schema. Signed-in users only; the connection string
+ * return it as a Archly schema. Signed-in users only; the connection string
  * is used for this request and never stored or logged.
  */
 

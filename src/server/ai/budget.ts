@@ -18,9 +18,9 @@ export const DEFAULT_DAILY_CAP = 500;
 
 export const BUDGET_NOTICES = {
   client:
-    "You've used today's AI requests, so this answer comes from DraftDB's offline drafter, which handles simpler requests. The AI model is available again tomorrow.",
+    "You've used today's AI requests, so this answer comes from Archly's offline drafter, which handles simpler requests. The AI model is available again tomorrow.",
   global:
-    "The demo's AI budget for today is used up, so this answer comes from DraftDB's offline drafter, which handles simpler requests. The AI model is available again tomorrow (UTC).",
+    "The demo's AI budget for today is used up, so this answer comes from Archly's offline drafter, which handles simpler requests. The AI model is available again tomorrow (UTC).",
 } as const;
 
 /** AI_DAILY_CAP: real-model requests per UTC day across all users; 0 sends everything to the mock. */

@@ -39,7 +39,7 @@ function parseJson(text: string): Schema {
     throw new Error("The file is not valid JSON.");
   }
   const parsed = schemaSchema.safeParse(raw);
-  if (!parsed.success) throw new Error("This JSON is not a DraftDB schema.");
+  if (!parsed.success) throw new Error("This JSON is not a Archly schema.");
   const issues = validateSchema(parsed.data);
   if (issues.length) throw new Error(`The schema is inconsistent: ${issues[0]!.message}`);
   return parsed.data;
@@ -47,7 +47,7 @@ function parseJson(text: string): Schema {
 
 const FORMAT_LABEL: Record<Format, string> = { sql: "SQL", prisma: "Prisma", json: "JSON", live: "PostgreSQL" };
 
-/** Replace the current schema with one parsed from SQL DDL, Prisma or DraftDB JSON. */
+/** Replace the current schema with one parsed from SQL DDL, Prisma or Archly JSON. */
 export function ImportDialog() {
   const open = useUi((s) => s.importOpen);
   const setOpen = useUi((s) => s.setImportOpen);
@@ -143,7 +143,7 @@ export function ImportDialog() {
             <Upload className="size-4" aria-hidden /> Import schema
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-            Paste or drop SQL DDL, a Prisma schema or a DraftDB JSON export. It replaces the current schema (Ctrl+Z
+            Paste or drop SQL DDL, a Prisma schema or a Archly JSON export. It replaces the current schema (Ctrl+Z
             undoes it). Nothing is executed.
           </Dialog.Description>
 
@@ -158,7 +158,7 @@ export function ImportDialog() {
               >
                 <option value="sql">SQL DDL</option>
                 <option value="prisma">Prisma</option>
-                <option value="json">DraftDB JSON</option>
+                <option value="json">Archly JSON</option>
                 <option value="live">Live PostgreSQL</option>
               </Select>
             </div>
@@ -230,7 +230,7 @@ export function ImportDialog() {
               <p className="flex gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
                 <DatabaseZap className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
                 <span>
-                  DraftDB connects once inside a read-only transaction and reads only the system catalog (tables,
+                  Archly connects once inside a read-only transaction and reads only the system catalog (tables,
                   columns, keys, indexes, enums, comments), never your data. The connection string is used for this
                   request only and is never stored or logged. Use a read-only role; TLS is on unless you add{" "}
                   <code className="font-mono">?sslmode=disable</code>.

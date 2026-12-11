@@ -7,15 +7,18 @@ import { deepEqual } from "@/core/util";
 
 /**
  * File-mode project for the MCP server: the schema lives in
- * `draftdb.schema.json` (the same JSON as the app's "DraftDB JSON" export) and
- * every saved change is a snapshot in `.draftdb/versions/`. Every path is
- * resolved inside the project root; nothing outside it is read or written.
+ * `archly.schema.json` (the same JSON as the app's "Archly JSON" export) and
+ * every saved change is a snapshot in `.archly/versions/`. Projects started
+ * before the rename keep their `draftdb.schema.json` and `.draftdb/` folder,
+ * which are still read and written. Every path is resolved inside the project
+ * root; nothing outside it is read or written.
  */
 
-export const SCHEMA_FILE = "draftdb.schema.json";
-export const STATE_DIR = ".draftdb";
-const VERSIONS_DIR = `${STATE_DIR}/versions`;
-const HEAD_FILE = `${STATE_DIR}/head.json`;
+export const SCHEMA_FILE = "archly.schema.json";
+export const STATE_DIR = ".archly";
+/** File names used before Archly was renamed Archly. */
+export const LEGACY_SCHEMA_FILE = "draftdb.schema.json";
+export const LEGACY_STATE_DIR = ".draftdb";
 /** Largest file the server will read (schema, version or import source). */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -36,10 +39,26 @@ export interface Version extends VersionMeta {
 
 export class Project {
   readonly root: string;
+  /** `archly.schema.json`, or `draftdb.schema.json` in a project made before the rename. */
+  readonly schemaFile: string;
+  readonly stateDir: string;
+
+  private get versionsDir() {
+    return `${this.stateDir}/versions`;
+  }
+
+  private get headFile() {
+    return `${this.stateDir}/head.json`;
+  }
 
   constructor(root: string) {
     if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`Project root is not a directory: ${root}`);
     this.root = realpathSync(resolve(root));
+    const legacy =
+      !existsSync(join(this.root, SCHEMA_FILE)) &&
+      (existsSync(join(this.root, LEGACY_SCHEMA_FILE)) || existsSync(join(this.root, LEGACY_STATE_DIR)));
+    this.schemaFile = legacy ? LEGACY_SCHEMA_FILE : SCHEMA_FILE;
+    this.stateDir = legacy ? LEGACY_STATE_DIR : STATE_DIR;
   }
 
   /**
@@ -90,18 +109,18 @@ export class Project {
   }
 
   hasSchema(): boolean {
-    return existsSync(join(this.root, SCHEMA_FILE));
+    return existsSync(join(this.root, this.schemaFile));
   }
 
   /** The working schema, validated the same way as a JSON import in the app. */
   readSchema(): Schema {
     if (!this.hasSchema())
-      throw new ToolError(`No ${SCHEMA_FILE} in ${this.root}. Call init_schema or import_schema first.`);
-    return parseSchemaJson(this.readText(SCHEMA_FILE), SCHEMA_FILE);
+      throw new ToolError(`No ${this.schemaFile} in ${this.root}. Call init_schema or import_schema first.`);
+    return parseSchemaJson(this.readText(this.schemaFile), this.schemaFile);
   }
 
   versions(): VersionMeta[] {
-    const dir = join(this.root, VERSIONS_DIR);
+    const dir = join(this.root, this.versionsDir);
     if (!existsSync(dir)) return [];
     return readdirSync(dir)
       .filter((f) => /^\d{4,}\.json$/.test(f))
@@ -113,7 +132,7 @@ export class Project {
   }
 
   version(n: number): Version {
-    const file = `${VERSIONS_DIR}/${String(n).padStart(4, "0")}.json`;
+    const file = `${this.versionsDir}/${String(n).padStart(4, "0")}.json`;
     if (!existsSync(join(this.root, file))) throw new ToolError(`Version ${n} does not exist.`);
     let raw: unknown;
     try {
@@ -123,7 +142,7 @@ export class Project {
     }
     const v = raw as Partial<Version>;
     if (typeof v.label !== "string" || typeof v.createdAt !== "string")
-      throw new ToolError(`Version ${n} is not a DraftDB version file.`);
+      throw new ToolError(`Version ${n} is not an Archly version file.`);
     return {
       n,
       label: v.label,
@@ -134,9 +153,9 @@ export class Project {
   }
 
   head(): number | null {
-    if (!existsSync(join(this.root, HEAD_FILE))) return this.versions().at(-1)?.n ?? null;
+    if (!existsSync(join(this.root, this.headFile))) return this.versions().at(-1)?.n ?? null;
     try {
-      const h = (JSON.parse(this.readText(HEAD_FILE)) as { head?: unknown }).head;
+      const h = (JSON.parse(this.readText(this.headFile)) as { head?: unknown }).head;
       return typeof h === "number" ? h : null;
     } catch {
       return null;
@@ -147,9 +166,9 @@ export class Project {
   save(schema: Schema, label: string, parent: number | null = this.head()): VersionMeta {
     const n = (this.versions().at(-1)?.n ?? 0) + 1;
     const meta: VersionMeta = { n, label: label.slice(0, 200), createdAt: new Date().toISOString(), parent };
-    this.writeText(`${VERSIONS_DIR}/${String(n).padStart(4, "0")}.json`, `${JSON.stringify({ ...meta, schema }, null, 2)}\n`);
+    this.writeText(`${this.versionsDir}/${String(n).padStart(4, "0")}.json`, `${JSON.stringify({ ...meta, schema }, null, 2)}\n`);
     this.writeSchemaFile(schema);
-    this.writeText(HEAD_FILE, `${JSON.stringify({ head: n })}\n`);
+    this.writeText(this.headFile, `${JSON.stringify({ head: n })}\n`);
     return meta;
   }
 
@@ -162,21 +181,21 @@ export class Project {
     const current = this.readSchema();
     let head = this.head();
     if (head !== null && !deepEqual(this.version(head).schema, current)) {
-      head = this.save(current, "Edits made outside DraftDB", head).n;
+      head = this.save(current, "Edits made outside Archly", head).n;
     }
     if (head === null) throw new ToolError("Nothing to undo: there is no saved version yet.");
     const undone = this.version(head);
     if (undone.parent === null) throw new ToolError(`Nothing to undo: version ${head} is the first version.`);
     const restored = this.version(undone.parent);
     this.writeSchemaFile(restored.schema);
-    this.writeText(HEAD_FILE, `${JSON.stringify({ head: restored.n })}\n`);
+    this.writeText(this.headFile, `${JSON.stringify({ head: restored.n })}\n`);
     const { schema: _a, ...undoneMeta } = undone;
     const { schema: _b, ...restoredMeta } = restored;
     return { restored: restoredMeta, undone: undoneMeta };
   }
 
   private writeSchemaFile(schema: Schema) {
-    this.writeText(SCHEMA_FILE, `${JSON.stringify(schema, null, 2)}\n`);
+    this.writeText(this.schemaFile, `${JSON.stringify(schema, null, 2)}\n`);
   }
 }
 
@@ -188,7 +207,7 @@ export function parseSchemaJson(text: string, what: string): Schema {
     throw new ToolError(`${what} is not valid JSON.`);
   }
   const parsed = schemaSchema.safeParse(raw);
-  if (!parsed.success) throw new ToolError(`${what} is not a DraftDB schema: ${parsed.error.issues[0]?.message ?? "invalid"}.`);
+  if (!parsed.success) throw new ToolError(`${what} is not an Archly schema: ${parsed.error.issues[0]?.message ?? "invalid"}.`);
   const issues = validateSchema(parsed.data);
   if (issues.length) throw new ToolError(`${what} is inconsistent: ${issues[0]!.message}`);
   return parsed.data;
