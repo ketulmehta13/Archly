@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowUp, Crosshair, Loader2, Sparkles, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowUp, Crosshair, Loader2, PanelLeftClose, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/fields";
@@ -59,6 +59,8 @@ export function ChatPanel() {
   // "Ask SQL" only exists for the database.
   const mode = isDatabase ? chatMode : "draft";
   const setMode = useUi((s) => s.setChatMode);
+  const closeChat = useUi((s) => s.closeChat);
+  const chatFocus = useUi((s) => s.chatFocus);
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -78,6 +80,11 @@ export function ChatPanel() {
       behavior: "smooth",
     });
   }, [messages.length, sending]);
+
+  // Opening the chat (✨ or Ctrl/⌘ K) moves keyboard focus into it.
+  useEffect(() => {
+    if (chatFocus > 0) inputRef.current?.focus();
+  }, [chatFocus]);
 
   const submit = (value = text, scope = focus) => {
     if (!value.trim() || sending) return;
@@ -123,7 +130,7 @@ export function ChatPanel() {
             Mock
           </span>
         )}
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-0.5">
           {mode === "draft" && messages.length > 0 && (
             <Tooltip content="Clear conversation">
               <Button variant="ghost" size="icon-sm" aria-label="Clear conversation" onClick={clear}>
@@ -131,6 +138,11 @@ export function ChatPanel() {
               </Button>
             </Tooltip>
           )}
+          <Tooltip content="Close chat (Esc)">
+            <Button variant="ghost" size="icon-sm" aria-label="Close chat" onClick={closeChat}>
+              <PanelLeftClose />
+            </Button>
+          </Tooltip>
         </div>
       </div>
 
@@ -147,7 +159,7 @@ export function ChatPanel() {
               <div className="text-sm text-muted-foreground">
                 <p>{copy.intro}</p>
                 <div className="mt-4 flex flex-col gap-2">
-                  {copy.suggestions.map((s) => (
+                  {copy.suggestions.slice(0, 3).map((s) => (
                     <button
                       key={s}
                       type="button"

@@ -50,7 +50,7 @@ export function SidePanel() {
 
   return (
     <div className="flex h-full flex-col">
-      <div role="tablist" aria-label="Side panel" className="flex h-11 shrink-0 items-end gap-0.5 overflow-x-auto border-b px-1.5">
+      <div role="tablist" aria-label="Side panel" className="flex h-11 shrink-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden px-1.5 shadow-[inset_0_-1px_0_var(--border)] [scrollbar-width:thin]">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -59,7 +59,7 @@ export function SidePanel() {
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              "relative -mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium transition-colors",
+              "relative flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium transition-colors",
               tab === t.id
                 ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",

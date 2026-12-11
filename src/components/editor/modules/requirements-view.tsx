@@ -1,9 +1,9 @@
 "use client";
 
-import { Database, Plus, Sparkles } from "lucide-react";
+import { Database, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input, Select, Textarea } from "@/components/ui/fields";
+import { Input, Select } from "@/components/ui/fields";
 import type { RequirementsOp } from "@/core/modules/requirements/ops";
 import { requirementsToText } from "@/core/modules/requirements/prompt";
 import { COMPLEXITIES, NOTE_CATEGORIES, PRIORITIES } from "@/core/modules/requirements/schema";
@@ -14,7 +14,19 @@ import { cn } from "@/lib/utils";
 import { useChat } from "@/stores/chat";
 import { useUi } from "@/stores/ui";
 import { CommitInput } from "../inspector/controls";
-import { AddRow, DocSection, PreviewBanner, RemoveButton } from "./doc-parts";
+import {
+  closeOnEscape,
+  DocPage,
+  DocSection,
+  ExpandRow,
+  Field,
+  FormButtons,
+  InlineAdd,
+  ModuleEmpty,
+  RemoveButton,
+  RemoveRow,
+  Tag,
+} from "./doc-parts";
 import { CHANGE_CLASS, changeOf, removedItems, useModulePreview } from "./use-preview";
 
 const PRIORITY_LABEL = { mvp: "MVP", later: "Later" } as const;
@@ -35,423 +47,474 @@ export function databaseRequest(r: Requirements): string {
   return `Design the database tables for these requirements (MVP features first).\n${text}`.slice(0, 1990);
 }
 
+function RemovedRows({ names }: { names: string[] }) {
+  return names.map((name, i) => (
+    <li key={`${name}-${i}`} className={cn("px-3 py-2.5 pl-10 text-sm", CHANGE_CLASS.removed)}>
+      {name}
+    </li>
+  ));
+}
+
 export function RequirementsView() {
   const { spec, current, previewing, readOnly } = useModulePreview();
   const r = spec.requirements;
   const before = current.requirements;
-  const setModule = useUi((s) => s.setModule);
-  const send = useChat((s) => s.send);
   const sending = useChat((s) => s.sending);
+  const [manual, setManual] = useState(false);
   const est = estimate(r);
   const roleName = (id: string) => r.roles.find((x) => x.id === id)?.name ?? "?";
-  const empty = !r.appName && !r.pitch && r.features.length === 0 && r.roles.length === 0;
-
-  const [storyRole, setStoryRole] = useState("");
-  const [storyWant, setStoryWant] = useState("");
-  const [storySoThat, setStorySoThat] = useState("");
-  const [storyFeature, setStoryFeature] = useState("");
-  const [noteCategory, setNoteCategory] = useState<NoteCategory>("security");
+  const empty = !r.appName && !r.pitch && r.features.length === 0 && r.roles.length === 0 && r.stories.length === 0;
+  const mvp = r.features.filter((f) => f.priority === "mvp").length;
 
   const draftDatabase = () => {
-    setModule("database");
-    void send(databaseRequest(r));
+    useUi.getState().setModule("database");
+    void useChat.getState().send(databaseRequest(r));
   };
 
+  if (empty && !previewing && !manual)
+    return (
+      <ModuleEmpty
+        icon={<Sparkles />}
+        text="Describe your app idea and the AI drafts its features, roles and user stories."
+        primary={
+          readOnly ? null : (
+            <Button onClick={() => useUi.getState().openChat()}>
+              <Sparkles /> Describe your app
+            </Button>
+          )
+        }
+        onManual={readOnly ? undefined : () => setManual(true)}
+      />
+    );
+
+  const summary = [
+    `${mvp} MVP feature${mvp === 1 ? "" : "s"}`,
+    `${r.roles.length} role${r.roles.length === 1 ? "" : "s"}`,
+    `${r.stories.length} stor${r.stories.length === 1 ? "y" : "ies"}`,
+  ].join(" · ");
+
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6">
-        {previewing && <PreviewBanner />}
-
-        {empty && !previewing && (
-          <div className="rounded-lg border border-dashed bg-card px-4 py-6 text-center">
-            <Sparkles className="mx-auto size-5 text-primary" aria-hidden />
-            <h2 className="mt-2 text-sm font-semibold">Start with your idea</h2>
-            <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-              Describe the app in the AI chat (for example &ldquo;a booking app for a hair salon&rdquo;) and review the
-              drafted features, roles and stories, or fill them in below.
-            </p>
-          </div>
-        )}
-
-        <section className="rounded-lg border bg-card p-4">
-          <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
-            <div>
-              <label htmlFor="req-app-name" className="text-xs font-medium text-muted-foreground">
-                App name
-              </label>
-              <CommitInput
-                id="req-app-name"
-                value={r.appName}
-                allowEmpty
-                disabled={readOnly}
-                placeholder="Untitled app"
-                onCommit={(v) => run({ op: "setAppInfo", appName: v }, "Rename the app")}
-                className="mt-1 font-semibold"
-              />
-            </div>
-            <div>
-              <label htmlFor="req-pitch" className="text-xs font-medium text-muted-foreground">
-                One-line pitch
-              </label>
-              <CommitInput
-                id="req-pitch"
-                value={r.pitch}
-                allowEmpty
-                disabled={readOnly}
-                maxLength={300}
-                placeholder="What the app does, for whom"
-                onCommit={(v) => run({ op: "setAppInfo", pitch: v }, "Change the pitch")}
-                className="mt-1"
-              />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>
-              {r.features.filter((f) => f.priority === "mvp").length} MVP features · {r.roles.length} roles ·{" "}
-              {r.stories.length} stories
+    <DocPage
+      title="Requirements"
+      summary={
+        <>
+          {summary}
+          {est.mvpDays > 0 && (
+            <span
+              title={`Small ${COMPLEXITY_DAYS.small}d · Medium ${COMPLEXITY_DAYS.medium}d · Large ${COMPLEXITY_DAYS.large}d per feature, one developer. Everything: ${est.totalDays} days.`}
+            >
+              {" "}
+              · MVP in about {est.mvpWeeks} week{est.mvpWeeks === 1 ? "" : "s"}
             </span>
-            {est.mvpDays > 0 && (
-              <span title={`Small ${COMPLEXITY_DAYS.small}d · Medium ${COMPLEXITY_DAYS.medium}d · Large ${COMPLEXITY_DAYS.large}d per feature`}>
-                MVP estimate: about {est.mvpWeeks} week{est.mvpWeeks === 1 ? "" : "s"} for one developer ({est.mvpDays}{" "}
-                days; everything {est.totalDays} days)
-              </span>
-            )}
-            {r.features.length > 0 && !readOnly && (
-              <Button size="sm" variant="outline" className="ml-auto" disabled={sending} onClick={draftDatabase}>
-                <Database /> Draft the database from these requirements
-              </Button>
-            )}
-          </div>
-        </section>
-
-        <DocSection
-          title="Features"
-          count={r.features.length}
-          description="What the app does. MVP features are what the first release cannot ship without."
-        >
-          {r.features.length > 0 && (
-            <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_6rem_7rem_1.75rem] gap-2 px-2 pb-1 text-[11px] font-medium text-muted-foreground sm:grid">
-              <span>Name</span>
-              <span>Description</span>
-              <span>Priority</span>
-              <span>Complexity</span>
-              <span />
-            </div>
           )}
-          <ul className="space-y-1">
-            {r.features.map((f) => {
-              const change = changeOf(before.features, f, previewing);
-              return (
-              <li
-                key={f.id}
-                className={cn(
-                  "grid grid-cols-1 gap-2 rounded-md p-1 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_6rem_7rem_1.75rem] sm:items-center",
-                  change && CHANGE_CLASS[change],
-                )}
-              >
-                <CommitInput
-                  value={f.name}
-                  aria-label="Feature name"
-                  disabled={readOnly}
-                  onCommit={(v) => run({ op: "updateFeature", feature: f.id, name: v }, "Rename feature")}
-                />
+        </>
+      }
+      primary={
+        r.features.length > 0 &&
+        !readOnly && (
+          <Button disabled={sending} onClick={draftDatabase}>
+            <Database /> Draft the database
+          </Button>
+        )
+      }
+    >
+      <section className="grid gap-4 sm:grid-cols-[1fr_2fr]">
+        <Field label="App name">
+          <CommitInput
+            value={r.appName}
+            allowEmpty
+            disabled={readOnly}
+            placeholder="App name"
+            onCommit={(v) => run({ op: "setAppInfo", appName: v }, "Rename the app")}
+            className="font-medium"
+          />
+        </Field>
+        <Field label="One-line pitch">
+          <CommitInput
+            value={r.pitch}
+            allowEmpty
+            disabled={readOnly}
+            maxLength={300}
+            placeholder="What it does, for whom"
+            onCommit={(v) => run({ op: "setAppInfo", pitch: v }, "Change the pitch")}
+          />
+        </Field>
+      </section>
+
+      <DocSection
+        title="Features"
+        count={r.features.length}
+        isEmpty={r.features.length === 0 && !previewing}
+        emptyHint="No features yet."
+        add={
+          readOnly
+            ? undefined
+            : {
+                label: "Add feature",
+                render: (close) => (
+                  <InlineAdd
+                    placeholder="Feature name"
+                    label="New feature name"
+                    onClose={close}
+                    onAdd={(name) => run({ op: "addFeature", name }, `Add feature ${name}`)}
+                  />
+                ),
+              }
+        }
+      >
+        <ul className="divide-y">
+          {r.features.map((f) => (
+            <ExpandRow
+              key={f.id}
+              label={`Feature ${f.name}`}
+              change={changeOf(before.features, f, previewing)}
+              summary={
+                <>
+                  <span className="shrink-0 font-medium">{f.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{f.description}</span>
+                  <Tag className={f.priority === "mvp" ? "bg-primary/10 text-primary" : undefined}>
+                    {PRIORITY_LABEL[f.priority]}
+                  </Tag>
+                  <span className="hidden w-16 shrink-0 text-xs text-muted-foreground sm:inline">
+                    {COMPLEXITY_LABEL[f.complexity]}
+                  </span>
+                </>
+              }
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Name">
+                  <CommitInput
+                    value={f.name}
+                    disabled={readOnly}
+                    onCommit={(v) => run({ op: "updateFeature", feature: f.id, name: v }, "Rename feature")}
+                  />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Priority">
+                    <Select
+                      value={f.priority}
+                      disabled={readOnly}
+                      onChange={(e) =>
+                        run(
+                          { op: "updateFeature", feature: f.id, priority: e.target.value as (typeof PRIORITIES)[number] },
+                          "Change priority",
+                        )
+                      }
+                    >
+                      {PRIORITIES.map((p) => (
+                        <option key={p} value={p}>
+                          {PRIORITY_LABEL[p]}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Complexity">
+                    <Select
+                      value={f.complexity}
+                      disabled={readOnly}
+                      onChange={(e) =>
+                        run(
+                          {
+                            op: "updateFeature",
+                            feature: f.id,
+                            complexity: e.target.value as (typeof COMPLEXITIES)[number],
+                          },
+                          "Change complexity",
+                        )
+                      }
+                    >
+                      {COMPLEXITIES.map((c) => (
+                        <option key={c} value={c}>
+                          {COMPLEXITY_LABEL[c]}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+              </div>
+              <Field label="Description">
                 <CommitInput
                   value={f.description}
                   allowEmpty
-                  aria-label={`${f.name} description`}
-                  placeholder="Description"
+                  placeholder="What it lets users do"
                   disabled={readOnly}
                   onCommit={(v) => run({ op: "updateFeature", feature: f.id, description: v }, "Describe feature")}
                 />
-                <Select
-                  value={f.priority}
-                  aria-label={`${f.name} priority`}
-                  disabled={readOnly}
-                  onChange={(e) =>
-                    run(
-                      { op: "updateFeature", feature: f.id, priority: e.target.value as (typeof PRIORITIES)[number] },
-                      "Change priority",
-                    )
-                  }
-                >
-                  {PRIORITIES.map((p) => (
-                    <option key={p} value={p}>
-                      {PRIORITY_LABEL[p]}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  value={f.complexity}
-                  aria-label={`${f.name} complexity`}
-                  disabled={readOnly}
-                  onChange={(e) =>
-                    run(
-                      { op: "updateFeature", feature: f.id, complexity: e.target.value as (typeof COMPLEXITIES)[number] },
-                      "Change complexity",
-                    )
-                  }
-                >
-                  {COMPLEXITIES.map((c) => (
-                    <option key={c} value={c}>
-                      {COMPLEXITY_LABEL[c]}
-                    </option>
-                  ))}
-                </Select>
-                <RemoveButton
-                  label={`Remove feature ${f.name}`}
-                  disabled={readOnly}
-                  onClick={() => run({ op: "removeFeature", feature: f.id }, `Remove feature ${f.name}`)}
-                />
-              </li>
-              );
-            })}
-            {removedItems(before.features, r.features, previewing).map((f) => (
-              <li key={f.id} className={cn("rounded-md px-3 py-1.5 text-sm", CHANGE_CLASS.removed)}>
-                {f.name}
-              </li>
-            ))}
-          </ul>
-          <AddRow
-            placeholder="New feature, e.g. Order History"
-            label="New feature name"
-            disabled={readOnly}
-            onAdd={(name) => run({ op: "addFeature", name }, `Add feature ${name}`)}
-          />
-        </DocSection>
+              </Field>
+              <RemoveRow
+                label="Remove feature"
+                disabled={readOnly}
+                onClick={() => run({ op: "removeFeature", feature: f.id }, `Remove feature ${f.name}`)}
+              />
+            </ExpandRow>
+          ))}
+          <RemovedRows names={removedItems(before.features, r.features, previewing).map((f) => f.name)} />
+        </ul>
+      </DocSection>
 
-        <DocSection title="Roles" count={r.roles.length} description="Who uses the app. Roles drive permissions and pages.">
-          <ul className="space-y-1">
-            {r.roles.map((role) => {
-              const change = changeOf(before.roles, role, previewing);
-              return (
-                <li
-                  key={role.id}
-                  className={cn(
-                    "grid grid-cols-1 gap-2 rounded-md p-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_1.75rem] sm:items-center",
-                    change && CHANGE_CLASS[change],
-                  )}
-                >
+      <DocSection
+        title="Roles"
+        count={r.roles.length}
+        isEmpty={r.roles.length === 0 && !previewing}
+        emptyHint="No roles yet. Roles drive permissions and pages."
+        add={
+          readOnly
+            ? undefined
+            : {
+                label: "Add role",
+                render: (close) => (
+                  <InlineAdd
+                    placeholder="Role name"
+                    label="New role name"
+                    onClose={close}
+                    onAdd={(name) => run({ op: "addRole", name }, `Add role ${name}`)}
+                  />
+                ),
+              }
+        }
+      >
+        <ul className="divide-y">
+          {r.roles.map((role) => (
+            <ExpandRow
+              key={role.id}
+              label={`Role ${role.name}`}
+              change={changeOf(before.roles, role, previewing)}
+              summary={
+                <>
+                  <span className="shrink-0 font-medium">{role.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{role.description}</span>
+                </>
+              }
+            >
+              <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+                <Field label="Name">
                   <CommitInput
                     value={role.name}
-                    aria-label="Role name"
                     disabled={readOnly}
                     onCommit={(v) => run({ op: "updateRole", role: role.id, name: v }, "Rename role")}
                   />
+                </Field>
+                <Field label="Description">
                   <CommitInput
                     value={role.description}
                     allowEmpty
-                    aria-label={`${role.name} description`}
                     placeholder="What they do"
                     disabled={readOnly}
                     onCommit={(v) => run({ op: "updateRole", role: role.id, description: v }, "Describe role")}
                   />
-                  <RemoveButton
-                    label={`Remove role ${role.name}`}
-                    disabled={readOnly}
-                    onClick={() => run({ op: "removeRole", role: role.id }, `Remove role ${role.name}`)}
-                  />
-                </li>
-              );
-            })}
-            {removedItems(before.roles, r.roles, previewing).map((x) => (
-              <li key={x.id} className={cn("rounded-md px-3 py-1.5 text-sm", CHANGE_CLASS.removed)}>
-                {x.name}
-              </li>
-            ))}
-          </ul>
-          <AddRow
-            placeholder="New role, e.g. Customer"
-            label="New role name"
-            disabled={readOnly}
-            onAdd={(name) => run({ op: "addRole", name }, `Add role ${name}`)}
-          />
-        </DocSection>
+                </Field>
+              </div>
+              <RemoveRow
+                label="Remove role"
+                disabled={readOnly}
+                onClick={() => run({ op: "removeRole", role: role.id }, `Remove role ${role.name}`)}
+              />
+            </ExpandRow>
+          ))}
+          <RemovedRows names={removedItems(before.roles, r.roles, previewing).map((x) => x.name)} />
+        </ul>
+      </DocSection>
 
-        <DocSection title="User stories" count={r.stories.length} description="As a <role>, I want to <action> so that <benefit>.">
-          <ul className="space-y-1">
-            {r.stories.map((s) => {
-              const change = changeOf(before.stories, s, previewing);
-              return (
-                <li
-                  key={s.id}
-                  className={cn(
-                    "grid grid-cols-1 gap-2 rounded-md p-1 text-sm sm:grid-cols-[8rem_minmax(0,2fr)_minmax(0,1.5fr)_9rem_1.75rem] sm:items-center",
-                    change && CHANGE_CLASS[change],
-                  )}
-                >
-                  <Select
-                    value={s.roleId}
-                    aria-label="Story role"
-                    disabled={readOnly}
-                    onChange={(e) => run({ op: "updateStory", story: s.id, role: e.target.value }, "Change story role")}
-                  >
-                    {r.roles.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        As {x.name}
-                      </option>
-                    ))}
-                  </Select>
+      <DocSection
+        title="User stories"
+        count={r.stories.length}
+        isEmpty={r.stories.length === 0 && !previewing}
+        emptyHint={r.roles.length === 0 ? "Add a role first, then write stories for it." : "No stories yet."}
+        add={
+          readOnly || r.roles.length === 0
+            ? undefined
+            : { label: "Add story", render: (close) => <StoryForm r={r} onClose={close} /> }
+        }
+      >
+        <ul className="divide-y">
+          {r.stories.map((s) => {
+            const feature = r.features.find((f) => f.id === s.featureId);
+            return (
+              <ExpandRow
+                key={s.id}
+                label={`Story: as ${roleName(s.roleId)}, I want to ${s.want}`}
+                change={changeOf(before.stories, s, previewing)}
+                summary={
+                  <>
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="text-muted-foreground">As {roleName(s.roleId)}, I want to </span>
+                      {s.want}
+                    </span>
+                    {feature && <Tag>{feature.name}</Tag>}
+                  </>
+                }
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Role">
+                    <Select
+                      value={s.roleId}
+                      disabled={readOnly}
+                      onChange={(e) => run({ op: "updateStory", story: s.id, role: e.target.value }, "Change story role")}
+                    >
+                      {r.roles.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Feature">
+                    <Select
+                      value={s.featureId ?? ""}
+                      disabled={readOnly}
+                      onChange={(e) =>
+                        run({ op: "updateStory", story: s.id, feature: e.target.value || null }, "Link story to feature")
+                      }
+                    >
+                      <option value="">None</option>
+                      {r.features.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <Field label="I want to">
                   <CommitInput
                     value={s.want}
-                    aria-label={`Story of ${roleName(s.roleId)}: I want to`}
                     disabled={readOnly}
                     onCommit={(v) => run({ op: "updateStory", story: s.id, want: v }, "Edit story")}
                   />
+                </Field>
+                <Field label="So that">
                   <CommitInput
                     value={s.soThat}
                     allowEmpty
-                    aria-label="So that"
-                    placeholder="so that…"
+                    placeholder="The benefit"
                     disabled={readOnly}
                     onCommit={(v) => run({ op: "updateStory", story: s.id, soThat: v }, "Edit story")}
                   />
-                  <Select
-                    value={s.featureId ?? ""}
-                    aria-label="Story feature"
-                    disabled={readOnly}
-                    onChange={(e) =>
-                      run({ op: "updateStory", story: s.id, feature: e.target.value || null }, "Link story to feature")
-                    }
-                  >
-                    <option value="">No feature</option>
-                    {r.features.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name}
-                      </option>
-                    ))}
-                  </Select>
-                  <RemoveButton
-                    label="Remove story"
-                    disabled={readOnly}
-                    onClick={() => run({ op: "removeStory", story: s.id }, "Remove story")}
-                  />
-                </li>
-              );
-            })}
-            {removedItems(before.stories, r.stories, previewing).map((s) => (
-              <li key={s.id} className={cn("rounded-md px-3 py-1.5 text-sm", CHANGE_CLASS.removed)}>
-                I want to {s.want}
-              </li>
-            ))}
-          </ul>
-          {!readOnly &&
-            (r.roles.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">Add a role first to write stories.</p>
-            ) : (
-              <form
-                className="mt-1 grid grid-cols-1 gap-2 px-1 pb-1 sm:grid-cols-[8rem_minmax(0,2fr)_minmax(0,1.5fr)_9rem_auto]"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const role = storyRole || r.roles[0]!.id;
-                  if (!storyWant.trim()) return;
-                  const ok = run(
-                    {
-                      op: "addStory",
-                      role,
-                      want: storyWant.trim(),
-                      soThat: storySoThat.trim(),
-                      feature: storyFeature || null,
-                    },
-                    "Add story",
-                  );
-                  if (ok) {
-                    setStoryWant("");
-                    setStorySoThat("");
-                  }
-                }}
-              >
-                <Select value={storyRole || r.roles[0]!.id} onChange={(e) => setStoryRole(e.target.value)} aria-label="New story role">
-                  {r.roles.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      As {x.name}
-                    </option>
-                  ))}
-                </Select>
-                <Input
-                  value={storyWant}
-                  onChange={(e) => setStoryWant(e.target.value)}
-                  placeholder="I want to…"
-                  aria-label="New story: I want to"
+                </Field>
+                <RemoveRow
+                  label="Remove story"
+                  disabled={readOnly}
+                  onClick={() => run({ op: "removeStory", story: s.id }, "Remove story")}
                 />
-                <Input
-                  value={storySoThat}
-                  onChange={(e) => setStorySoThat(e.target.value)}
-                  placeholder="so that…"
-                  aria-label="New story: so that"
-                />
-                <Select value={storyFeature} onChange={(e) => setStoryFeature(e.target.value)} aria-label="New story feature">
-                  <option value="">No feature</option>
-                  {r.features.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </Select>
-                <Button type="submit" size="sm" variant="outline" className="h-8" disabled={!storyWant.trim()}>
-                  <Plus /> Add
-                </Button>
-              </form>
-            ))}
-        </DocSection>
+              </ExpandRow>
+            );
+          })}
+          <RemovedRows names={removedItems(before.stories, r.stories, previewing).map((s) => `I want to ${s.want}`)} />
+        </ul>
+      </DocSection>
 
-        <DocSection
-          title="Non-functional notes"
-          count={r.notes.length}
-          description="Performance, security, accessibility and other constraints."
-        >
-          <ul className="space-y-1">
-            {r.notes.map((n) => {
-              const change = changeOf(before.notes, n, previewing);
-              return (
-                <li key={n.id} className={cn("flex items-start gap-2 rounded-md px-2 py-1.5 text-sm", change && CHANGE_CLASS[change])}>
-                  <span className="mt-0.5 shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase">
-                    {NOTE_LABEL[n.category]}
-                  </span>
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap">{n.text}</span>
-                  <RemoveButton
-                    label="Remove note"
-                    disabled={readOnly}
-                    onClick={() => run({ op: "removeNote", note: n.id }, "Remove note")}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-          {!readOnly && <NoteForm category={noteCategory} setCategory={setNoteCategory} />}
-        </DocSection>
-      </div>
-    </div>
+      <DocSection
+        title="Non-functional notes"
+        count={r.notes.length}
+        isEmpty={r.notes.length === 0 && !previewing}
+        emptyHint="Performance, security, accessibility and other constraints."
+        add={readOnly ? undefined : { label: "Add note", render: (close) => <NoteForm onClose={close} /> }}
+      >
+        <ul className="divide-y">
+          {r.notes.map((n) => {
+            const change = changeOf(before.notes, n, previewing);
+            return (
+              <li key={n.id} className={cn("flex items-center gap-3 px-3 py-2 pl-4 text-sm", change && CHANGE_CLASS[change])}>
+                <Tag className="w-24 text-center">{NOTE_LABEL[n.category]}</Tag>
+                <span className="min-w-0 flex-1 whitespace-pre-wrap">{n.text}</span>
+                <RemoveButton
+                  label="Remove note"
+                  disabled={readOnly}
+                  onClick={() => run({ op: "removeNote", note: n.id }, "Remove note")}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </DocSection>
+    </DocPage>
   );
 }
 
-function NoteForm({ category, setCategory }: { category: NoteCategory; setCategory: (c: NoteCategory) => void }) {
+function StoryForm({ r, onClose }: { r: Requirements; onClose: () => void }) {
+  const [role, setRole] = useState(r.roles[0]?.id ?? "");
+  const [want, setWant] = useState("");
+  const [soThat, setSoThat] = useState("");
+  const [feature, setFeature] = useState("");
+  return (
+    <form
+      className="grid gap-3"
+      onKeyDown={closeOnEscape(onClose)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!want.trim()) return;
+        const ok = run(
+          { op: "addStory", role: role || r.roles[0]!.id, want: want.trim(), soThat: soThat.trim(), feature: feature || null },
+          "Add story",
+        );
+        if (ok) {
+          setWant("");
+          setSoThat("");
+        }
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+        <Field label="As">
+          <Select value={role} onChange={(e) => setRole(e.target.value)}>
+            {r.roles.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="I want to">
+          <Input autoFocus value={want} onChange={(e) => setWant(e.target.value)} placeholder="The action" />
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+        <Field label="So that">
+          <Input value={soThat} onChange={(e) => setSoThat(e.target.value)} placeholder="The benefit (optional)" />
+        </Field>
+        <Field label="Feature">
+          <Select value={feature} onChange={(e) => setFeature(e.target.value)}>
+            <option value="">None</option>
+            {r.features.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <div className="flex justify-end">
+        <FormButtons onClose={onClose} disabled={!want.trim()} />
+      </div>
+    </form>
+  );
+}
+
+function NoteForm({ onClose }: { onClose: () => void }) {
+  const [category, setCategory] = useState<NoteCategory>("security");
   const [text, setText] = useState("");
   return (
     <form
-      className="mt-1 grid grid-cols-1 gap-2 px-1 pb-1 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"
+      className="flex flex-wrap gap-2 sm:flex-nowrap"
+      onKeyDown={closeOnEscape(onClose)}
       onSubmit={(e) => {
         e.preventDefault();
         if (text.trim() && run({ op: "addNote", category, text: text.trim() }, "Add note")) setText("");
       }}
     >
-      <Select value={category} onChange={(e) => setCategory(e.target.value as NoteCategory)} aria-label="Note category">
+      <Select
+        className="w-36 shrink-0"
+        value={category}
+        onChange={(e) => setCategory(e.target.value as NoteCategory)}
+        aria-label="Note category"
+      >
         {NOTE_CATEGORIES.map((c) => (
           <option key={c} value={c}>
             {NOTE_LABEL[c]}
           </option>
         ))}
       </Select>
-      <Textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={1}
-        className="min-h-8"
-        placeholder="e.g. Pages load in under 2 seconds on 4G"
-        aria-label="Note text"
-      />
-      <Button type="submit" size="sm" variant="outline" className="h-8" disabled={!text.trim()}>
-        <Plus /> Add
-      </Button>
+      <Input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="The constraint" aria-label="Note text" />
+      <FormButtons onClose={onClose} disabled={!text.trim()} />
     </form>
   );
 }

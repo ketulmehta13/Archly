@@ -113,6 +113,9 @@ export const useChat = create<ChatState>()(
           const message = text.trim();
           if (!message || get().sending) return;
           const module = useUi.getState().module;
+          // Requests sent from a button elsewhere (Fix with AI, Ask AI…) open the chat to show the reply.
+          if (!useUi.getState().chatOpen || useUi.getState().chatMode !== "draft")
+            useUi.setState({ chatOpen: true, chatMode: "draft" });
           const history = toHistory(get().messages.filter(inModule(module)));
           const user: ChatMessage = { id: newId(), role: "user", content: message, createdAt: Date.now(), ...tag(module) };
           set((s) => ({ messages: [...s.messages, user].slice(-MAX_MESSAGES), sending: true }));

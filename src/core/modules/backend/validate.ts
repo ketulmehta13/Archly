@@ -129,6 +129,7 @@ export function validateBackend(spec: Spec): SpecIssue[] {
           .map((t) => ({ op: "generateCrud", table: t.name })) as BackendOp[],
       },
       aiPrompt: "Design the API endpoints this app needs, starting with the MVP features.",
+      primary: true,
     });
   }
 

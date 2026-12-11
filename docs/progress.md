@@ -72,6 +72,27 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 
 **Checks:** lint, typecheck, 36 files / 461 unit tests, build: all passed. Checked by hand in the production build (mock CRUD draft → apply → OpenAPI tab).
 
+## UX cleanup + collapsible AI chat (after Phase 3)
+
+**Editor shell**
+- AI chat collapsed by default to a ✨ button on the left edge (tooltip "Ask AI", Ctrl/⌘ K). It slides in (200 ms, off with reduced motion) and pushes the content from 1280px up, or opens as an overlay drawer below that. Esc, the ✨ button or the close button in the chat header close it. The chat stays mounted, so the conversation and the typed message survive closing. Focus moves into the chat on open and back to ✨ on close.
+- It opens by itself only on a module's first visit in a session while that module is empty, or when an AI request is sent from elsewhere (Fix with AI, Draft the database, Let AI design it, the Ask AI bar).
+- The open / closed state of the chat and the side panel is remembered in local storage (`archly:panels`, per browser). Automatic opens are not remembered.
+- With the chat closed: a dot on ✨ when a draft is ready, and a draft bar in the main area (Apply / Preview / Discard, then Apply / Discard / Close while previewing), so reviewing never needs the chat. A compact "Ask AI to change…" input sits at the bottom of the main area and sends to the same chat.
+- The top bar's chat toggle was removed (the ✨ button replaces it).
+- The stepper always shows all six steps (Requirements, Database, Backend, Frontend, Design, Export), with a check when done, the current step highlighted, and an amber count of open issues. Steps not built yet are visible but disabled. The double scrollbars on the stepper and the side-panel tabs are gone.
+- Placeholders are lighter (60% muted) and are hints, not sample data.
+
+**Module pages (shared parts in `modules/doc-parts.tsx`)**
+- Same frame on every module page: a title, a one-line summary, one primary action, a max content width, and 8/12/16/24 spacing. Sections share one header style, rows sit in one card separated by thin dividers, and body text is 14px.
+- Empty module: one small centred block with an icon, one line, one button and "or add manually". Empty section: one muted line with a link to fix it.
+- Rows (features, roles, stories, endpoints, jobs) are collapsed to a one-line summary and expand to edit. "+ Add …" opens an inline form (Esc cancels).
+- Requirements: primary "Draft the database" (empty state: "Describe your app", which opens the chat).
+- Backend: primary "Generate endpoints" opens a small dialog (tables + actions, "Let AI design it"). Stack and auth live in a collapsed Settings row. The Permissions section shows a one-line hint with a link when there are no roles. The job form has no prefilled cron. The Issues panel's "No endpoints" issue links to the primary action instead of repeating it.
+- Chat suggestions: at most 3, never the page's primary action, and only while the chat is empty.
+
+**Checks:** lint, typecheck, 37 files / 466 unit tests (new: `tests/unit/lib/panels.test.ts`) and build all passed. Visual check at 1366/1440/1920 in light and dark is deferred to the final browser pass (browser check rule).
+
 ## Testing rule (from Phase 1 on)
 At the user's request, Playwright e2e tests are no longer run or edited during the build. After each phase: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Broken or missing e2e coverage is listed below.
 
@@ -79,3 +100,5 @@ At the user's request, Playwright e2e tests are no longer run or edited during t
 - Re-run the existing suite (`tests/e2e/editor.spec.ts`, `tests/e2e/projects.spec.ts`): its last run hit the store crash fixed above and has not been rerun since.
 - Add: Requirements module journey (open the Requirements tab, send an idea, preview, apply, edit a feature, undo) and table tag chips in the inspector.
 - Update: `projects.spec.ts` / `editor.spec.ts` if they count side-panel tabs or toolbar buttons (canvas tools are now hidden outside the Database module).
+- Update: both specs expect the AI chat to be open on load and some use the top bar "Toggle AI chat" button. The chat is now collapsed by default: open it with the ✨ "Ask AI" button (or Ctrl/⌘ K) first. Module pages now use collapsed rows, "+ Add …" buttons and a "Generate endpoints" dialog.
+- Add: collapsible chat journey (Ctrl/⌘ K, Esc, focus return, remembered state, overlay drawer below 1280px, badge + draft bar with the chat closed, Ask AI bar).

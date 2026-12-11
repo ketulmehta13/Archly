@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, Sparkles, Wand2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, Info, Sparkles, Wand2 } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { MODULE_LABEL } from "@/core/modules/common";
@@ -9,6 +9,7 @@ import { validateModule } from "@/core/modules/validators";
 import type { SpecIssue } from "@/core/spec/issues";
 import { joinSpec } from "@/core/spec/types";
 import { runOps } from "@/lib/run-ops";
+import { PRIMARY_LABEL } from "@/lib/module-copy";
 import { cn } from "@/lib/utils";
 import { useChat } from "@/stores/chat";
 import { useUi } from "@/stores/ui";
@@ -34,6 +35,8 @@ export function IssueCard({ issue, busy, readOnly }: { issue: SpecIssue; busy: b
     useUi.getState().setChatMode("draft");
     void useChat.getState().send(issue.aiPrompt);
   };
+  // Fixed by the page's main action: link to it rather than repeat it here.
+  const primary = issue.primary ? PRIMARY_LABEL[issue.module] : undefined;
   return (
     <li className="rounded-lg border bg-card p-3">
       <div className="flex gap-2">
@@ -41,7 +44,16 @@ export function IssueCard({ issue, busy, readOnly }: { issue: SpecIssue; busy: b
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{issue.title}</p>
           <p className="mt-0.5 text-sm break-words">{issue.message}</p>
-          {!readOnly && (issue.fix || issue.aiPrompt) && (
+          {!readOnly && primary && (
+            <button
+              type="button"
+              onClick={() => useUi.getState().requestPrimary()}
+              className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            >
+              {primary} <ArrowRight className="size-3.5" aria-hidden />
+            </button>
+          )}
+          {!readOnly && !primary && (issue.fix || issue.aiPrompt) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {issue.fix && (
                 <Button size="sm" variant="outline" onClick={() => runOps(issue.fix!.ops, issue.fix!.label)}>

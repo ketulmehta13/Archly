@@ -28,6 +28,8 @@ export interface SpecIssue {
   fix?: { label: string; ops: SpecOp[] };
   /** A request the module's AI can act on to fix it. */
   aiPrompt?: string;
+  /** The module's main action (e.g. "Generate endpoints") resolves it: the UI links there instead of repeating it. */
+  primary?: boolean;
 }
 
 export const SEVERITY_ORDER: Record<IssueSeverity, number> = { error: 0, warning: 1, info: 2 };

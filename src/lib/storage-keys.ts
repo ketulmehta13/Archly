@@ -11,6 +11,8 @@ export const STORAGE_KEYS = {
   tryChat: "archly:try:chat",
   githubRepo: "archly:github-repo",
   guestName: "archly:guest-name",
+  /** Open / closed state of the editor's AI chat and side panel. */
+  panels: "archly:panels",
 } as const;
 
 /** The key a value was stored under before the rename, if there was one. */
