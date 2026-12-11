@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { CommitInput, DefaultEditor, Field, Section, TypeEditor } from "./controls";
+import { TableTags } from "./table-tags";
 
 const ACTION_LABEL: Record<ReferentialAction, string> = {
   cascade: "Cascade",
@@ -336,6 +337,8 @@ export function TableInspector({ table, focusedColumnId }: { table: Table; focus
         </ul>
         {addingIndex && <IndexForm table={table} onDone={() => setAddingIndex(false)} />}
       </Section>
+
+      <TableTags table={table} />
 
       <div className="px-4 py-3">
         <Button

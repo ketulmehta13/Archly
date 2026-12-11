@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import type { Op } from "@/core/ops/types";
+import type { SpecOp } from "@/core/ops/spec";
 import type { Schema } from "@/core/schema/types";
 import { deepEqual } from "@/core/util";
 import { useWorkspace } from "@/stores/workspace";
@@ -15,14 +15,17 @@ import { acknowledge, enqueue, flush, handleWriteError, markSynced } from "./pro
 
 const projectId = () => useWorkspace.getState().projectId;
 
-/** Adopts the server's schema (undoable) and appends the new version. */
+/** Adopts the server's spec (undoable) and appends the new version. */
 function adopt(project: ProjectDTO, version: VersionDTO | null, label: string) {
   const ws = useWorkspace.getState();
   acknowledge(project);
-  // Identical content (e.g. a plain checkpoint): keep the local object, no undo step.
-  if (!deepEqual(project.schema, ws.schema)) ws.adoptSchema(project.schema, label);
-  const schema = useWorkspace.getState().schema;
-  if (version) ws.setVersions([...ws.versions, { ...version, schema }].slice(-100));
+  // Identical content (e.g. a plain checkpoint): keep the local objects, no undo step.
+  const schemaChanged = !deepEqual(project.schema, ws.schema);
+  const extrasChanged = !deepEqual(project.spec, ws.extras);
+  if (schemaChanged || extrasChanged)
+    ws.adoptSchema(schemaChanged ? project.schema : ws.schema, label, extrasChanged ? project.spec : undefined);
+  const { schema, extras } = useWorkspace.getState();
+  if (version) ws.setVersions([...ws.versions, { ...version, schema, spec: extras }].slice(-100));
   markSynced();
 }
 
@@ -73,7 +76,7 @@ export async function importSchema(schema: Schema, label: string): Promise<boole
 }
 
 /** Applies a reviewed AI draft on the server (which re-validates it) and records a version. */
-export async function applyDraftRemote(messageId: string, ops: Op[], label: string): Promise<boolean> {
+export async function applyDraftRemote(messageId: string, ops: SpecOp[], label: string): Promise<boolean> {
   const id = projectId();
   if (!id) return false;
   return (await remote((revision) => api.apply(id, { ops, messageId, revision }), label)) !== null;

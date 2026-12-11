@@ -1,7 +1,7 @@
 import { generateMigration } from "@/core/codegen";
 import { authed, route } from "@/server/api";
 import { HttpError, json } from "@/server/http";
-import { ownedProject, schemaAt } from "@/server/projects/service";
+import { schemaAt, viewableProject } from "@/server/projects/service";
 
 /**
  * GET /api/projects/:id/diff?from=3&to=current — migration SQL between two
@@ -18,7 +18,7 @@ const ref = (v: string | null, fallback: number | "current"): number | "current"
 
 export const GET = route<{ id: string }>(async (req, { id }) => {
   const { user, db } = await authed(req);
-  const project = await ownedProject(db, user.id, id);
+  const { project } = await viewableProject(db, user.id, id);
   const url = new URL(req.url);
   const from = ref(url.searchParams.get("from"), project.currentVersion);
   const to = ref(url.searchParams.get("to"), "current");

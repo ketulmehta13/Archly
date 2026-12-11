@@ -34,6 +34,7 @@ const edgeTypes: EdgeTypes = { relation: RelationEdge };
 
 export function SchemaCanvas() {
   const schema = useWorkspace((s) => s.schema);
+  const extras = useWorkspace((s) => s.extras);
   const positions = useWorkspace((s) => s.positions);
   const collapseJunctions = useWorkspace((s) => s.collapseJunctions);
   const layoutRequest = useWorkspace((s) => s.layoutRequest);
@@ -47,8 +48,8 @@ export function SchemaCanvas() {
   const excluded = useChat((s) => s.excluded);
   const reviewDraft = useChat((s) => s.messages.find((m) => m.id === s.reviewing)?.draft);
   const preview = useMemo(
-    () => (reviewing && reviewDraft ? previewOps(schema, selectedOps(reviewDraft, excluded)) : null),
-    [reviewing, reviewDraft, excluded, schema],
+    () => (reviewing && reviewDraft ? previewOps(schema, selectedOps(reviewDraft, excluded), extras) : null),
+    [reviewing, reviewDraft, excluded, schema, extras],
   );
   const review = preview?.ok ? preview : null;
   const displaySchema = review ? review.merged : schema;

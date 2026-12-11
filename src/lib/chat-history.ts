@@ -1,13 +1,14 @@
-import { describeOp } from "@/core/ops/describe";
+import type { ModuleId } from "@/core/modules/common";
 import type { OpError, OpWarning } from "@/core/ops/issues";
-import type { Op } from "@/core/ops/types";
+import { describeSpecOp } from "@/core/ops/spec";
+import type { SpecOp } from "@/core/ops/spec";
 
 /** Chat message shape shared by the client store and the server (project chat). */
 
 export type DraftStatus = "pending" | "applied" | "discarded" | "superseded";
 
 export interface ChatDraft {
-  ops: Op[];
+  ops: SpecOp[];
   warnings: OpWarning[];
   status: DraftStatus;
   attempts: number;
@@ -16,6 +17,8 @@ export interface ChatDraft {
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
+  /** Module chat the message belongs to (missing = database). */
+  module?: ModuleId;
   content: string;
   createdAt: number;
   draft?: ChatDraft;
@@ -34,7 +37,7 @@ export function toHistory(messages: ChatMessage[]): { role: "user" | "assistant"
     .slice(-HISTORY_TURNS)
     .map((m) => {
       if (m.role === "user" || !m.draft?.ops.length) return { role: m.role, content: m.content.slice(0, 4000) };
-      const ops = m.draft.ops.map((o) => `- ${describeOp(o)}`).join("\n");
+      const ops = m.draft.ops.map((o) => `- ${describeSpecOp(o)}`).join("\n");
       return {
         role: "assistant" as const,
         content: `${m.content}\n[Proposed ops, ${m.draft.status} by the user:\n${ops}]`.slice(0, 8000),

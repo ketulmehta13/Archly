@@ -1,8 +1,13 @@
 import { z } from "zod";
+import { hasModuleAgent } from "@/core/modules/agents";
+import { MODULE_IDS } from "@/core/modules/common";
 import { schemaSchema } from "@/core/schema/zod";
+import { migrateExtras } from "@/core/spec/migrate";
+import { joinSpec } from "@/core/spec/types";
 import { validateSchema } from "@/core/schema/validate";
 import { AiConfigError, AiProviderError, draftWithRetry, getProvider } from "@/server/ai";
 import { budgetedProvider } from "@/server/ai/budget";
+import { draftModule } from "@/server/ai/module-draft";
 import { getDb } from "@/server/db";
 import { clientIp, enforceRateLimit, errorResponse, HttpError, json, readJson } from "@/server/http";
 import { createRateLimiter } from "@/server/rate-limit";
@@ -27,6 +32,10 @@ const bodySchema = z.strictObject({
     .default([]),
   /** Selected table: limits the draft to that table. */
   focus: z.string().trim().min(1).max(128).optional(),
+  /** The module whose agent drafts (default: database). */
+  module: z.enum(MODULE_IDS).optional(),
+  /** The other spec sections (requirements, backend, ...), for module agents. */
+  spec: z.unknown().optional(),
 });
 
 export async function POST(req: Request): Promise<Response> {
@@ -54,14 +63,26 @@ export async function POST(req: Request): Promise<Response> {
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(100_000)]);
     let result;
     try {
-      result = await draftWithRetry({
-        provider,
-        schema: body.schema,
-        request: body.message,
-        history: body.history,
-        focus: body.focus,
-        signal,
-      });
+      if (body.module && !hasModuleAgent(body.module))
+        throw new HttpError(400, `The ${body.module} module has no AI agent.`);
+      result =
+        body.module && body.module !== "database"
+          ? await draftModule({
+              provider,
+              module: body.module,
+              spec: joinSpec(body.schema, migrateExtras(body.spec).value),
+              request: body.message,
+              history: body.history,
+              signal,
+            })
+          : await draftWithRetry({
+              provider,
+              schema: body.schema,
+              request: body.message,
+              history: body.history,
+              focus: body.focus,
+              signal,
+            });
     } catch (e) {
       if (e instanceof AiProviderError) {
         console.error(`[ai] ${provider.name} failed:`, e.message);

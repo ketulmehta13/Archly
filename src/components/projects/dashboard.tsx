@@ -15,7 +15,7 @@ import { DIALECTS } from "@/core/schema/types";
 import type { Dialect } from "@/core/schema/types";
 import { findTemplate, TEMPLATES } from "@/core/templates";
 import { api } from "@/lib/project-api";
-import type { ProjectSummary } from "@/lib/project-api";
+import type { ProjectSummary, WorkspaceDTO, WorkspaceRole } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -218,19 +218,112 @@ function ProjectCard({
   );
 }
 
+const ROLE_LABEL: Record<WorkspaceRole, string> = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
+const NEW_WORKSPACE = "__new__";
+
+/** Switches the current workspace (a cookie on the server), or creates a new one. */
+function WorkspaceSwitcher({ workspaces, current }: { workspaces: WorkspaceDTO[]; current: string }) {
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const go = async (id: string) => {
+    if (id === NEW_WORKSPACE) return setAdding(true);
+    setBusy(true);
+    try {
+      await api.switchWorkspace(id);
+      router.refresh();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    try {
+      const { workspace } = await api.createWorkspace(name.trim());
+      toast.success(`Created "${workspace.name}"`);
+      setAdding(false);
+      setName("");
+      router.refresh();
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (adding)
+    return (
+      <form onSubmit={(e) => void create(e)} className="flex items-center gap-2">
+        <Input
+          aria-label="New workspace name"
+          className="h-8 w-52"
+          autoFocus
+          maxLength={60}
+          placeholder="Team or client name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+          Create
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)} disabled={busy}>
+          Cancel
+        </Button>
+      </form>
+    );
+
+  return (
+    <Select
+      aria-label="Workspace"
+      className="h-8 w-60 text-sm"
+      value={current}
+      disabled={busy}
+      onChange={(e) => void go(e.target.value)}
+    >
+      {workspaces.map((w) => (
+        <option key={w.id} value={w.id}>
+          {w.name}
+          {w.personal ? "" : ` · ${ROLE_LABEL[w.role]}`}
+        </option>
+      ))}
+      <option value={NEW_WORKSPACE}>+ New workspace…</option>
+    </Select>
+  );
+}
+
 export function ProjectsDashboard({
   initial,
   userName,
   initialTemplate,
+  workspaces = [],
+  currentWorkspace = "",
+  role = "owner",
 }: {
   initial: ProjectSummary[];
   userName: string;
   initialTemplate?: string;
+  workspaces?: WorkspaceDTO[];
+  currentWorkspace?: string;
+  role?: WorkspaceRole;
 }) {
   const router = useRouter();
   const dark = useIsDark();
   const [projects, setProjects] = useState(initial);
-  const [creating, setCreating] = useState(initial.length === 0 || Boolean(initialTemplate));
+  const canEdit = role !== "viewer";
+  const [creating, setCreating] = useState(canEdit && (initial.length === 0 || Boolean(initialTemplate)));
+  const [seen, setSeen] = useState(initial);
+  // The server re-renders with another workspace's projects after a switch.
+  if (seen !== initial) {
+    setSeen(initial);
+    setProjects(initial);
+  }
   const [pendingDelete, setPendingDelete] = useState<ProjectSummary | null>(null);
 
   const rename = async (p: ProjectSummary, name: string) => {
@@ -293,12 +386,18 @@ export function ProjectsDashboard({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Your projects</h1>
           <p className="mt-1 text-sm text-muted-foreground">Signed in as {userName}</p>
+          {workspaces.length > 0 && (
+            <div className="mt-3 flex items-center gap-2">
+              <WorkspaceSwitcher workspaces={workspaces} current={currentWorkspace} />
+              {role === "viewer" && <span className="text-xs text-muted-foreground">View only</span>}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={() => void logout()}>
             <LogOut /> Sign out
           </Button>
-          {!creating && (
+          {!creating && canEdit && (
             <Button onClick={() => setCreating(true)}>
               <Plus /> New project
             </Button>

@@ -1,4 +1,6 @@
+import type { ModuleId } from "@/core/modules/common";
 import type { Schema } from "@/core/schema/types";
+import type { Spec } from "@/core/spec/types";
 
 /**
  * Provider-agnostic LLM interface. A provider turns a system prompt plus a
@@ -17,7 +19,15 @@ export interface CompletionRequest {
   /** JSON Schema of the expected output, for providers with structured output. */
   outputSchema: Record<string, unknown>;
   /** Structured view of the request. Only the offline mock provider reads it. */
-  context: { schema: Schema; request: string; attempt: number; task?: "draft" | "ask" };
+  context: {
+    schema: Schema;
+    request: string;
+    attempt: number;
+    task?: "draft" | "ask";
+    /** Set for a module agent's draft (requirements, backend, frontend, design). */
+    module?: ModuleId;
+    spec?: Spec;
+  };
   signal?: AbortSignal;
   /** Called by providers that report token usage, once per completion. */
   onUsage?: (usage: TokenUsage) => void;

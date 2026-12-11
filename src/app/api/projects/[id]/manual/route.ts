@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { opsSchema } from "@/core/ops/types";
+import { specOpsSchema } from "@/core/ops/spec";
 import { schemaSchema } from "@/core/schema/zod";
 import { authed, revisionField, route } from "@/server/api";
 import { HttpError, json, readJson } from "@/server/http";
@@ -15,7 +15,7 @@ import type { ChangeInput } from "@/server/projects/service";
 
 const bodySchema = z.strictObject({
   label: z.string().max(120).default("Manual checkpoint"),
-  ops: opsSchema.optional(),
+  ops: specOpsSchema.optional(),
   schema: schemaSchema.optional(),
   source: z.enum(["manual", "import"]).default("manual"),
   revision: revisionField,

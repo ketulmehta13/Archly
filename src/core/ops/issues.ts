@@ -36,6 +36,11 @@ export const ERROR_CODES = [
   "FK_TARGET_NOT_UNIQUE",
   "FK_ACTION_INVALID",
   "DANGLING_REFERENCE",
+  // module (requirements, backend, frontend, design) checks
+  "ITEM_NOT_FOUND",
+  "DUPLICATE_ITEM",
+  "INVALID_VALUE",
+  "UNKNOWN_REFERENCE",
   // request-level checks
   "OUT_OF_SCOPE",
 ] as const;
@@ -48,6 +53,7 @@ export const WARNING_CODES = [
   "TYPE_CHANGE",
   "INDEXES_DROPPED",
   "RELATIONS_DROPPED",
+  "MODULE_NOTE",
 ] as const;
 export type WarningCode = (typeof WARNING_CODES)[number];
 

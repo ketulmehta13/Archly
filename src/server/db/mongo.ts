@@ -27,9 +27,11 @@ const definitions = {
     {
       ...base,
       ownerId: { type: String, required: true, index: true },
+      workspaceId: { type: String, index: true },
       name: { type: String, required: true },
       dialect: { type: String, required: true },
       currentSchema: { type: Mixed, required: true },
+      spec: { type: Mixed },
       positions: { type: Mixed, default: {} },
       currentVersion: { type: Number, required: true },
       latestVersion: { type: Number, required: true },
@@ -48,6 +50,8 @@ const definitions = {
       source: { type: String, required: true },
       parent: { type: Number, default: null },
       schema: { type: Mixed, required: true },
+      spec: { type: Mixed },
+      module: { type: String },
       ops: { type: Mixed, default: [] },
       authorId: { type: String, default: null },
     },
@@ -58,6 +62,7 @@ const definitions = {
       ...base,
       projectId: { type: String, required: true, index: true },
       role: { type: String, required: true },
+      module: { type: String },
       content: { type: String, default: "" },
       draft: { type: Mixed },
       error: { type: Mixed },
@@ -83,11 +88,31 @@ const definitions = {
       authorId: { type: String, default: null },
       authorName: { type: String, required: true },
       target: { type: String, default: null },
+      module: { type: String },
       body: { type: String, required: true },
     },
     opts,
   ),
   Counter: new MSchema({ ...base, count: { type: Number, required: true } }, opts),
+  Workspace: new MSchema(
+    {
+      ...base,
+      name: { type: String, required: true },
+      ownerId: { type: String, required: true, index: true },
+      personal: { type: Boolean, default: false },
+      updatedAt: { type: Number, required: true },
+    },
+    opts,
+  ),
+  Member: new MSchema(
+    {
+      ...base,
+      workspaceId: { type: String, required: true, index: true },
+      userId: { type: String, required: true, index: true },
+      role: { type: String, required: true },
+    },
+    opts,
+  ).index({ workspaceId: 1, userId: 1 }, { unique: true }),
 };
 
 type Row = { id: string };
@@ -181,5 +206,7 @@ export async function createMongoDb(uri: string): Promise<Db> {
     shares: new MongoCollection(model("Share")),
     comments: new MongoCollection(model("Comment")),
     counters: new MongoCollection(model("Counter")),
+    workspaces: new MongoCollection(model("Workspace")),
+    members: new MongoCollection(model("Member")),
   };
 }

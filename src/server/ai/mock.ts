@@ -3,6 +3,7 @@ import type { ColumnSpec, ColumnTypeInput, Op } from "@/core/ops/types";
 import { junctionInfo } from "@/core/schema/cardinality";
 import { isReservedWord, sameName, singularize } from "@/core/schema/naming";
 import type { Schema, Table } from "@/core/schema/types";
+import { mockModuleDraft } from "./mock-modules";
 import type { AiProvider, CompletionRequest } from "./types";
 
 /**
@@ -444,6 +445,9 @@ export function createMockProvider(): AiProvider {
     name: "mock",
     model: "mock-rules-v1",
     complete(req: CompletionRequest): Promise<string> {
+      const { module, spec } = req.context;
+      if (module && module !== "database" && spec)
+        return Promise.resolve(JSON.stringify(mockModuleDraft(module, spec, req.context.request)));
       if (req.context.task === "ask")
         return Promise.resolve(JSON.stringify(mockAsk(req.context.schema, req.context.request)));
       return Promise.resolve(JSON.stringify(mockDraft(req.context.schema, req.context.request)));
