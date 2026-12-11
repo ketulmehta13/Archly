@@ -1,37 +1,16 @@
 "use client";
 
-import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { ComponentProps, FormEvent } from "react";
+import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/fields";
 import { safeNext } from "@/lib/safe-next";
+import { PasswordInput } from "./password-input";
 
 type Mode = "login" | "register";
-
-/** A password input with a show/hide toggle inside its right edge. */
-function PasswordInput({ className, ...props }: Omit<ComponentProps<typeof Input>, "type">) {
-  const [visible, setVisible] = useState(false);
-  const Icon = visible ? EyeOff : Eye;
-  return (
-    <div className="relative">
-      <Input {...props} type={visible ? "text" : "password"} className={`pr-9 ${className ?? ""}`} />
-      <button
-        type="button"
-        onClick={() => setVisible((v) => !v)}
-        aria-label={visible ? "Hide password" : "Show password"}
-        aria-pressed={visible}
-        aria-controls={props.id}
-        title={visible ? "Hide password" : "Show password"}
-        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Icon className="size-4" aria-hidden />
-      </button>
-    </div>
-  );
-}
 
 const COPY: Record<Mode, { title: string; action: string; alt: string; altLink: string; altHref: string }> = {
   login: {
@@ -130,7 +109,14 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="password">Password</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              {mode === "login" && (
+                <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+                  Forgot password?
+                </Link>
+              )}
+            </div>
             <PasswordInput
               id="password"
               className="h-9"

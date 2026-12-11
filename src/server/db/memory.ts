@@ -88,6 +88,7 @@ const COLLECTIONS = [
   "counters",
   "workspaces",
   "members",
+  "tokens",
 ] as const;
 
 /** Creates an in-memory Db; with `file`, loads from and saves to that JSON file. */
@@ -132,6 +133,7 @@ export async function createMemoryDb(file?: string): Promise<Db> {
     comments: col("comments"),
     counters: col("counters"),
     workspaces: col("workspaces"),
+    tokens: col("tokens"),
     members: col("members"),
   };
 }

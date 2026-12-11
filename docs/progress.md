@@ -120,6 +120,27 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 
 **Checks:** lint, typecheck, 39 files / 507 unit tests (new: `tests/unit/modules/design.test.ts`, 22 tests; `projects.test.ts` now drafts with the design agent end to end) and build all passed.
 
+## Hotfix: sign-in with an existing account (after Phase 5)
+
+Root cause: nothing in the auth code changed. Local `npm run dev` had no `.env.local`, so `MONGODB_URI` was unset and
+the app used the development JSON store `.data/draftdb.json`, which only holds two test accounts. Accounts created on the
+live site live in its MongoDB, so they were "not found" locally. Password hashing (scrypt) is unchanged since accounts
+were added, and existing hashes verify.
+
+- Show/hide eye button on every password field (sign-in, sign-up, reset), shared `PasswordInput`.
+- Session cookie renamed `dd_session` → `archly_session`; the old name is still read, and sign-out clears both.
+- Forgot password: `/forgot-password` → `POST /api/auth/forgot` (same answer whether or not the email exists, rate
+  limited) → one-hour, single-use link (only a SHA-256 of the token is stored, `tokens` collection) →
+  `/reset-password` → `POST /api/auth/reset` (signs in). Email goes through Resend when `RESEND_API_KEY` and
+  `EMAIL_FROM` are set; otherwise email is off and, in development only, the link is printed and shown on screen.
+  Links use `APP_BASE_URL` (never the request Host in production).
+- `npm run reset-password -- email "new password"`: local recovery against MongoDB (`MONGODB_URI`) or the JSON file.
+- Existing users: personal workspaces are still created on first access. Rule for Phase 7: new account fields
+  (email verification, plan, status) must be optional, and a user without them counts as verified, on the free plan and
+  active, so older accounts are never blocked.
+- Tests: `tests/unit/server/auth.test.ts` (legacy user with a fixed pre-rename hash signs in, legacy cookie, sign-out,
+  reset flow, single use, expiry).
+
 ## Git rule (from Phase 4 on)
 - Work directly on `main` (the `archly` branch was merged into it). Commit after each phase and push to `main` only after lint, typecheck, unit tests and build pass locally, because every push deploys to Vercel.
 - The e2e job in `.github/workflows/ci.yml` is disabled (`if: false`, "re-enable after manual testing"). The lint/typecheck/test/build job still runs.

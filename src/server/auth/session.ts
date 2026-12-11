@@ -6,7 +6,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * production); development falls back to a fixed, clearly-insecure value.
  */
 
-export const SESSION_COOKIE = "dd_session";
+export const SESSION_COOKIE = "archly_session";
+/** Cookie names used before the rename. Still accepted when reading, cleared on sign-out, never set. */
+export const LEGACY_SESSION_COOKIES = ["dd_session"] as const;
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 export class AuthConfigError extends Error {}
@@ -69,6 +71,22 @@ export function sessionCookie(token: string, env: Env = process.env): string {
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}${secureFlag(env)}`;
 }
 
-export function clearedSessionCookie(env: Env = process.env): string {
-  return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(env)}`;
+export function clearedSessionCookie(env: Env = process.env, name: string = SESSION_COOKIE): string {
+  return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(env)}`;
+}
+
+/** Set-Cookie headers that clear the session under its current and legacy names. */
+export function clearedSessionHeaders(env: Env = process.env): Headers {
+  const headers = new Headers();
+  for (const name of [SESSION_COOKIE, ...LEGACY_SESSION_COOKIES]) headers.append("Set-Cookie", clearedSessionCookie(env, name));
+  return headers;
+}
+
+/** The first session token (current name first, then legacy names) that verifies. */
+export function pickSessionUid(read: (name: string) => string | undefined, secret: string, now = Date.now()): string | null {
+  for (const name of [SESSION_COOKIE, ...LEGACY_SESSION_COOKIES]) {
+    const uid = verifySessionToken(read(name), secret, now);
+    if (uid) return uid;
+  }
+  return null;
 }
