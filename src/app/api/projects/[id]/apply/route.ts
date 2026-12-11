@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { opsSchema } from "@/core/ops/types";
+import { specOpsSchema } from "@/core/ops/spec";
 import { authed, revisionField, route } from "@/server/api";
 import { json, readJson } from "@/server/http";
 import { commitChange, labelForDraft, ownedProject, toProjectDTO, toVersionDTO } from "@/server/projects/service";
@@ -11,7 +11,7 @@ import { commitChange, labelForDraft, ownedProject, toProjectDTO, toVersionDTO }
  */
 
 const bodySchema = z.strictObject({
-  ops: opsSchema.min(1),
+  ops: specOpsSchema.min(1),
   messageId: z.string().max(64).optional(),
   label: z.string().max(120).optional(),
   revision: revisionField,

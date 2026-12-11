@@ -7,10 +7,10 @@ import { HttpError } from "@/server/http";
 import {
   listMessages,
   listVersions,
-  ownedProject,
   toMessageDTO,
   toProjectDTO,
   toVersionDTO,
+  viewableProject,
 } from "@/server/projects/service";
 
 type Props = { params: Promise<{ id: string }> };
@@ -23,9 +23,9 @@ export default async function ProjectPage({ params }: Props) {
   if (!user) redirect(`/login?next=${encodeURIComponent(`/p/${id}`)}`);
   const db = await getDb();
 
-  let project;
+  let project, role;
   try {
-    project = await ownedProject(db, user.id, id);
+    ({ project, role } = await viewableProject(db, user.id, id));
   } catch (e) {
     // Not found and not yours look the same, so ids can't be probed.
     if (e instanceof HttpError && e.status === 404) notFound();
@@ -39,7 +39,7 @@ export default async function ProjectPage({ params }: Props) {
   return (
     <Editor
       initial={{
-        project: toProjectDTO(project),
+        project: toProjectDTO(project, role),
         versions: versions.map(toVersionDTO),
         messages: messages.map(toMessageDTO),
       }}
