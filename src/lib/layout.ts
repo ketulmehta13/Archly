@@ -1,4 +1,4 @@
-import ELK from "elkjs/lib/elk.bundled.js";
+import type { ELK as ElkInstance } from "elkjs/lib/elk-api";
 import type { Id, Schema } from "@/core/schema/types";
 import {
   buildNodes,
@@ -9,7 +9,13 @@ import {
 } from "./graph";
 import type { GraphOptions, Position, Positions } from "./graph";
 
-const elk = new ELK();
+// elkjs is ~1.5 MB: it loads the first time someone runs auto-layout, not with the editor.
+let elk: Promise<ElkInstance> | null = null;
+const loadElk = () =>
+  (elk ??= import("elkjs/lib/elk.bundled.js").then(({ default: ELK }) => new ELK()).catch((e: unknown) => {
+    elk = null; // let a later click retry after a network blip
+    throw e;
+  }));
 
 /**
  * Auto-layout with elkjs' layered algorithm. Edges run parent → child so
@@ -42,7 +48,7 @@ export async function autoLayout(schema: Schema, opts: GraphOptions): Promise<Po
       .map((r) => ({ id: r.id, sources: [r.to.tableId], targets: [r.from.tableId] })),
   };
 
-  const result = await elk.layout(graph);
+  const result = await (await loadElk()).layout(graph);
   const out: Positions = {};
   for (const c of result.children ?? []) out[c.id] = { x: c.x ?? 0, y: c.y ?? 0 };
   return out;

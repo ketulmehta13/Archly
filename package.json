@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "eval": "vitest run --config vitest.eval.config.ts",
+    "eval:modules": "vitest run --config vitest.eval.config.ts evals/modules.eval.ts",
     "e2e": "next build && playwright test",
     "e2e:only": "playwright test",
     "typecheck": "tsc --noEmit",

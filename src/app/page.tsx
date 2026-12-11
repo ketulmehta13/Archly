@@ -152,7 +152,7 @@ export default async function Home() {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1 outline-none">
         <section className="relative isolate overflow-hidden">
           <div className="mx-auto max-w-6xl px-6 pt-16 pb-12 text-center sm:pt-24">
             <p className="inline-flex items-center gap-2 rounded-full border bg-card/80 px-3 py-1 text-xs text-muted-foreground backdrop-blur">

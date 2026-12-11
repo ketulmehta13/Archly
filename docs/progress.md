@@ -188,6 +188,15 @@ were added, and existing hashes verify.
 - Tests: `tests/unit/server/admin-ops.test.ts` (settings merge and validation, banner, feature switches incl. register and scratch AI, prompt manager, AI log rows, suspension, ticket flow, privacy and limit, support and admin routes, share moderation, system without secrets). 46 files, 573 tests pass.
 - Note for Windows: run Vitest from PowerShell or cmd. In Git Bash it loads two copies of vitest ("failed to find the runner").
 
+## Phase 9: evals, performance, accessibility, README
+- Module-agent eval: `evals/modules.json` (67 cases: requirements 17, backend 16, frontend 16, design 18; each module has a question and an out-of-scope request that must return no ops), scorer `evals/modules.ts` (checks the resulting spec; loose name matching, colour hue families, contrast), runner `evals/modules.eval.ts` (`npm run eval:modules`, also part of `npm run eval`; results in `evals/results/modules.<provider>.md`). Offline mock: 76.1% overall (requirements 82.4%, backend 62.5%, frontend 68.8%, design 88.9%). Real models not run here: they need an API key (`EVAL_PROVIDERS=anthropic` or `gemini`).
+- The eval found two bugs in the offline design agent, now fixed: a hex colour (`#e11d48`) was ignored, and "make it feel calm…" was read as a colour named "feel", which blocked the preset match.
+- `tests/unit/evals/modules.test.ts`: at least 15 cases per module, unique ids, every starting spec builds, a question and an out-of-scope case per module, scorer rules, the two mock fixes.
+- Performance: the auto-layout engine (elkjs, 1.48 MB) loads the first time a layout runs instead of with the editor, with a column-layout fallback if it can't load; the Code tab (Monaco and every generator) loads when it is first opened. Neither is in the editor's (`/p/[id]`, `/try`) initial chunks any more. Landing and templates pages are cached and revalidate every 60 s.
+- Accessibility: "Skip to content" link as the first tab stop on every page, `id="main"` on each page's main region; audit of icon-only buttons, form controls and images found no unlabelled ones (lang, reduced motion and focus styles were already in place).
+- README: the five modules, the SaaS and admin features, a new architecture diagram and path table, new environment variables (`MONGODB_DB`, email, Razorpay, `SUPPORT_EMAIL`) and scripts, testing notes and the module eval. `.env.example` documents `SUPPORT_EMAIL`.
+- Tests: 47 files, 582 tests pass.
+
 ## Git rule (from Phase 4 on)
 - Work directly on `main` (the `archly` branch was merged into it). Commit after each phase and push to `main` only after lint, typecheck, unit tests and build pass locally, because every push deploys to Vercel.
 - The e2e job in `.github/workflows/ci.yml` is disabled (`if: false`, "re-enable after manual testing"). The lint/typecheck/test/build job still runs.
