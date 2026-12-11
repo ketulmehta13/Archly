@@ -11,8 +11,8 @@ let outside: string;
 let client: Client;
 
 beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), "draftdb-mcp-"));
-  outside = mkdtempSync(join(tmpdir(), "draftdb-outside-"));
+  root = mkdtempSync(join(tmpdir(), "archly-mcp-"));
+  outside = mkdtempSync(join(tmpdir(), "archly-outside-"));
   const server = createServer({ root, version: "test" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   client = new Client({ name: "test", version: "1.0.0" });
@@ -55,7 +55,7 @@ const postsOps = [
   { op: "addRelation", from: { table: "posts", columns: ["user_id"] }, to: { table: "users" }, onDelete: "cascade" },
 ];
 
-const schemaFile = () => JSON.parse(readFileSync(join(root, "draftdb.schema.json"), "utf8")) as { tables: { name: string; columns: { name: string }[] }[] };
+const schemaFile = () => JSON.parse(readFileSync(join(root, "archly.schema.json"), "utf8")) as { tables: { name: string; columns: { name: string }[] }[] };
 
 async function setup() {
   await call("init_schema", { dialect: "postgres" });
@@ -63,7 +63,7 @@ async function setup() {
   expect(r.isError).toBe(false);
 }
 
-describe("DraftDB MCP server", () => {
+describe("Archly MCP server", () => {
   it("lists the tools", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
@@ -103,7 +103,7 @@ describe("DraftDB MCP server", () => {
 
   it("propose_ops validates without saving", async () => {
     await setup();
-    const before = readFileSync(join(root, "draftdb.schema.json"), "utf8");
+    const before = readFileSync(join(root, "archly.schema.json"), "utf8");
 
     const good = await call("propose_ops", { ops: postsOps });
     expect(good.isError).toBe(false);
@@ -117,16 +117,16 @@ describe("DraftDB MCP server", () => {
     const shape = await call("propose_ops", { ops: [{ op: "addRelation", cardinality: "N-N", through: "x" }] });
     expect(shape.text).toMatch(/Expected shapes:\n {2}addRelation: /);
 
-    expect(readFileSync(join(root, "draftdb.schema.json"), "utf8")).toBe(before);
+    expect(readFileSync(join(root, "archly.schema.json"), "utf8")).toBe(before);
   });
 
   it("apply_ops with an invalid op changes nothing and reports an error", async () => {
     await setup();
-    const before = readFileSync(join(root, "draftdb.schema.json"), "utf8");
+    const before = readFileSync(join(root, "archly.schema.json"), "utf8");
     const r = await call("apply_ops", { ops: [{ op: "dropTable", table: "missing" }] });
     expect(r.isError).toBe(true);
     expect(r.text).toMatch(/TABLE_NOT_FOUND/);
-    expect(readFileSync(join(root, "draftdb.schema.json"), "utf8")).toBe(before);
+    expect(readFileSync(join(root, "archly.schema.json"), "utf8")).toBe(before);
   });
 
   it("reports safety findings, exports the migration and undoes the change", async () => {
@@ -204,19 +204,19 @@ describe("DraftDB MCP server", () => {
 
   it("keeps hand edits to the schema file as a version", async () => {
     await setup();
-    const edited = JSON.parse(readFileSync(join(root, "draftdb.schema.json"), "utf8")) as { tables: { name: string }[] };
+    const edited = JSON.parse(readFileSync(join(root, "archly.schema.json"), "utf8")) as { tables: { name: string }[] };
     edited.tables[0]!.name = "members";
-    writeFileSync(join(root, "draftdb.schema.json"), JSON.stringify(edited));
+    writeFileSync(join(root, "archly.schema.json"), JSON.stringify(edited));
 
     const u = await call("undo");
-    expect(u.text).toMatch(/Undid version 3 \(Edits made outside DraftDB\)/);
+    expect(u.text).toMatch(/Undid version 3 \(Edits made outside Archly\)/);
     expect(schemaFile().tables[0]!.name).toBe("users");
     const v = await call("list_versions");
-    expect(v.text).toMatch(/Edits made outside DraftDB/);
+    expect(v.text).toMatch(/Edits made outside Archly/);
   });
 
   it("rejects a schema file that is not valid", async () => {
-    writeFileSync(join(root, "draftdb.schema.json"), "{not json");
+    writeFileSync(join(root, "archly.schema.json"), "{not json");
     const r = await call("get_schema");
     expect(r.isError).toBe(true);
     expect(r.text).toMatch(/not valid JSON/);

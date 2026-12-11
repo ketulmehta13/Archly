@@ -12,8 +12,9 @@ import { api } from "@/lib/project-api";
 import { flush } from "@/lib/project-sync";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
+import { readStored, STORAGE_KEYS, writeStored } from "@/lib/storage-keys";
 
-const REPO_KEY = "draftdb:github-repo";
+const REPO_KEY = STORAGE_KEYS.githubRepo;
 const field =
   "h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -25,7 +26,7 @@ function GithubBody({ projectId }: { projectId: string }) {
   // Default: everything since the last saved version, or since the one before if nothing changed after it.
   const defaultFrom = latest && !deepEqual(latest.schema, schema) ? latest.n : (versions.at(-2)?.n ?? "empty");
   const [from, setFrom] = useState<number | "empty">(defaultFrom);
-  const [repo, setRepo] = useState(() => (typeof window === "undefined" ? "" : (localStorage.getItem(REPO_KEY) ?? "")));
+  const [repo, setRepo] = useState(() => (typeof window === "undefined" ? "" : (readStored(REPO_KEY) ?? "")));
   const [base, setBase] = useState("");
   const [token, setToken] = useState("");
   const [migrationsDir, setMigrationsDir] = useState("migrations");
@@ -52,7 +53,7 @@ function GithubBody({ projectId }: { projectId: string }) {
     setError(null);
     try {
       await flush(); // the server reads the saved working copy
-      localStorage.setItem(REPO_KEY, repo.trim());
+      writeStored(REPO_KEY, repo.trim());
       const r = await api.githubPr(projectId, {
         token: token.trim(),
         repo: repo.trim(),

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { guardedLocalStorage } from "@/lib/storage";
+import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { applyOps } from "@/core/ops/apply";
 import type { ApplyResult } from "@/core/ops/apply";
 import { opsSchema } from "@/core/ops/types";
@@ -249,7 +250,7 @@ export const useWorkspace = create<WorkspaceState>()(
       },
     }),
     {
-      name: "draftdb:try",
+      name: STORAGE_KEYS.tryWorkspace,
       version: 1,
       // Server projects are never written to localStorage (that's the /try workspace).
       storage: guardedLocalStorage(

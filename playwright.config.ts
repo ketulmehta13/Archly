@@ -28,7 +28,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
-      DRAFTDB_STORE: "memory",
+      ARCHLY_STORE: "memory",
       MOCK_AI: "1",
       AUTH_SECRET: "e2e-only-secret-not-used-anywhere-else-0123456789",
       APP_BASE_URL: `http://localhost:${PORT}`,

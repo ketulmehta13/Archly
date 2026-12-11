@@ -6,7 +6,7 @@ const node = (page: Page, text: string) => page.locator(".react-flow__node", { h
 
 test("landing page leads to the editor", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("AI drafts your schema");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("the AI app architect");
   await page.getByRole("link", { name: "Try the demo" }).click();
   // No account needed: the demo opens /try with the SaaS template loaded.
   await expect(node(page, "memberships")).toBeVisible();

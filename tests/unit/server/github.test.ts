@@ -42,11 +42,11 @@ function fakeGitHub(opts: { existingBranch?: string; existingFile?: string; stat
 
 describe("openPullRequest", () => {
   it("branches from the default branch, commits files and opens the PR", async () => {
-    const gh = fakeGitHub({ existingBranch: "draftdb/x", existingFile: "schema.prisma" });
+    const gh = fakeGitHub({ existingBranch: "archly/x", existingFile: "schema.prisma" });
     const r = await openPullRequest({
       token: TOKEN,
       repo: "acme/shop",
-      branch: "draftdb/x",
+      branch: "archly/x",
       title: "T",
       body: "B",
       files: [
@@ -55,14 +55,14 @@ describe("openPullRequest", () => {
       ],
       fetchImpl: gh.impl,
     });
-    expect(r).toEqual({ url: "https://github.com/acme/shop/pull/7", number: 7, branch: "draftdb/x-2", base: "trunk" });
+    expect(r).toEqual({ url: "https://github.com/acme/shop/pull/7", number: 7, branch: "archly/x-2", base: "trunk" });
     expect(gh.calls.every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true);
     expect(gh.calls.every((c) => c.url.startsWith("https://api.github.com/"))).toBe(true);
     const puts = gh.calls.filter((c) => c.method === "PUT");
     expect(Buffer.from(puts[0]!.body!.content, "base64").toString()).toBe("CREATE TABLE t ();");
     expect(puts[0]!.body).not.toHaveProperty("sha");
     expect(puts[1]!.body!.sha).toBe("file-sha");
-    expect(gh.calls.at(-1)!.body).toEqual({ title: "T", head: "draftdb/x-2", base: "trunk", body: "B" });
+    expect(gh.calls.at(-1)!.body).toEqual({ title: "T", head: "archly/x-2", base: "trunk", body: "B" });
   });
 
   it("explains auth failures without echoing the token", async () => {

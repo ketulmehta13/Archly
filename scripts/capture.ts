@@ -2,7 +2,7 @@
  * Captures the README screenshots and a demo video with Playwright.
  *
  *   npm run build
- *   DRAFTDB_STORE=memory MOCK_AI=1 AUTH_SECRET=capture-only-secret-0123456789abcdef npx next start -p 3100
+ *   ARCHLY_STORE=memory MOCK_AI=1 AUTH_SECRET=capture-only-secret-0123456789abcdef npx next start -p 3100
  *   CAPTURE_URL=http://localhost:3100 npm run capture
  *
  * Writes docs/screenshots/*.png and docs/screenshots/demo.webm. Uses the

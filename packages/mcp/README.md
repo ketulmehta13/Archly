@@ -1,15 +1,15 @@
-# draftdb-mcp
+# archly-mcp
 
-DraftDB's schema engine as an [MCP](https://modelcontextprotocol.io) server. A coding agent (Claude Code, Cursor, any MCP client) can design and change a relational schema with the same validated ops, linter, code generators and migration safety check as the [DraftDB web app](https://draftdb-ai.vercel.app).
+Archly's schema engine as an [MCP](https://modelcontextprotocol.io) server. A coding agent (Claude Code, Cursor, any MCP client) can design and change a relational schema with the same validated ops, linter, code generators and migration safety check as the [Archly web app](https://archly-ai.vercel.app).
 
-The schema lives in `draftdb.schema.json` in your project; every saved change is a version in `.draftdb/versions/`. Invalid ops never reach the file: every change goes through DraftDB's `applyOps` validator.
+The schema lives in `archly.schema.json` in your project; every saved change is a version in `.archly/versions/`. Invalid ops never reach the file: every change goes through Archly's `applyOps` validator.
 
 ## Tools
 
 | Tool | What it does |
 | --- | --- |
-| `init_schema` | Create an empty `draftdb.schema.json` (PostgreSQL or MySQL). |
-| `import_schema` | Build the schema from a `.sql` file, a `schema.prisma` or a DraftDB `.json` export in the project. SQL is parsed, never executed. |
+| `init_schema` | Create an empty `archly.schema.json` (PostgreSQL or MySQL). |
+| `import_schema` | Build the schema from a `.sql` file, a `schema.prisma` or a Archly `.json` export in the project. SQL is parsed, never executed. |
 | `get_schema` | The schema as a readable summary or as JSON. |
 | `describe_ops` | The op format: every op's JSON shape, column types, defaults, relation rules and conventions. |
 | `propose_ops` | Dry run: validation errors, or the change summary, migration SQL and safety findings. Saves nothing. |
@@ -28,7 +28,7 @@ Requires Node.js 20.11 or later.
 **Claude Code**, from your project folder:
 
 ```bash
-claude mcp add draftdb -- npx -y draftdb-mcp
+claude mcp add archly -- npx -y archly-mcp
 ```
 
 **Cursor**: add to `.cursor/mcp.json` in your project:
@@ -36,23 +36,23 @@ claude mcp add draftdb -- npx -y draftdb-mcp
 ```json
 {
   "mcpServers": {
-    "draftdb": {
+    "archly": {
       "command": "npx",
-      "args": ["-y", "draftdb-mcp", "--root", "/absolute/path/to/your/project"]
+      "args": ["-y", "archly-mcp", "--root", "/absolute/path/to/your/project"]
     }
   }
 }
 ```
 
-The project folder is `--root`, else `$DRAFTDB_ROOT`, else the directory the client starts the server in. The server never reads or writes outside it: `..` paths, absolute paths elsewhere and symlinks that lead out are refused.
+The project folder is `--root`, else `$ARCHLY_ROOT (or the older $DRAFTDB_ROOT)`, else the directory the client starts the server in. The server never reads or writes outside it: `..` paths, absolute paths elsewhere and symlinks that lead out are refused.
 
 **From source** (before the package is published, or to hack on it):
 
 ```bash
-git clone https://github.com/ketulmehta13/DraftDB && cd DraftDB
+git clone https://github.com/ketulmehta13/Archly && cd Archly
 npm install
 npm run mcp:build
-claude mcp add draftdb -- node /absolute/path/to/DraftDB/packages/mcp/dist/cli.js
+claude mcp add archly -- node /absolute/path/to/Archly/packages/mcp/dist/cli.js
 ```
 
 ## Example session
@@ -97,4 +97,4 @@ Changes: −1 column
 
 ## Development
 
-The server lives in the DraftDB repo at `src/mcp/` and reuses `src/core` directly. `npm run mcp:build` bundles it into `packages/mcp/dist/cli.js` with esbuild; tests are in `tests/unit/mcp/` and use an in-memory MCP client.
+The server lives in the Archly repo at `src/mcp/` and reuses `src/core` directly. `npm run mcp:build` bundles it into `packages/mcp/dist/cli.js` with esbuild; tests are in `tests/unit/mcp/` and use an in-memory MCP client.

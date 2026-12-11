@@ -9,7 +9,7 @@ export function AuthShell({ children, actions, center = true }: { children: Reac
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-center justify-between gap-3 border-b px-6 py-3">
-        <Link href="/" aria-label="DraftDB home">
+        <Link href="/" aria-label="Archly home">
           <Logo />
         </Link>
         <div className="flex items-center gap-2">

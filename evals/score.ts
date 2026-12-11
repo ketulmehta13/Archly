@@ -315,7 +315,7 @@ function categoryTable(summaries: Summary[]): string[] {
 
 export function toMarkdown(summary: Summary, results: CaseResult[]): string {
   const lines = [
-    `# DraftDB eval: ${summary.provider} (${summary.model})`,
+    `# Archly eval: ${summary.provider} (${summary.model})`,
     "",
     "| Metric | Value |",
     "| --- | --- |",
@@ -393,7 +393,7 @@ function comparisonTable(summaries: Summary[]): string[] {
  */
 export function buildSummaryMarkdown(summaries: Summary[]): string {
   const full = summaries.filter((s) => !s.filtered).sort((a, b) => rank(a) - rank(b));
-  const lines = ["# DraftDB AI eval summary", ""];
+  const lines = ["# Archly AI eval summary", ""];
   const section = (title: string, intro: string, list: Summary[]) => {
     lines.push(`## ${title}`, "", intro, "");
     if (!list.length) lines.push("_No full runs yet._", "");

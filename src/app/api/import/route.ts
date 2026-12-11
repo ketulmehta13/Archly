@@ -5,7 +5,7 @@ import { clientIp, enforceRateLimit, errorResponse, HttpError, json, readJson } 
 import { createRateLimiter } from "@/server/rate-limit";
 
 /**
- * POST /api/import — SQL DDL or a Prisma schema → DraftDB schema JSON.
+ * POST /api/import — SQL DDL or a Prisma schema → Archly schema JSON.
  * Input is only tokenised and parsed, never executed. Size-capped and
  * rate-limited; the result is validated through the normal op pipeline.
  */

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { guardedLocalStorage } from "@/lib/storage";
+import { STORAGE_KEYS } from "@/lib/storage-keys";
 import type { OpError, OpWarning } from "@/core/ops/issues";
 import { opsSchema } from "@/core/ops/types";
 import type { Op } from "@/core/ops/types";
@@ -214,7 +215,7 @@ export const useChat = create<ChatState>()(
 
     },
     {
-      name: "draftdb:try:chat",
+      name: STORAGE_KEYS.tryChat,
       version: 1,
       // Project chats live on the server; only the /try conversation is kept locally.
       storage: guardedLocalStorage(

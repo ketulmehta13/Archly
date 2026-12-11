@@ -1,4 +1,4 @@
-# DraftDB eval: gemini (gemini-3.5-flash-lite)
+# Archly eval: gemini (gemini-3.5-flash-lite)
 
 | Metric | Value |
 | --- | --- |

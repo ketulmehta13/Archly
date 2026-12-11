@@ -1,4 +1,4 @@
-# DraftDB eval: mock (mock-rules-v1)
+# Archly eval: mock (mock-rules-v1)
 
 | Metric | Value |
 | --- | --- |

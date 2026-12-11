@@ -13,7 +13,7 @@ type Mode = "login" | "register";
 
 const COPY: Record<Mode, { title: string; action: string; alt: string; altLink: string; altHref: string }> = {
   login: {
-    title: "Sign in to DraftDB",
+    title: "Sign in to Archly",
     action: "Sign in",
     alt: "New here?",
     altLink: "Create an account",

@@ -18,11 +18,11 @@ import { DIALECT_LABEL } from "@/core/schema/dialects";
 import { DIALECTS, emptySchema } from "@/core/schema/types";
 import type { Schema } from "@/core/schema/types";
 import { deepEqual } from "@/core/util";
-import { parseSchemaJson, Project, SCHEMA_FILE, ToolError } from "./project";
+import { parseSchemaJson, Project, ToolError } from "./project";
 
 /**
- * DraftDB as an MCP server, in file mode: a coding agent edits the schema in
- * `draftdb.schema.json` with the same ops, validator, linter, code generators
+ * Archly as an MCP server, in file mode: a coding agent edits the schema in
+ * `archly.schema.json` (or an older `draftdb.schema.json`) with the same ops, validator, linter, code generators
  * and migration safety check as the web app. Every change goes through
  * `applyOps`; nothing outside the project folder is touched.
  */
@@ -33,8 +33,8 @@ export interface ServerOptions {
   version?: string;
 }
 
-const INSTRUCTIONS = `DraftDB edits a relational database schema stored in ${SCHEMA_FILE} in the project folder.
-Workflow: get_schema to read it, describe_ops for the op format, propose_ops to validate a change and preview its diff, migration and safety findings without saving, then apply_ops with the same ops to save it as a new version. undo returns to the previous version. export writes SQL, Prisma, Mongoose, JSON or a migration between versions. Start a project with init_schema or import_schema (from a .sql, schema.prisma or DraftDB .json file).`;
+const instructions = (schemaFile: string) => `Archly edits a relational database schema stored in ${schemaFile} in the project folder.
+Workflow: get_schema to read it, describe_ops for the op format, propose_ops to validate a change and preview its diff, migration and safety findings without saving, then apply_ops with the same ops to save it as a new version. undo returns to the previous version. export writes SQL, Prisma, Mongoose, JSON or a migration between versions. Start a project with init_schema or import_schema (from a .sql, schema.prisma or Archly .json file).`;
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
@@ -58,7 +58,7 @@ function run<A>(fn: (args: A) => string | ToolResult) {
 const opsInput = z
   .array(z.unknown())
   .max(100)
-  .describe("Ops in DraftDB's op format (see describe_ops). Applied in order, by name.");
+  .describe("Ops in Archly's op format (see describe_ops). Applied in order, by name.");
 
 type Check =
   | { ok: true; ops: Op[]; after: Schema; warnings: OpWarning[] }
@@ -113,7 +113,7 @@ function changeReport(before: Schema, c: Extract<Check, { ok: true }>): string {
 function baseline(project: Project, current: Schema): void {
   const head = project.head();
   if (head === null) project.save(current, "Initial schema", null);
-  else if (!deepEqual(project.version(head).schema, current)) project.save(current, "Edits made outside DraftDB", head);
+  else if (!deepEqual(project.version(head).schema, current)) project.save(current, "Edits made outside Archly", head);
 }
 
 function versionLabel(project: Project, n: number | null): string {
@@ -130,19 +130,19 @@ function inferFormat(path: string): "sql" | "prisma" | "json" {
 
 export function createServer({ root, version = "0.0.0" }: ServerOptions): McpServer {
   const project = new Project(root);
-  const server = new McpServer({ name: "draftdb", version }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "archly", version }, { instructions: instructions(project.schemaFile) });
 
   server.registerTool(
     "init_schema",
     {
       title: "Create an empty schema",
-      description: `Creates an empty ${SCHEMA_FILE} for the given dialect. Fails if the file already exists.`,
+      description: `Creates an empty ${project.schemaFile} for the given dialect. Fails if the file already exists.`,
       inputSchema: { dialect: z.enum(DIALECTS).default("postgres") },
     },
     run(({ dialect }: { dialect: (typeof DIALECTS)[number] }) => {
-      if (project.hasSchema()) throw new ToolError(`${SCHEMA_FILE} already exists. Use get_schema to read it.`);
+      if (project.hasSchema()) throw new ToolError(`${project.schemaFile} already exists. Use get_schema to read it.`);
       const v = project.save(emptySchema(dialect), "Empty schema", null);
-      return `Created ${SCHEMA_FILE} (${DIALECT_LABEL[dialect]}, empty) as version ${v.n}.`;
+      return `Created ${project.schemaFile} (${DIALECT_LABEL[dialect]}, empty) as version ${v.n}.`;
     }),
   );
 
@@ -150,7 +150,7 @@ export function createServer({ root, version = "0.0.0" }: ServerOptions): McpSer
     "import_schema",
     {
       title: "Import a schema from SQL, Prisma or JSON",
-      description: `Builds the schema from a file in the project: SQL DDL (.sql), a Prisma schema (.prisma) or a DraftDB JSON export (.json). SQL is parsed, never executed. Replaces ${SCHEMA_FILE} as a new version (undo restores the previous one).`,
+      description: `Builds the schema from a file in the project: SQL DDL (.sql), a Prisma schema (.prisma) or a Archly JSON export (.json). SQL is parsed, never executed. Replaces ${project.schemaFile} as a new version (undo restores the previous one).`,
       inputSchema: {
         path: z.string().max(1024).describe("File path, relative to the project folder."),
         format: z.enum(["sql", "prisma", "json"]).optional().describe("Defaults from the file extension."),
@@ -190,7 +190,7 @@ export function createServer({ root, version = "0.0.0" }: ServerOptions): McpSer
     "get_schema",
     {
       title: "Read the schema",
-      description: "Returns the current schema as a readable summary (default) or as DraftDB JSON.",
+      description: "Returns the current schema as a readable summary (default) or as Archly JSON.",
       inputSchema: { format: z.enum(["text", "json"]).default("text") },
       annotations: { readOnlyHint: true },
     },
@@ -198,7 +198,7 @@ export function createServer({ root, version = "0.0.0" }: ServerOptions): McpSer
       const schema = project.readSchema();
       if (format === "json") return exportSchema(schema, "json");
       const head = project.head();
-      return `${SCHEMA_FILE} · ${DIALECT_LABEL[schema.dialect]} · ${schema.tables.length} tables · ${versionLabel(project, head)}\n\n${schemaToText(schema)}`;
+      return `${project.schemaFile} · ${DIALECT_LABEL[schema.dialect]} · ${schema.tables.length} tables · ${versionLabel(project, head)}\n\n${schemaToText(schema)}`;
     }),
   );
 
@@ -239,7 +239,7 @@ export function createServer({ root, version = "0.0.0" }: ServerOptions): McpSer
     "apply_ops",
     {
       title: "Apply and save a change",
-      description: `Validates ops and, if every op is valid, saves the result to ${SCHEMA_FILE} as a new version (undo restores the previous one). Invalid ops change nothing.`,
+      description: `Validates ops and, if every op is valid, saves the result to ${project.schemaFile} as a new version (undo restores the previous one). Invalid ops change nothing.`,
       inputSchema: {
         ops: opsInput,
         label: z.string().max(200).optional().describe("Short description for the version history."),
@@ -284,7 +284,7 @@ export function createServer({ root, version = "0.0.0" }: ServerOptions): McpSer
     "export",
     {
       title: "Export code or a migration",
-      description: "Generates SQL DDL, a Prisma schema, Mongoose models, DraftDB JSON, or a migration between two versions (with its safety findings). Returns the text, or writes it to `output` inside the project folder.",
+      description: "Generates SQL DDL, a Prisma schema, Mongoose models, Archly JSON, or a migration between two versions (with its safety findings). Returns the text, or writes it to `output` inside the project folder.",
       inputSchema: {
         format: z.enum(["sql", "prisma", "mongoose", "json", "migration"]),
         from: z
@@ -346,7 +346,7 @@ export function createServer({ root, version = "0.0.0" }: ServerOptions): McpSer
     "undo",
     {
       title: "Undo the last change",
-      description: `Returns ${SCHEMA_FILE} to the version before the current one. Versions are kept, so an undone change can still be exported or compared.`,
+      description: `Returns ${project.schemaFile} to the version before the current one. Versions are kept, so an undone change can still be exported or compared.`,
     },
     run(() => {
       const { restored, undone } = project.undo();

@@ -108,7 +108,7 @@ export function TopBar() {
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b bg-card px-2">
-      <Link href="/" aria-label="DraftDB home" className="mr-1 rounded-md p-1 hover:bg-muted">
+      <Link href="/" aria-label="Archly home" className="mr-1 rounded-md p-1 hover:bg-muted">
         <LogoMark className="size-6" />
       </Link>
       <ToolButton label="Toggle AI chat" pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)}>
