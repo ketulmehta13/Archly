@@ -8,9 +8,22 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "DraftDB: AI drafts your schema. You approve it.", template: "%s · DraftDB" },
+  title: { default: "Archly: the AI app architect", template: "%s · Archly" },
   description:
-    "Describe database changes in plain English. DraftDB drafts them on an ERD canvas for your review and ships them as real migrations.",
+    "Archly turns an app idea into a full blueprint: requirements, database, backend, frontend and design, with every AI change reviewed before it lands.",
+  applicationName: "Archly",
+  openGraph: {
+    title: "Archly: the AI app architect",
+    description:
+      "Turn an app idea into a full blueprint: requirements, database, backend, frontend and design. Every AI change is reviewed before it lands.",
+    siteName: "Archly",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Archly: the AI app architect",
+    description: "Turn an app idea into a full blueprint, with every AI change reviewed before it lands.",
+  },
 };
 
 export const viewport: Viewport = {

@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { TEMPLATES } from "@/core/templates";
 
 export const metadata: Metadata = {
-  title: { absolute: "DraftDB: AI drafts your schema. You approve it." },
+  title: { absolute: "Archly: the AI app architect" },
 };
 
 const FEATURES = [
@@ -61,7 +61,7 @@ export default function Home() {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
-          <Link href="/" aria-label="DraftDB home">
+          <Link href="/" aria-label="Archly home">
             <Logo />
           </Link>
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -93,10 +93,10 @@ export default function Home() {
               <span className="size-1.5 rounded-full bg-[var(--added)]" aria-hidden /> Draft → Review → Ship
             </p>
             <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold tracking-tight sm:text-6xl">
-              AI drafts your schema. <span className="text-primary">You approve it.</span>
+              Archly: <span className="text-primary">the AI app architect</span>
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">
-              Describe database changes in plain English. DraftDB drafts them as small, validated edits on a live ERD;
+              Describe database changes in plain English. Archly drafts them as small, validated edits on a live ERD;
               you review the draft and ship a real migration.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -187,7 +187,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-muted-foreground">
           <div className="flex items-center gap-3">
             <Logo />
-            <span>AI drafts your schema. You approve it.</span>
+            <span>Archly: the AI app architect</span>
           </div>
           <nav aria-label="Footer" className="flex gap-5">
             <Link href="/try" className="hover:text-foreground">
@@ -199,7 +199,7 @@ export default function Home() {
             <Link href="/projects" className="hover:text-foreground">
               Projects
             </Link>
-            <a href="https://github.com/ketulmehta13/DraftDB" className="hover:text-foreground">
+            <a href="https://github.com/ketulmehta13/Archly" className="hover:text-foreground">
               GitHub
             </a>
           </nav>

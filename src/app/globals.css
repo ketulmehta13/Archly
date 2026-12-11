@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * DraftDB theme. "Blueprint" indigo is the brand colour; green / red / amber
+ * Archly theme. "Blueprint" indigo is the brand colour; green / red / amber
  * are reserved for draft review (added / removed / modified) and used for
  * nothing else, so they always mean the same thing.
  */

@@ -301,7 +301,7 @@ export async function introspectPostgres(opts: IntrospectOptions): Promise<Intro
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
     statement_timeout: STATEMENT_TIMEOUT_MS,
     query_timeout: STATEMENT_TIMEOUT_MS + 2_000,
-    application_name: "draftdb-introspect",
+    application_name: "archly-introspect",
   };
 
   const client = await (opts.createClient ?? defaultCreateClient)(config);
@@ -322,7 +322,7 @@ export async function introspectPostgres(opts: IntrospectOptions): Promise<Intro
     if (rows.tables.length > MAX_TABLES)
       throw new HttpError(
         422,
-        `That schema has more than ${MAX_TABLES} tables, which is more than DraftDB can import.`,
+        `That schema has more than ${MAX_TABLES} tables, which is more than Archly can import.`,
       );
     return { ddl: catalogToDdl(rows), tables: rows.tables.length, schema, rowEstimates: rowEstimates(rows.tables) };
   } catch (e) {

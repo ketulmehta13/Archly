@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * DraftDB mark: a table card drawn as a dashed "draft" outline whose header
- * row is solid, i.e. a schema on its way from draft to shipped.
+ * Archly mark: a table card drawn as a dashed "draft" outline whose header
+ * row is solid, i.e. a blueprint on its way from draft to shipped.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
@@ -30,7 +30,7 @@ export function Logo({ className }: { className?: string }) {
     <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
       <LogoMark />
       <span>
-        Draft<span className="text-primary">DB</span>
+        Arch<span className="text-primary">ly</span>
       </span>
     </span>
   );
