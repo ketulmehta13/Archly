@@ -1,10 +1,10 @@
 {
-  "name": "draftdb-mcp",
+  "name": "archly-mcp",
   "version": "0.1.0",
-  "description": "DraftDB schema tools for MCP clients: validated schema edits, linting, SQL/Prisma/Mongoose export and migrations with a safety check.",
+  "description": "Archly schema tools for MCP clients: validated schema edits, linting, SQL/Prisma/Mongoose export and migrations with a safety check.",
   "type": "module",
   "bin": {
-    "draftdb-mcp": "dist/cli.js"
+    "archly-mcp": "dist/cli.js"
   },
   "files": [
     "dist",
@@ -32,7 +32,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ketulmehta13/DraftDB.git",
+    "url": "git+https://github.com/ketulmehta13/Archly.git",
     "directory": "packages/mcp"
   }
 }

@@ -22,9 +22,9 @@ await build({
   external: Object.keys(pkg.dependencies),
   // Generated output: keep it out of the repo's lint run.
   banner: { js: "#!/usr/bin/env node\n/* eslint-disable */" },
-  define: { __DRAFTDB_MCP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __ARCHLY_MCP_VERSION__: JSON.stringify(pkg.version) },
   legalComments: "none",
   logLevel: "warning",
 });
 chmodSync(outfile, 0o755);
-process.stdout.write(`Built ${outfile} (draftdb-mcp ${pkg.version})\n`);
+process.stdout.write(`Built ${outfile} (archly-mcp ${pkg.version})\n`);
