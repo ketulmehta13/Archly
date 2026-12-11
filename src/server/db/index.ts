@@ -1,6 +1,7 @@
 import "server-only";
 import { join } from "node:path";
 import { createMemoryDb } from "./memory";
+import { describeMongo } from "./mongo-target";
 import { DbConfigError } from "./types";
 import type { Db } from "./types";
 
@@ -24,11 +25,19 @@ export function getDb(env: Record<string, string | undefined> = process.env): Pr
   return cache.__archlyDb;
 }
 
+/** One line, once per process, saying where accounts and projects are read from (never the password). */
+export function describeStore(env: Record<string, string | undefined> = process.env): string {
+  if ((env.ARCHLY_STORE ?? env.DRAFTDB_STORE) === "memory") return "in-memory store (ARCHLY_STORE=memory)";
+  if (env.MONGODB_URI) return describeMongo(env.MONGODB_URI, env);
+  return `JSON file ${join(".data", "draftdb.json")} (MONGODB_URI is not set)`;
+}
+
 async function open(env: Record<string, string | undefined>): Promise<Db> {
+  if (env.NODE_ENV !== "test") console.info(`[archly] Database: ${describeStore(env)}`);
   if ((env.ARCHLY_STORE ?? env.DRAFTDB_STORE) === "memory") return createMemoryDb();
   if (env.MONGODB_URI) {
     const { createMongoDb } = await import("./mongo");
-    return createMongoDb(env.MONGODB_URI);
+    return createMongoDb(env.MONGODB_URI, env);
   }
   if (env.NODE_ENV === "production")
     throw new DbConfigError("No database configured: set MONGODB_URI.");

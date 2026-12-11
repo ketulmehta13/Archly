@@ -3,6 +3,7 @@ import * as authMe from "@/app/api/auth/route";
 import * as forgot from "@/app/api/auth/forgot/route";
 import * as login from "@/app/api/auth/login/route";
 import * as logout from "@/app/api/auth/logout/route";
+import * as projects from "@/app/api/projects/route";
 import * as reset from "@/app/api/auth/reset/route";
 import { authSecret, consumeToken, createSessionToken, issueToken } from "@/server/auth";
 import { TOKEN_TTL_MS } from "@/server/auth/tokens";
@@ -59,6 +60,17 @@ describe("existing accounts", () => {
     expect(cookieOf(r.headers)).toMatch(/^archly_session=/);
     const me = await call(authMe.GET, "GET", undefined, cookieOf(r.headers));
     expect(me.data.user.id).toBe(LEGACY_USER.id);
+  });
+
+  it("lets a pre-rename user with no workspace, verification, status or plan fields reach their projects", async () => {
+    const r = await call(login.POST, "POST", { email: LEGACY_USER.email, password: "legacy password 2025" });
+    expect(r.status).toBe(200);
+    const list = await call(projects.GET, "GET", undefined, cookieOf(r.headers));
+    expect(list.status).toBe(200);
+    expect(list.data.projects).toEqual([]);
+    expect(list.data.workspaceId).toBeTruthy();
+    // Signing in never rewrites the account record.
+    expect(await db.users.findOne({ id: LEGACY_USER.id })).toEqual(LEGACY_USER);
   });
 
   it("still rejects a wrong password", async () => {

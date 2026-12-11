@@ -141,6 +141,15 @@ were added, and existing hashes verify.
 - Tests: `tests/unit/server/auth.test.ts` (legacy user with a fixed pre-rename hash signs in, legacy cookie, sign-out,
   reset flow, single use, expiry).
 
+## Hotfix 2: database check and password tools (after the design pass)
+- Root cause (local): there is no `.env.local`, so `MONGODB_URI` is unset and the local app reads `.data/draftdb.json`, which has no account for the live user (`npm run check-login -- <email>` prints "JSON file … (MONGODB_URI is not set)"). The account lives in the Atlas `draftdb` database.
+- Risk fixed: the app never named the MongoDB database, so a `MONGODB_URI` without a path would use mongoose's default `test` database. `src/server/db/mongo-target.ts` now picks `MONGODB_DB`, then the URI path, then `draftdb`; the app and the scripts share it. No new database is created or switched to.
+- The server logs one line at start-up with the store in use (`[archly] Database: MongoDB database "draftdb" on <host> (from …)`, never the password).
+- `npm run check-login -- <email>`: database in use, the stored account (hash summarised, not printed), workspaces, missing verification / status / plan fields (treated as verified / active / free) and a hidden password check with the app's `verifyPassword`.
+- `npm run reset-password -- <email>`: asks twice (hidden), hashes with `hashPassword`, writes to the same database and verifies the read-back. The password is no longer accepted as an argument (it would land in the shell history).
+- Login flow traced: email trimmed and lowercased (as at registration since the first version), `users.findOne({ email })`, `verifyPassword`, `archly_session` cookie (old `dd_session` accepted). No new check can block an existing account; workspaces are created on first visit.
+- Tests: legacy user reaches `/api/projects` after sign-in and the record is untouched; database-name selection and credential-free descriptions.
+
 ## Premium design pass, shell (after the hotfix)
 - Global: dot grid on every page (`body`, fixed, 20px, fainter in dark), `surface` / `surface-float` utilities (hairline border, soft shadow, translucent + blur), method colour tokens (GET green, POST blue, PATCH amber, DELETE red), tabular numbers, 150–200ms motion with a reduced-motion override.
 - Shared pieces: `Drawer` (right sheet), `Menu` ("…" dropdown), `Popover` in `components/ui/overlays.tsx`; `DocPage`, `ModuleEmpty`, `ExpandRow` (row → detail drawer, hover duplicate / delete) in `modules/doc-parts.tsx`.
