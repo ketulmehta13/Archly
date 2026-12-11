@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   FileText,
+  Gauge,
   LayoutTemplate,
   Lightbulb,
   Loader2,
@@ -12,6 +13,8 @@ import {
   Pencil,
   Plus,
   Search,
+  Settings,
+  Shield,
   SquareTerminal,
   Trash2,
   X,
@@ -22,6 +25,7 @@ import { Dialog } from "radix-ui";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { toast, Toaster } from "sonner";
+import { toastError } from "@/lib/toast-error";
 import { useIsDark } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/fields";
@@ -38,7 +42,6 @@ import { api } from "@/lib/project-api";
 import type { ProjectSummary, WorkspaceDTO, WorkspaceRole } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 function relativeTime(ts: number): string {
   const s = Math.round((Date.now() - ts) / 1000);
@@ -126,7 +129,7 @@ function NewProjectBody({ initialTemplate }: { initialTemplate?: string }) {
       });
       router.push(source === "idea" ? `/p/${project.id}?idea=${encodeURIComponent(idea.trim())}` : `/p/${project.id}`);
     } catch (err) {
-      toast.error(errorText(err));
+      toastError(err);
       setBusy(false);
     }
   };
@@ -410,7 +413,7 @@ function WorkspaceSwitcher({ workspaces, current }: { workspaces: WorkspaceDTO[]
       await api.switchWorkspace(id);
       router.refresh();
     } catch (e) {
-      toast.error(errorText(e));
+      toastError(e);
     } finally {
       setBusy(false);
     }
@@ -427,7 +430,7 @@ function WorkspaceSwitcher({ workspaces, current }: { workspaces: WorkspaceDTO[]
       setName("");
       router.refresh();
     } catch (err) {
-      toast.error(errorText(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -502,9 +505,11 @@ export function ProjectsDashboard({
   workspaces = [],
   currentWorkspace = "",
   role = "owner",
+  isAdmin = false,
 }: {
   initial: ProjectSummary[];
   userName: string;
+  isAdmin?: boolean;
   initialTemplate?: string;
   workspaces?: WorkspaceDTO[];
   currentWorkspace?: string;
@@ -536,7 +541,7 @@ export function ProjectsDashboard({
       );
     } catch (e) {
       setProjects((ps) => ps.map((x) => (x.id === p.id ? p : x)));
-      toast.error(errorText(e));
+      toastError(e);
     }
   };
 
@@ -556,7 +561,7 @@ export function ProjectsDashboard({
       ]);
       toast.success(`Duplicated "${p.name}"`);
     } catch (e) {
-      toast.error(errorText(e));
+      toastError(e);
     }
   };
 
@@ -567,7 +572,7 @@ export function ProjectsDashboard({
       toast.success(`Deleted "${p.name}"`);
     } catch (e) {
       setProjects((ps) => [...ps, p].sort((a, b) => b.updatedAt - a.updatedAt));
-      toast.error(errorText(e));
+      toastError(e);
     }
   };
 
@@ -598,6 +603,10 @@ export function ProjectsDashboard({
             items={[
               { label: "Browse templates", icon: <LayoutTemplate />, onSelect: () => router.push("/templates") },
               { label: "Scratch editor (this browser)", icon: <SquareTerminal />, onSelect: () => router.push("/try") },
+              "separator",
+              { label: "Settings", icon: <Settings />, onSelect: () => router.push("/settings") },
+              { label: "Plan and usage", icon: <Gauge />, onSelect: () => router.push("/settings?tab=plan") },
+              ...(isAdmin ? [{ label: "Admin", icon: <Shield />, onSelect: () => router.push("/admin") }] : []),
               "separator",
               { label: "Sign out", icon: <LogOut />, onSelect: () => void logout() },
             ]}

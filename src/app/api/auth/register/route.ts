@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { PLAN_IDS } from "@/core/plans";
+import { sendVerification } from "@/server/account/service";
 import { route } from "@/server/api";
 import { authSecret, createSessionToken, hashPassword, publicUser, sessionCookie } from "@/server/auth";
 import { DuplicateKeyError, getDb } from "@/server/db";
@@ -6,7 +8,12 @@ import { clientIp, enforceRateLimit, HttpError, json, readJson } from "@/server/
 import { newId } from "@/server/projects/service";
 import { createRateLimiter } from "@/server/rate-limit";
 
-/** POST /api/auth/register — { email, password, name? } → creates the account and signs in. */
+/**
+ * POST /api/auth/register — { email, password, name?, plan? } → creates the
+ * account, signs in and sends the verification email. The account works at
+ * once; verification is asked for in onboarding and Settings. `devVerifyUrl`
+ * is returned only outside production while email is off.
+ */
 
 const limiter = createRateLimiter({ limit: 10, windowMs: 60_000 });
 const TAKEN = "An account with this email already exists. Sign in instead.";
@@ -20,6 +27,8 @@ const bodySchema = z.strictObject({
     .pipe(z.email("Enter a valid email address.")),
   password: z.string().min(8, "Use at least 8 characters.").max(200),
   name: z.string().trim().max(80).optional(),
+  /** The plan picked on the pricing page, offered again at the end of onboarding. */
+  plan: z.enum(PLAN_IDS).optional(),
 });
 
 export const POST = route(async (req) => {
@@ -35,6 +44,9 @@ export const POST = route(async (req) => {
     name: body.name || body.email.split("@")[0]!.slice(0, 80),
     passwordHash: await hashPassword(body.password),
     createdAt: Date.now(),
+    emailVerified: false,
+    onboardingPending: true,
+    ...(body.plan && body.plan !== "free" ? { onboarding: { plan: body.plan } } : {}),
   };
   try {
     await db.users.insert(user);
@@ -42,8 +54,13 @@ export const POST = route(async (req) => {
     if (e instanceof DuplicateKeyError) throw new HttpError(409, TAKEN);
     throw e;
   }
+  // Email trouble must never fail the sign-up: the link can be re-sent from Settings.
+  const verification = await sendVerification(db, user, req).catch((e: unknown) => {
+    console.error("[auth] verification email failed:", e instanceof Error ? e.message : e);
+    return null;
+  });
   return json(
-    { user: publicUser(user) },
+    { user: publicUser(user), ...(verification?.devUrl ? { devVerifyUrl: verification.devUrl } : {}) },
     { status: 201, headers: { "Set-Cookie": sessionCookie(createSessionToken(user.id, secret)) } },
   );
 });

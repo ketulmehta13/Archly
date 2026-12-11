@@ -163,6 +163,19 @@ were added, and existing hashes verify.
 - The starter was checked by generating it from the SaaS and Booking templates and running `next build` on each: both build and type-check.
 - Tests: `tests/unit/spec/consistency.test.ts`, `tests/unit/export/export.test.ts`. 42 files, 530 tests pass.
 
+## Login fix 3 (during Phase 7)
+- Root cause: the dev server opened the JSON file store before `MONGODB_URI` was added to `.env.local`, and the store was cached for the whole process, so sign-in looked for the account in the wrong place (401). `getDb` now reopens the store when `MONGODB_URI`, `MONGODB_DB` or `ARCHLY_STORE` change (Next reloads `.env.local` without a restart).
+
+## Phase 7: plans, limits, customer journey, members, Admin part 1
+- Plans live in the database (`plans`, seeded from `DEFAULT_PLANS`: Free ₹0 / Pro ₹799 / Team ₹2,499) and are edited in Admin → Plans. A workspace without a plan is Free.
+- Limits (`src/server/billing/service.ts`, HTTP 402 with `details.code = "plan_limit"`): projects per workspace (create and duplicate), AI requests per user per month (project AI drafts, counted with compare-and-swap in `usage`), members per workspace (members plus open invites), GitHub PRs and issues, starter export (Export view). Existing projects over a limit are kept; only new ones are refused. The UI shows plan limits as a toast with an Upgrade button, an "See plans and upgrade" link in the AI chat, and an "Upgrade to download" state on the starter card.
+- Journey: sign-up (with `?plan=` from the pricing table) → `/onboarding` (verification notice with resend, three optional questions, plan choice; a paid choice becomes an upgrade request) → projects. `/verify-email?token=` confirms the address (7-day single-use link); in development with email off the link is shown on screen. Sign-in never depends on verification.
+- Upgrades: Settings → Plan requests a paid plan (one pending per workspace), cancels it, or moves to Free at once. Razorpay is the only stub (`src/server/billing/payments.ts`: interface plus `createCheckout` → manual): until it is wired, admins approve requests in Admin → Upgrade requests after the payment is confirmed.
+- Settings (`/settings?tab=profile|security|plan|members`): name, email status and resend, password change (current password required, rate limited), plan and usage meters, plan history, members (role change, remove, leave, transfer ownership of team workspaces) and invitations (email, 7-day link, withdraw; dev link with email off). `/invite/<token>` accepts for the invited address only.
+- Admin (`/admin`, 404 for non-admins): sidebar; Overview (KPI cards, 14-day sign-ups, workspaces by plan, newest users); Users, Upgrade requests and Audit log as data tables (sticky header, search, filters, pagination, row actions) with drawers; Plans editor. Every change is written to the audit log.
+- `npm run make-admin -- <email> [--remove]` (same database as the app). `.env.example` documents `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`.
+- Tests: `tests/unit/server/saas.test.ts` (limits, AI month counter, upgrade request / decide / cancel / downgrade, invites and quota, transfer, register → verify → onboarding, password change, billing API, admin 404 and user updates). 45 files, 559 tests pass.
+
 ## Git rule (from Phase 4 on)
 - Work directly on `main` (the `archly` branch was merged into it). Commit after each phase and push to `main` only after lint, typecheck, unit tests and build pass locally, because every push deploys to Vercel.
 - The e2e job in `.github/workflows/ci.yml` is disabled (`if: false`, "re-enable after manual testing"). The lint/typecheck/test/build job still runs.
@@ -181,3 +194,4 @@ At the user's request, Playwright e2e tests are no longer run or edited during t
 - Add: collapsible chat journey (Ctrl/⌘ K, Esc, focus return, remembered state, overlay drawer below 1280px, badge + draft bar with the chat closed, Ask AI bar).
 - Update for the premium shell: the chat toggle is now the bottom "Ask Archly" pill (id `ai-command-bar`), ChatDock / Ask AI bar were removed, the module stepper is a pill group, the side panel starts collapsed and "Issues" became the "Health" tab; the dialect select and the import/export menu moved into the canvas toolbar.
 - Add: Export journey (download each file, starter zip contents) and the Health pill / panel.
+- Add: SaaS journeys: sign-up → onboarding → verify link; Free limits (4th project, starter export, GitHub) with the Upgrade toast; Settings tabs; invite → accept with the right and the wrong account; admin approves an upgrade. Register now lands on `/onboarding`, so specs that expect `/projects` right after sign-up need updating.

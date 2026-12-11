@@ -1,4 +1,11 @@
 import type { ModuleId } from "@/core/modules/common";
+import type { PlanDef, PlanId } from "@/core/plans";
+import type { AccountDTO } from "@/server/account/service";
+import type { AdminOverview, AdminUpgradeRow, AdminUserRow } from "@/server/admin/service";
+import type { Checkout } from "@/server/billing/payments";
+import type { UpgradeDTO } from "@/server/billing/service";
+import type { AuditRecord } from "@/server/db/types";
+import type { InviteDTO, InviteInfo, MemberDTO } from "@/server/workspaces/members";
 import type { OpWarning } from "@/core/ops/issues";
 import type { SpecOp } from "@/core/ops/spec";
 import type { Dialect, Schema } from "@/core/schema/types";
@@ -9,6 +16,24 @@ import type { Positions } from "./graph";
 import type { Version, VersionSource } from "./versions";
 
 /** Browser-side client for the project API (shapes mirror src/server/projects/service.ts). */
+
+export type { AccountDTO, AdminOverview, AdminUpgradeRow, AdminUserRow, AuditRecord, InviteDTO, InviteInfo, MemberDTO, UpgradeDTO };
+
+export interface BillingDTO {
+  plans: PlanDef[];
+  workspace: { id: string; name: string; personal: boolean; role: WorkspaceRole; planSince: number | null };
+  plan: PlanDef;
+  usage: { month: string; projects: number; members: number; openInvites: number; aiRequests: number };
+  pending: UpgradeDTO | null;
+  history: UpgradeDTO[];
+  payments: { provider: string; configured: boolean };
+}
+
+export interface MembersDTO {
+  members: MemberDTO[];
+  invites: InviteDTO[];
+  role: WorkspaceRole;
+}
 
 export type WorkspaceRole = "owner" | "editor" | "viewer";
 
@@ -76,11 +101,26 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
+
+/** A refusal because the workspace's plan doesn't allow it (HTTP 402, details.code "plan_limit"). */
+export function isPlanLimit(e: unknown): e is ApiError {
+  return (
+    e instanceof ApiError &&
+    e.status === 402 &&
+    typeof e.details === "object" &&
+    e.details !== null &&
+    (e.details as { code?: unknown }).code === "plan_limit"
+  );
+}
+
+/** Where the "Upgrade" button of a plan-limit message goes. */
+export const UPGRADE_URL = "/settings?tab=plan";
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -93,16 +133,73 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   } catch {
     throw new ApiError(0, "Couldn't reach the server. Check your connection.");
   }
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status}).`);
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; details?: unknown };
+  if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status}).`, data.details);
   return data;
 }
 
 const base = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
+const wsMembers = (id: string) => `/api/workspaces/${encodeURIComponent(id)}/members`;
 
 type Committed = { project: ProjectDTO; version: VersionDTO | null; warnings: OpWarning[] };
 
 export const api = {
+  // account
+  account: () => request<{ account: AccountDTO }>("GET", "/api/account"),
+  updateName: (name: string) => request<{ account: AccountDTO }>("PATCH", "/api/account", { name }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: true }>("PATCH", "/api/account", { currentPassword, newPassword }),
+  resendVerification: () =>
+    request<{ alreadyVerified: boolean; sent: boolean; devUrl?: string }>("POST", "/api/account", {
+      action: "resend-verification",
+    }),
+  finishOnboarding: (answers: { role?: string; goal?: string; teamSize?: string; plan?: PlanId }) =>
+    request<{ account: AccountDTO }>("POST", "/api/account", { action: "onboarding", ...answers }),
+  verifyEmail: (token: string) => request<{ user: { email: string } }>("POST", "/api/auth/verify", { token }),
+  // plan and usage of the current workspace
+  /** Plan and usage of the current workspace, or of a project's workspace. */
+  billing: (projectId?: string) =>
+    request<BillingDTO>("GET", projectId ? `/api/billing?project=${encodeURIComponent(projectId)}` : "/api/billing"),
+  requestPlan: (plan: PlanId, note?: string) =>
+    request<{ applied: boolean; request: UpgradeDTO | null; checkout: Checkout | null }>("POST", "/api/billing", {
+      plan,
+      ...(note ? { note } : {}),
+    }),
+  cancelPlanRequest: (id: string) =>
+    request<{ ok: true }>("DELETE", `/api/billing?request=${encodeURIComponent(id)}`),
+  // members and invitations
+  members: (workspaceId: string) => request<MembersDTO>("GET", wsMembers(workspaceId)),
+  invite: (workspaceId: string, email: string, role: "editor" | "viewer") =>
+    request<{ invite: InviteDTO; sent: boolean; devUrl?: string }>("POST", wsMembers(workspaceId), { email, role }),
+  setMemberRole: (workspaceId: string, userId: string, role: "editor" | "viewer") =>
+    request<MembersDTO>("PATCH", wsMembers(workspaceId), { userId, role }),
+  transferOwnership: (workspaceId: string, transferTo: string) =>
+    request<MembersDTO>("PATCH", wsMembers(workspaceId), { transferTo }),
+  removeMember: (workspaceId: string, userId: string) =>
+    request<{ ok: true }>("DELETE", `${wsMembers(workspaceId)}?userId=${encodeURIComponent(userId)}`),
+  revokeInvite: (workspaceId: string, inviteId: string) =>
+    request<{ ok: true }>("DELETE", `${wsMembers(workspaceId)}?invite=${encodeURIComponent(inviteId)}`),
+  inviteInfo: (token: string) => request<{ invite: InviteInfo }>("GET", `/api/invites/${encodeURIComponent(token)}`),
+  acceptInvite: (token: string) =>
+    request<{ workspaceId: string }>("POST", `/api/invites/${encodeURIComponent(token)}`),
+  // admin
+  adminOverview: () => request<{ overview: AdminOverview }>("GET", "/api/admin/overview"),
+  adminUsers: () => request<{ users: AdminUserRow[] }>("GET", "/api/admin/users"),
+  adminUpdateUser: (id: string, patch: { emailVerified?: boolean; isAdmin?: boolean; plan?: PlanId }) =>
+    request<{ users: AdminUserRow[] }>("PATCH", "/api/admin/users", { id, ...patch }),
+  adminPlans: () => request<{ plans: PlanDef[] }>("GET", "/api/admin/plans"),
+  adminUpdatePlan: (id: PlanId, patch: Partial<Omit<PlanDef, "id">>) =>
+    request<{ plan: PlanDef }>("PATCH", "/api/admin/plans", { id, ...patch }),
+  adminSetWorkspacePlan: (id: string, plan: PlanId) =>
+    request<{ ok: true }>("PATCH", "/api/admin/workspaces", { id, plan }),
+  adminUpgrades: (status?: UpgradeDTO["status"]) =>
+    request<{ upgrades: AdminUpgradeRow[] }>("GET", `/api/admin/upgrades${status ? `?status=${status}` : ""}`),
+  adminDecide: (id: string, approve: boolean, note?: string) =>
+    request<{ upgrade: UpgradeDTO }>("POST", "/api/admin/upgrades", { id, approve, ...(note ? { note } : {}) }),
+  adminAudit: (filter: { action?: string; actor?: string } = {}) => {
+    const q = new URLSearchParams(Object.entries(filter).filter((e): e is [string, string] => Boolean(e[1])));
+    return request<{ entries: AuditRecord[] }>("GET", `/api/admin/audit${q.size ? `?${q}` : ""}`);
+  },
   me: () => request<{ user: { id: string; email: string; name: string } | null }>("GET", "/api/auth"),
   logout: () => request<{ ok: true }>("POST", "/api/auth/logout"),
 

@@ -1,0 +1,730 @@
+"use client";
+
+import { ArrowLeft, Copy, CreditCard, Loader2, LogOut, MoreHorizontal, ShieldCheck, User, UserPlus, Users } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { toast, Toaster } from "sonner";
+import { PasswordInput } from "@/components/auth/password-input";
+import { useIsDark } from "@/components/theme";
+import { Button } from "@/components/ui/button";
+import { Input, Label, Select } from "@/components/ui/fields";
+import { ConfirmDialog, Menu } from "@/components/ui/overlays";
+import { atLimit, limitLabel, priceLabel } from "@/core/plans";
+import type { PlanId } from "@/core/plans";
+import { api } from "@/lib/project-api";
+import type { AccountDTO, BillingDTO, MemberDTO, MembersDTO, WorkspaceRole } from "@/lib/project-api";
+import { toastError } from "@/lib/toast-error";
+import { cn } from "@/lib/utils";
+import { PlanCards, VerifyNotice } from "./journey";
+
+/** Account settings: profile, password, the workspace's plan and usage, and its members. */
+
+export const SETTINGS_TABS = ["profile", "security", "plan", "members"] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
+const TAB: Record<SettingsTab, { label: string; icon: ReactNode }> = {
+  profile: { label: "Profile", icon: <User /> },
+  security: { label: "Password", icon: <ShieldCheck /> },
+  plan: { label: "Plan and usage", icon: <CreditCard /> },
+  members: { label: "Members", icon: <Users /> },
+};
+
+interface CurrentWorkspace {
+  id: string;
+  name: string;
+  personal: boolean;
+  role: WorkspaceRole;
+}
+
+const date = (ts: number) => new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+function Section({ title, description, children, footer }: { title: string; description?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+  return (
+    <section className="surface">
+      <div className="p-5">
+        <h2 className="text-[15px] font-semibold">{title}</h2>
+        {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+        <div className="mt-4">{children}</div>
+      </div>
+      {footer && <div className="flex items-center justify-end gap-2 border-t px-5 py-3">{footer}</div>}
+    </section>
+  );
+}
+
+const Skeleton = ({ className }: { className?: string }) => <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
+
+// ---------------------------------------------------------------- profile
+
+function ProfileTab({ account, onChange }: { account: AccountDTO; onChange: (a: AccountDTO) => void }) {
+  const [name, setName] = useState(account.name);
+  const [busy, setBusy] = useState(false);
+  const dirty = name.trim() !== account.name && name.trim().length > 0;
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!dirty) return;
+    setBusy(true);
+    try {
+      const r = await api.updateName(name.trim());
+      onChange(r.account);
+      toast.success("Name saved");
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={(e) => void save(e)}>
+        <Section
+          title="Profile"
+          description="How you appear to people in your workspaces."
+          footer={
+            <Button type="submit" size="sm" disabled={!dirty || busy}>
+              {busy && <Loader2 className="animate-spin" />} Save
+            </Button>
+          }
+        >
+          <div className="grid max-w-md gap-1.5">
+            <Label htmlFor="name">Name</Label>
+            <Input id="name" className="h-9" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+        </Section>
+      </form>
+      <Section title="Email" description="Used to sign in and for invitations.">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-medium">{account.email}</span>
+          {account.emailVerified ? (
+            <span className="rounded-full bg-added/10 px-2 py-0.5 text-[11px] font-medium text-added">Verified</span>
+          ) : (
+            <span className="rounded-full bg-modified/10 px-2 py-0.5 text-[11px] font-medium text-modified">Not verified</span>
+          )}
+        </div>
+        {!account.emailVerified && (
+          <div className="mt-3">
+            <VerifyNotice email={account.email} compact />
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">Member since {date(account.createdAt)}.</p>
+      </Section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- password
+
+function SecurityTab() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (next !== confirm) return setError("The new passwords don't match.");
+    if (next === current) return setError("Choose a password different from the current one.");
+    setBusy(true);
+    try {
+      await api.changePassword(current, next);
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      toast.success("Password changed");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change the password.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={(e) => void submit(e)}>
+      <Section
+        title="Password"
+        description="Other devices stay signed in. Forgot it? Sign out and use “Forgot password” on the sign-in page."
+        footer={
+          <Button type="submit" size="sm" disabled={busy || !current || next.length < 8 || !confirm}>
+            {busy && <Loader2 className="animate-spin" />} Change password
+          </Button>
+        }
+      >
+        <div className="grid max-w-md gap-4">
+          <div className="grid gap-1.5">
+            <Label htmlFor="current-password">Current password</Label>
+            <PasswordInput
+              id="current-password"
+              className="h-9"
+              autoComplete="current-password"
+              required
+              maxLength={200}
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="new-password">New password</Label>
+            <PasswordInput
+              id="new-password"
+              className="h-9"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              maxLength={200}
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">At least 8 characters.</p>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="confirm-password">Repeat the new password</Label>
+            <PasswordInput
+              id="confirm-password"
+              className="h-9"
+              autoComplete="new-password"
+              required
+              maxLength={200}
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+            />
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+      </Section>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- plan and usage
+
+function Meter({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+  const pct = limit === null ? 0 : limit === 0 ? 100 : Math.min(100, Math.round((used / limit) * 100));
+  const full = atLimit(limit, used);
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2 text-[13px]">
+        <span>{label}</span>
+        <span className={cn("tabular-nums text-muted-foreground", full && "font-medium text-destructive")}>
+          {used.toLocaleString()} / {limitLabel(limit)}
+        </span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        {limit !== null && (
+          <div
+            className={cn("h-full rounded-full", full ? "bg-destructive" : pct >= 80 ? "bg-modified" : "bg-primary")}
+            style={{ width: `${pct}%` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const STATUS_LABEL = { pending: "Waiting", approved: "Approved", rejected: "Declined", cancelled: "Cancelled" } as const;
+
+function PlanTab() {
+  const router = useRouter();
+  const [data, setData] = useState<BillingDTO | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [choice, setChoice] = useState<PlanId | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmFree, setConfirmFree] = useState(false);
+
+  const load = useCallback(() => {
+    api
+      .billing()
+      .then((b) => {
+        setData(b);
+        setError(null);
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Couldn't load the plan."));
+  }, []);
+  useEffect(load, [load]);
+
+  if (error)
+    return (
+      <Section title="Plan and usage">
+        <p className="text-sm text-destructive">{error}</p>
+        <Button size="sm" variant="outline" className="mt-3" onClick={load}>
+          Try again
+        </Button>
+      </Section>
+    );
+  if (!data)
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-44" />
+        <Skeleton className="h-64" />
+      </div>
+    );
+
+  const owner = data.workspace.role === "owner";
+  const selected = choice ?? data.pending?.plan ?? data.plan.id;
+  const target = data.plans.find((p) => p.id === selected);
+  const change = async () => {
+    if (!target) return;
+    setBusy(true);
+    try {
+      const r = await api.requestPlan(target.id);
+      toast.success(r.applied ? `This workspace is now on ${target.name}` : `${target.name} requested`, {
+        description: r.applied ? undefined : "We'll switch the plan on as soon as the payment is confirmed.",
+      });
+      setChoice(null);
+      load();
+      router.refresh();
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const cancel = async (id: string) => {
+    setBusy(true);
+    try {
+      await api.cancelPlanRequest(id);
+      toast.success("Request cancelled");
+      setChoice(null);
+      load();
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const limits = data.plan.limits;
+  const canRequest = owner && target && target.id !== data.plan.id && !(data.pending && data.pending.plan === target.id);
+  return (
+    <div className="space-y-4">
+      <Section
+        title={`${data.plan.name} plan`}
+        description={
+          <>
+            {data.workspace.name} · {priceLabel(data.plan)}
+            {data.plan.priceMonthly > 0 ? " a month" : ""}
+            {data.workspace.planSince ? ` · since ${date(data.workspace.planSince)}` : ""}
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Meter label="Projects" used={data.usage.projects} limit={limits.projects} />
+          <Meter label={`Your AI requests (${data.usage.month})`} used={data.usage.aiRequests} limit={limits.aiRequestsPerMonth} />
+          <Meter label="Members and invites" used={data.usage.members + data.usage.openInvites} limit={limits.members} />
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">
+          Starter project export: {limits.starterExport ? "included" : "not included"} · GitHub issues and PRs:{" "}
+          {limits.githubIssues ? "included" : "not included"}. AI requests reset on the 1st of each month.
+        </p>
+      </Section>
+
+      {data.pending && (
+        <div className="surface flex flex-wrap items-center gap-3 border-primary/30 bg-primary/5 p-4 text-sm">
+          <CreditCard className="size-4 text-primary" aria-hidden />
+          <p className="min-w-0 flex-1">
+            <span className="font-medium">
+              {data.plans.find((p) => p.id === data.pending?.plan)?.name ?? data.pending.plan} requested on {date(data.pending.createdAt)}.
+            </span>{" "}
+            <span className="text-muted-foreground">
+              {data.payments.configured
+                ? "Complete the payment and the plan switches on automatically."
+                : "Online payment is being set up: our team confirms the payment with you and switches the plan on, usually within a working day."}
+            </span>
+          </p>
+          {owner && (
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void cancel(data.pending!.id)}>
+              Cancel request
+            </Button>
+          )}
+        </div>
+      )}
+
+      <Section
+        title="Change plan"
+        description={owner ? "Upgrades start once the payment is confirmed. Moving to Free is immediate." : "Only the workspace owner can change the plan."}
+        footer={
+          owner ? (
+            <Button
+              size="sm"
+              disabled={!canRequest || busy}
+              onClick={() => (target?.priceMonthly === 0 ? setConfirmFree(true) : void change())}
+            >
+              {busy && <Loader2 className="animate-spin" />}
+              {!target || target.id === data.plan.id
+                ? "Current plan"
+                : target.priceMonthly === 0
+                  ? "Switch to Free"
+                  : data.pending?.plan === target.id
+                    ? "Requested"
+                    : `Request ${target.name}`}
+            </Button>
+          ) : undefined
+        }
+      >
+        <PlanCards plans={data.plans} value={selected} onChange={(id) => owner && setChoice(id)} current={data.plan.id} />
+      </Section>
+
+      {data.history.length > 0 && (
+        <Section title="History">
+          <ul className="divide-y text-[13px]">
+            {data.history.map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <span className="w-28 shrink-0 text-muted-foreground tabular-nums">{date(h.createdAt)}</span>
+                <span className="min-w-0 flex-1">
+                  {h.fromPlan} → <span className="font-medium">{h.plan}</span>
+                  {h.decisionNote && <span className="text-muted-foreground"> · {h.decisionNote}</span>}
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                    h.status === "approved"
+                      ? "bg-added/10 text-added"
+                      : h.status === "pending"
+                        ? "bg-primary/10 text-primary"
+                        : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {STATUS_LABEL[h.status]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <ConfirmDialog
+        open={confirmFree}
+        onOpenChange={setConfirmFree}
+        title="Switch to Free?"
+        description="The workspace keeps every project, but you can't create more than the Free limit or use paid exports."
+        confirmLabel="Switch to Free"
+        destructive
+        onConfirm={() => void change()}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- members
+
+const ROLE_HELP: Record<WorkspaceRole, string> = {
+  owner: "Owner",
+  editor: "Can edit",
+  viewer: "Can view",
+};
+
+function MembersTab({ workspace, me }: { workspace: CurrentWorkspace; me: string }) {
+  const router = useRouter();
+  const [data, setData] = useState<MembersDTO | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"editor" | "viewer">("editor");
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<{ email: string; url?: string; sent: boolean } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: "remove" | "leave" | "transfer"; member: MemberDTO } | null>(null);
+
+  const load = useCallback(() => {
+    api
+      .members(workspace.id)
+      .then((m) => {
+        setData(m);
+        setError(null);
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Couldn't load the members."));
+  }, [workspace.id]);
+  useEffect(load, [load]);
+
+  const invite = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await api.invite(workspace.id, email.trim(), role);
+      setLink({ email: r.invite.email, url: r.devUrl, sent: r.sent });
+      setEmail("");
+      load();
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    try {
+      await fn();
+      toast.success(done);
+      load();
+    } catch (err) {
+      toastError(err);
+    }
+  };
+
+  const confirmAction = async () => {
+    if (!confirm) return;
+    const { kind, member } = confirm;
+    if (kind === "leave") {
+      try {
+        await api.removeMember(workspace.id, me);
+        // The workspace cookie now names a workspace you left, so the server falls back to your personal one.
+        router.replace("/projects");
+        router.refresh();
+      } catch (err) {
+        toastError(err);
+      }
+      return;
+    }
+    if (kind === "remove") return run(() => api.removeMember(workspace.id, member.userId), `${member.name || member.email} removed`);
+    return run(() => api.transferOwnership(workspace.id, member.userId), `${member.name || member.email} now owns the workspace`).then(() =>
+      router.refresh(),
+    );
+  };
+
+  if (error)
+    return (
+      <Section title="Members">
+        <p className="text-sm text-destructive">{error}</p>
+      </Section>
+    );
+  if (!data) return <Skeleton className="h-64" />;
+
+  const owner = data.role === "owner";
+  return (
+    <div className="space-y-4">
+      {owner && (
+        <form onSubmit={(e) => void invite(e)}>
+          <Section
+            title="Invite people"
+            description={
+              workspace.personal
+                ? "This is your personal workspace. For a team, create a workspace from the Projects page and invite people there."
+                : `They'll get an email with a link to join ${workspace.name}. Links expire after 7 days.`
+            }
+          >
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="grid min-w-56 flex-1 gap-1.5">
+                <Label htmlFor="invite-email">Email</Label>
+                <Input
+                  id="invite-email"
+                  type="email"
+                  required
+                  maxLength={254}
+                  className="h-9"
+                  placeholder="name@company.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="invite-role">Role</Label>
+                <Select id="invite-role" className="h-9 w-32" value={role} onChange={(e) => setRole(e.target.value as "editor" | "viewer")}>
+                  <option value="editor">Can edit</option>
+                  <option value="viewer">Can view</option>
+                </Select>
+              </div>
+              <Button type="submit" className="h-9" disabled={busy || !email.trim()}>
+                {busy ? <Loader2 className="animate-spin" /> : <UserPlus />} Invite
+              </Button>
+            </div>
+            {link && (
+              <div className="mt-3 rounded-lg bg-muted/60 p-3 text-[13px]">
+                {link.url ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 flex-1">Email is off in development. Send {link.email} this link:</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void navigator.clipboard
+                          .writeText(link.url!)
+                          .then(() => toast.success("Link copied"))
+                          .catch(() => toast.error("Couldn't copy to the clipboard"))
+                      }
+                    >
+                      <Copy /> Copy link
+                    </Button>
+                  </div>
+                ) : (
+                  <p>{link.sent ? `Invitation sent to ${link.email}.` : `Invitation created for ${link.email}, but email is off.`}</p>
+                )}
+              </div>
+            )}
+          </Section>
+        </form>
+      )}
+
+      <Section title="Members" description={`${data.members.length} in ${workspace.name}`}>
+        <ul className="-mx-5 -mb-5 divide-y border-t">
+          {data.members.map((m) => {
+            const self = m.userId === me;
+            return (
+              <li key={m.userId} className="group flex items-center gap-3 px-5 py-2.5">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                  {(m.name || m.email).charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium">
+                    {m.name || m.email} {self && <span className="font-normal text-muted-foreground">(you)</span>}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+                </div>
+                {owner && m.role !== "owner" ? (
+                  <Select
+                    aria-label={`Role of ${m.name || m.email}`}
+                    className="h-8 w-28"
+                    value={m.role}
+                    onChange={(e) =>
+                      void run(
+                        () => api.setMemberRole(workspace.id, m.userId, e.target.value as "editor" | "viewer"),
+                        "Role changed",
+                      )
+                    }
+                  >
+                    <option value="editor">Can edit</option>
+                    <option value="viewer">Can view</option>
+                  </Select>
+                ) : (
+                  <span className="text-xs text-muted-foreground">{ROLE_HELP[m.role]}</span>
+                )}
+                {owner && m.role !== "owner" ? (
+                  <Menu
+                    label={`Actions for ${m.name || m.email}`}
+                    trigger={
+                      <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${m.name || m.email}`}>
+                        <MoreHorizontal />
+                      </Button>
+                    }
+                    items={[
+                      ...(workspace.personal
+                        ? []
+                        : [{ label: "Make owner", icon: <ShieldCheck />, onSelect: () => setConfirm({ kind: "transfer", member: m }) }]),
+                      { label: "Remove", destructive: true, onSelect: () => setConfirm({ kind: "remove", member: m }) },
+                    ]}
+                  />
+                ) : self && m.role !== "owner" ? (
+                  <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: "leave", member: m })}>
+                    <LogOut /> Leave
+                  </Button>
+                ) : (
+                  <span className="w-7" aria-hidden />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Section>
+
+      {owner && data.invites.length > 0 && (
+        <Section title="Pending invitations">
+          <ul className="-mx-5 -mb-5 divide-y border-t">
+            {data.invites.map((i) => (
+              <li key={i.id} className="flex items-center gap-3 px-5 py-2.5 text-[13px]">
+                <span className="min-w-0 flex-1 truncate">{i.email}</span>
+                <span className="text-xs text-muted-foreground">{ROLE_HELP[i.role]}</span>
+                <span className="hidden text-xs text-muted-foreground sm:inline">expires {date(i.expiresAt)}</span>
+                <Button size="sm" variant="ghost" onClick={() => void run(() => api.revokeInvite(workspace.id, i.id), "Invitation withdrawn")}>
+                  Withdraw
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <ConfirmDialog
+        open={confirm !== null}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={
+          confirm?.kind === "leave"
+            ? `Leave ${workspace.name}?`
+            : confirm?.kind === "transfer"
+              ? `Make ${confirm.member.name || confirm.member.email} the owner?`
+              : `Remove ${confirm?.member.name || confirm?.member.email}?`
+        }
+        description={
+          confirm?.kind === "leave"
+            ? "You'll lose access to its projects until someone invites you again."
+            : confirm?.kind === "transfer"
+              ? "They'll manage members and the plan. You stay in the workspace as an editor."
+              : "They'll lose access to every project in this workspace."
+        }
+        confirmLabel={confirm?.kind === "leave" ? "Leave" : confirm?.kind === "transfer" ? "Make owner" : "Remove"}
+        destructive={confirm?.kind !== "transfer"}
+        onConfirm={() => void confirmAction()}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- page
+
+export function SettingsPage({
+  account: initialAccount,
+  workspace,
+  tab,
+}: {
+  account: AccountDTO;
+  workspace: CurrentWorkspace;
+  tab: SettingsTab;
+}) {
+  const router = useRouter();
+  const dark = useIsDark();
+  const [account, setAccount] = useState(initialAccount);
+
+  return (
+    <div className="mx-auto w-full max-w-4xl">
+      <Link
+        href="/projects"
+        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> Projects
+      </Link>
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <p className="mt-1 text-[13px] text-muted-foreground">
+        {account.email} · {workspace.name}
+      </p>
+      <div className="mt-6 grid gap-6 md:grid-cols-[180px_1fr]">
+        <nav aria-label="Settings" className="flex gap-1 overflow-x-auto md:flex-col">
+          {SETTINGS_TABS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-current={tab === t ? "page" : undefined}
+              onClick={() => router.replace(`/settings?tab=${t}`, { scroll: false })}
+              className={cn(
+                "flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-[13px] whitespace-nowrap transition-colors [&_svg]:size-4",
+                tab === t ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+              )}
+            >
+              {TAB[t].icon}
+              {TAB[t].label}
+            </button>
+          ))}
+          {account.isAdmin && (
+            <Link
+              href="/admin"
+              className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-muted/60 hover:text-foreground [&_svg]:size-4"
+            >
+              <ShieldCheck /> Admin
+            </Link>
+          )}
+        </nav>
+        <div className="min-w-0">
+          {tab === "profile" && <ProfileTab account={account} onChange={setAccount} />}
+          {tab === "security" && <SecurityTab />}
+          {tab === "plan" && <PlanTab />}
+          {tab === "members" && <MembersTab workspace={workspace} me={account.id} />}
+        </div>
+      </div>
+      <Toaster theme={dark ? "dark" : "light"} position="bottom-right" />
+    </div>
+  );
+}

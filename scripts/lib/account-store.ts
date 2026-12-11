@@ -27,6 +27,8 @@ export interface AccountStore {
   /** The user's workspaces (owned or member of), by name. */
   workspacesOf(userId: string): Promise<string[]>;
   setPasswordHash(userId: string, hash: string): Promise<void>;
+  /** Sets fields on the user record (e.g. role, emailVerified). */
+  setFields(userId: string, fields: Record<string, unknown>): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -86,7 +88,10 @@ export async function openAccountStore(env = process.env): Promise<AccountStore>
         ];
       },
       async setPasswordHash(userId, hash) {
-        const r = await users.updateOne({ _id: userId as never }, { $set: { passwordHash: hash } });
+        await this.setFields(userId, { passwordHash: hash });
+      },
+      async setFields(userId, fields) {
+        const r = await users.updateOne({ _id: userId as never }, { $set: fields });
         if (r.matchedCount !== 1) throw new Error("The account disappeared while updating it.");
       },
       close: () => mongoose.disconnect(),
@@ -119,10 +124,13 @@ export async function openAccountStore(env = process.env): Promise<AccountStore>
         .map((w) => `${String(w.name)} (owner${w.personal ? ", personal" : ""})`);
     },
     async setPasswordHash(userId, hash) {
+      await this.setFields(userId, { passwordHash: hash });
+    },
+    async setFields(userId, fields) {
       const data = await read();
       const user = data.users?.find((u) => u.id === userId || u._id === userId);
       if (!user) throw new Error("The account disappeared while updating it.");
-      user.passwordHash = hash;
+      Object.assign(user, fields);
       const tmp = `${file}.${process.pid}.tmp`;
       await writeFile(tmp, JSON.stringify(data), "utf8");
       await rename(tmp, file);

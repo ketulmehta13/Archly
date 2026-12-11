@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CloudUpload, FolderOpen, Loader2, LogIn, LogOut, RefreshCw } from "lucide-react";
+import { AlertTriangle, CloudUpload, FolderOpen, Loader2, LogIn, LogOut, RefreshCw, Settings } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -109,6 +109,7 @@ export function AccountArea() {
         }
         items={[
           { label: "Projects", icon: <FolderOpen />, onSelect: () => router.push("/projects") },
+          { label: "Settings", icon: <Settings />, onSelect: () => router.push("/settings") },
           "separator",
           { label: "Sign out", icon: <LogOut />, onSelect: () => void signOut() },
         ]}

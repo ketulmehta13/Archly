@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/fields";
+import type { PlanId } from "@/core/plans";
 import { safeNext } from "@/lib/safe-next";
 import { PasswordInput } from "./password-input";
 
@@ -29,7 +30,7 @@ const COPY: Record<Mode, { title: string; action: string; alt: string; altLink: 
   },
 };
 
-export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
+export function AuthForm({ mode, next, plan }: { mode: Mode; next?: string; plan?: PlanId }) {
   const router = useRouter();
   const target = safeNext(next);
   const copy = COPY[mode];
@@ -44,7 +45,10 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
     setBusy(true);
     setError(null);
     try {
-      const body = mode === "register" ? { email, password, ...(name.trim() ? { name } : {}) } : { email, password };
+      const body =
+        mode === "register"
+          ? { email, password, ...(name.trim() ? { name } : {}), ...(plan && plan !== "free" ? { plan } : {}) }
+          : { email, password };
       let res: Response;
       try {
         res = await fetch(`/api/auth/${mode}`, {
@@ -57,7 +61,10 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
       }
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? `Something went wrong (${res.status}).`);
-      router.replace(target);
+      // New accounts answer a few questions (and see the plan they picked) before their first project.
+      router.replace(
+        mode === "register" ? `/onboarding${target === "/projects" ? "" : `?next=${encodeURIComponent(target)}`}` : target,
+      );
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");

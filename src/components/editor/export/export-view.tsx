@@ -1,10 +1,10 @@
 "use client";
 
 import { AlertTriangle, Braces, Database, FileText, GitBranch, Loader2, Package, Palette } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/fields";
 import { exportSchema } from "@/core/codegen";
 import { issuesCsv, plannedIssues } from "@/core/export/issues";
@@ -16,6 +16,8 @@ import { openApiJson, openApiYaml } from "@/core/modules/backend/openapi";
 import { cssVariables, designTokensJson, tailwindTheme } from "@/core/modules/design/codegen";
 import { joinSpec } from "@/core/spec/types";
 import { downloadBlob, downloadText, fileSlug } from "@/lib/download";
+import { ApiError, api, UPGRADE_URL } from "@/lib/project-api";
+import { toastError } from "@/lib/toast-error";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
@@ -65,6 +67,30 @@ function ExportCard({
   );
 }
 
+/** Whether the starter .zip is in the plan of the project's workspace (scratch drafts have no plan). */
+function useStarterAccess(projectId: string | null) {
+  const [plan, setPlan] = useState<{ for: string; allowed: boolean; name: string } | null>(null);
+  useEffect(() => {
+    if (!projectId) return;
+    let live = true;
+    api
+      .billing(projectId)
+      .then((b) => live && setPlan({ for: projectId, allowed: b.plan.limits.starterExport, name: b.plan.name }))
+      // If the plan can't be read, don't lock the user out of their own export.
+      .catch(() => live && setPlan({ for: projectId, allowed: true, name: "" }));
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+  const known = plan && plan.for === projectId ? plan : null;
+  return {
+    allowed: projectId ? known?.allowed === true : false,
+    loading: projectId ? known === null : false,
+    planName: known?.name ?? "",
+    upgradeHref: projectId ? UPGRADE_URL : "/register?plan=pro",
+  };
+}
+
 function GithubIssuesForm({ projectId, count }: { projectId: string; count: number }) {
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState("");
@@ -81,8 +107,13 @@ function GithubIssuesForm({ projectId, count }: { projectId: string; count: numb
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token, repo, scope }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; created?: unknown[]; failed?: unknown[] };
-      if (!res.ok) throw new Error(data.error ?? `GitHub request failed (${res.status}).`);
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        details?: unknown;
+        created?: unknown[];
+        failed?: unknown[];
+      };
+      if (!res.ok) throw new ApiError(res.status, data.error ?? `GitHub request failed (${res.status}).`, data.details);
       const created = data.created?.length ?? 0;
       toast.success(`Created ${created} issue${created === 1 ? "" : "s"} in ${repo}`, {
         description: data.failed?.length ? `${data.failed.length} could not be created.` : undefined,
@@ -90,7 +121,7 @@ function GithubIssuesForm({ projectId, count }: { projectId: string; count: numb
       setToken("");
       setOpen(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't create the issues.");
+      toastError(err, "Couldn't create the issues.");
     } finally {
       setBusy(false);
     }
@@ -155,7 +186,10 @@ export function ExportView() {
   const noTables = spec.database.tables.length === 0;
   const noEndpoints = spec.backend.endpoints.length === 0;
 
+  const starter = useStarterAccess(projectId);
+
   const downloadStarter = () => {
+    if (!starter.allowed) return;
     try {
       const zip = createZip(starterFiles(spec, { name: projectName, health, date: today() }));
       downloadBlob(`${slug}-starter.zip`, new Blob([zip], { type: "application/zip" }));
@@ -229,9 +263,24 @@ export function ExportView() {
             title="Starter project"
             description="A Next.js app with every page, an API route per endpoint, the theme and the schema. Runs with npm install, then npm run dev."
           >
-            <Button size="sm" onClick={downloadStarter}>
-              Download .zip
-            </Button>
+            {starter.allowed ? (
+              <Button size="sm" onClick={downloadStarter}>
+                Download .zip
+              </Button>
+            ) : starter.loading ? (
+              <Button size="sm" disabled>
+                <Loader2 className="animate-spin" /> Checking plan
+              </Button>
+            ) : (
+              <div className="flex w-full flex-wrap items-center gap-2">
+                <a href={starter.upgradeHref} className={buttonVariants({ size: "sm" })}>
+                  {projectId ? "Upgrade to download" : "Sign up to download"}
+                </a>
+                <span className="text-xs text-muted-foreground">
+                  {projectId ? `Not included in the ${starter.planName} plan.` : "Starter projects need a Pro account."}
+                </span>
+              </div>
+            )}
           </ExportCard>
 
           <ExportCard

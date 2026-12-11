@@ -22,7 +22,8 @@ export interface ChatMessage {
   content: string;
   createdAt: number;
   draft?: ChatDraft;
-  error?: { message: string; errors?: OpError[] };
+  /** `upgrade`: the request hit the plan's monthly AI limit. */
+  error?: { message: string; errors?: OpError[]; upgrade?: boolean };
   provider?: string;
   /** Why the answer came from the offline drafter (e.g. the daily AI budget is used up). */
   notice?: string;

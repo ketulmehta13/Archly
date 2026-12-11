@@ -106,8 +106,10 @@ describe("POST /api/projects/:id/github", () => {
     return { status: res.status, data: (await res.json()) as Json };
   };
 
+  let db: Awaited<ReturnType<typeof createMemoryDb>>;
   beforeEach(async () => {
-    setDbForTests(await createMemoryDb());
+    db = await createMemoryDb();
+    setDbForTests(db);
     const reg = await (register.POST as unknown as Handler)(
       new Request("http://localhost/api/auth/register", {
         method: "POST",
@@ -118,6 +120,16 @@ describe("POST /api/projects/:id/github", () => {
     );
     cookie = reg.headers.get("set-cookie")!.split(";")[0]!;
     id = (await call(projects.POST, { name: "Shop API", schema: starterSchema() })).data.project.id;
+    // Pull requests are a Pro feature.
+    for (const w of await db.workspaces.find({})) await db.workspaces.update({ id: w.id }, { plan: "pro" });
+  });
+
+  it("refuses on the Free plan with a plan_limit error", async () => {
+    vi.stubGlobal("fetch", fakeGitHub().impl);
+    for (const w of await db.workspaces.find({})) await db.workspaces.update({ id: w.id }, { plan: "free" });
+    const r = await call(github.POST, { token: TOKEN, repo: "acme/shop", from: "empty" });
+    expect(r.status).toBe(402);
+    expect(r.data.details.code).toBe("plan_limit");
   });
   afterEach(() => vi.unstubAllGlobals());
 

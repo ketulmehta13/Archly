@@ -3,6 +3,7 @@ import { plannedIssues } from "@/core/export/issues";
 import { authed, route } from "@/server/api";
 import { createIssues, REPO_RE } from "@/server/github";
 import { enforceRateLimit, HttpError, json, readJson } from "@/server/http";
+import { assertProjectFeature } from "@/server/billing/service";
 import { ownedProject, projectSpec } from "@/server/projects/service";
 import { createRateLimiter } from "@/server/rate-limit";
 
@@ -34,6 +35,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   enforceRateLimit(perDay, user.id, "GitHub requests");
   const body = await readJson(req, bodySchema, 4_000);
   const project = await ownedProject(db, user.id, id);
+  await assertProjectFeature(db, project, "githubIssues");
   const all = plannedIssues(projectSpec(project));
   const issues = (body.scope === "mvp" ? all.filter((i) => !i.labels.includes("later")) : all).slice(0, 50);
   if (issues.length === 0) throw new HttpError(400, "Add features in Requirements first: there is nothing to plan yet.");
