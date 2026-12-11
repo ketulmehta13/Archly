@@ -69,8 +69,10 @@ describe("existing accounts", () => {
     expect(list.status).toBe(200);
     expect(list.data.projects).toEqual([]);
     expect(list.data.workspaceId).toBeTruthy();
-    // Signing in never rewrites the account record.
-    expect(await db.users.findOne({ id: LEGACY_USER.id })).toEqual(LEGACY_USER);
+    // Signing in keeps every original field; it only records when it happened.
+    const { lastLoginAt, ...stored } = (await db.users.findOne({ id: LEGACY_USER.id }))!;
+    expect(stored).toEqual(LEGACY_USER);
+    expect(lastLoginAt).toBeGreaterThan(0);
   });
 
   it("still rejects a wrong password", async () => {

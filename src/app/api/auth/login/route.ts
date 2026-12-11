@@ -25,5 +25,7 @@ export const POST = route(async (req) => {
   // Always run the hash so unknown emails take as long as wrong passwords.
   const ok = await verifyPassword(body.password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !ok) throw new HttpError(401, "Email or password is incorrect.");
+  // Bookkeeping only: a failed write never blocks signing in.
+  await db.users.update({ id: user.id }, { lastLoginAt: Date.now() }).catch(() => null);
   return json({ user: publicUser(user) }, { headers: { "Set-Cookie": sessionCookie(createSessionToken(user.id, secret)) } });
 });

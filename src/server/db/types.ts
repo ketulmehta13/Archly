@@ -1,5 +1,6 @@
 import type { OpError, OpWarning } from "@/core/ops/issues";
 import type { SpecOp } from "@/core/ops/spec";
+import type { PlanId, PlanLimits } from "@/core/plans";
 import type { Dialect, Schema } from "@/core/schema/types";
 import type { ModuleId } from "@/core/modules/common";
 import type { SpecExtras } from "@/core/spec/types";
@@ -12,12 +13,29 @@ import type { VersionSource } from "@/lib/versions";
  * JSON-file fallback) implement the same equality-filter collection API.
  */
 
+/**
+ * An account. Every field after createdAt was added later and is optional:
+ * records saved before then must keep working exactly as before, so a missing
+ * field always means the permissive default (verified, active, a regular user,
+ * onboarding done). Never make sign-in depend on a field being present.
+ */
 export interface UserRecord {
   id: string;
   email: string;
   name: string;
   passwordHash: string;
   createdAt: number;
+  /** false only for accounts created after verification existed and not verified yet. */
+  emailVerified?: boolean;
+  verifiedAt?: number;
+  /** "admin" opens /admin. Missing = a regular user. */
+  role?: "user" | "admin";
+  /** Missing = active. */
+  status?: "active" | "suspended";
+  /** Set on sign-up; cleared when onboarding is finished or skipped. */
+  onboardingPending?: boolean;
+  onboarding?: { role?: string; goal?: string; teamSize?: string; plan?: PlanId };
+  lastLoginAt?: number;
 }
 
 export interface ProjectRecord {
@@ -110,6 +128,9 @@ export interface WorkspaceRecord {
   ownerId: string;
   /** The workspace created automatically for a user. */
   personal: boolean;
+  /** Subscription plan. Missing = free. */
+  plan?: PlanId;
+  planSince?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -145,6 +166,73 @@ export interface CounterRecord {
   count: number;
 }
 
+/** A subscription plan as stored (seeded from DEFAULT_PLANS, editable in the admin). */
+export interface PlanRecord {
+  id: PlanId;
+  name: string;
+  tagline: string;
+  priceMonthly: number;
+  limits: PlanLimits;
+  features: string[];
+  highlighted?: boolean;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Monthly usage per user; id is "<userId>:<YYYY-MM>". */
+export interface UsageRecord {
+  id: string;
+  userId: string;
+  month: string;
+  aiRequests: number;
+  createdAt: number;
+}
+
+export type UpgradeStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+/** A request to move a workspace to another plan, approved by an admin (or completed by a payment). */
+export interface UpgradeRequestRecord {
+  id: string;
+  workspaceId: string;
+  userId: string;
+  fromPlan: PlanId;
+  plan: PlanId;
+  status: UpgradeStatus;
+  note: string;
+  /** Payment reference from the payment provider, when one was used. */
+  paymentRef?: string | null;
+  decidedBy?: string | null;
+  decidedAt?: number | null;
+  decisionNote?: string;
+  createdAt: number;
+}
+
+/** An invitation to a workspace. Only a SHA-256 of the link's secret is stored, as `tokenHash`. */
+export interface InviteRecord {
+  id: string;
+  workspaceId: string;
+  email: string;
+  role: Exclude<WorkspaceRole, "owner">;
+  tokenHash: string;
+  invitedBy: string;
+  expiresAt: number;
+  acceptedAt?: number | null;
+  createdAt: number;
+}
+
+/** Who did what, for the admin audit log. */
+export interface AuditRecord {
+  id: string;
+  actorId: string | null;
+  actorEmail: string;
+  action: string;
+  /** What it was done to, e.g. "user:usr_…", "plan:pro", "workspace:wsp_…". */
+  target: string;
+  detail?: string;
+  createdAt: number;
+}
+
 export interface FindOptions<T> {
   sort?: { field: keyof T; dir: 1 | -1 };
   limit?: number;
@@ -173,6 +261,11 @@ export interface Db {
   workspaces: Collection<WorkspaceRecord>;
   members: Collection<MemberRecord>;
   tokens: Collection<TokenRecord>;
+  plans: Collection<PlanRecord>;
+  usage: Collection<UsageRecord>;
+  upgrades: Collection<UpgradeRequestRecord>;
+  invites: Collection<InviteRecord>;
+  audit: Collection<AuditRecord>;
 }
 
 export class DuplicateKeyError extends Error {

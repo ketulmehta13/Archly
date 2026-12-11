@@ -8,7 +8,7 @@ import type { SpecOp } from "@/core/ops/spec";
 import { draftLabel, toHistory } from "@/lib/chat-history";
 import type { ChatDraft, ChatMessage } from "@/lib/chat-history";
 import { applyDraftRemote } from "@/lib/project-actions";
-import { api } from "@/lib/project-api";
+import { api, isPlanLimit } from "@/lib/project-api";
 import { flush } from "@/lib/project-sync";
 import { runOps } from "@/lib/run-ops";
 import type { ModuleId } from "@/core/modules/common";
@@ -135,7 +135,10 @@ export const useChat = create<ChatState>()(
                 content: "",
                 createdAt: Date.now(),
                 ...tag(module),
-                error: { message: e instanceof Error ? e.message : "Something went wrong." },
+                error: {
+                  message: e instanceof Error ? e.message : "Something went wrong.",
+                  ...(isPlanLimit(e) ? { upgrade: true } : {}),
+                },
               };
             }
             finish(reply);

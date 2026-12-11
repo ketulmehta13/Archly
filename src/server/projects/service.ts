@@ -18,6 +18,7 @@ import type { Positions } from "@/lib/graph";
 import type { VersionSource } from "@/lib/versions";
 import { hasModuleAgent } from "@/core/modules/agents";
 import { draftWithRetry } from "@/server/ai/draft";
+import { assertProjectQuota } from "@/server/billing/service";
 import { draftModule } from "@/server/ai/module-draft";
 import type { AiProvider } from "@/server/ai/types";
 import type {
@@ -279,7 +280,8 @@ export async function createProject(
     label?: string;
   },
 ): Promise<ProjectRecord> {
-  await requireWorkspace(db, user.id, input.workspaceId, "edit");
+  const { workspace } = await requireWorkspace(db, user.id, input.workspaceId, "edit");
+  await assertProjectQuota(db, workspace);
   if (
     (await db.projects.count({ workspaceId: input.workspaceId })) >=
     MAX_PROJECTS_PER_WORKSPACE

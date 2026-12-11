@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { ProjectsDashboard } from "@/components/projects/dashboard";
 import { findTemplate } from "@/core/templates";
+import { isAdmin } from "@/server/account/service";
 import { pageUser } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { listProjects } from "@/server/projects/service";
@@ -19,6 +20,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     const back = templateId ? `/projects?template=${templateId}` : "/projects";
     redirect(`/login?next=${encodeURIComponent(back)}`);
   }
+  // New accounts finish onboarding first (accounts from before it existed never have this flag).
+  if (user.onboardingPending === true) redirect("/onboarding");
   const db = await getDb();
   const { workspace, role } = await pageWorkspace(db, user);
   const [projects, workspaces] = await Promise.all([listProjects(db, user.id, workspace.id), listWorkspaces(db, user)]);
@@ -31,6 +34,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         workspaces={workspaces}
         currentWorkspace={workspace.id}
         role={role}
+        isAdmin={isAdmin(user)}
       />
     </AuthShell>
   );

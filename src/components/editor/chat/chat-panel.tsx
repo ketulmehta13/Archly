@@ -7,6 +7,7 @@ import { Kbd } from "@/components/ui/fields";
 import { Tooltip } from "@/components/ui/overlays";
 import { MODULE_LABEL } from "@/core/modules/common";
 import { CHAT_COPY } from "@/lib/module-copy";
+import { UPGRADE_URL } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
 import { inModule, useChat } from "@/stores/chat";
 import type { ChatMessage } from "@/stores/chat";
@@ -49,6 +50,11 @@ function Message({ m }: { m: ChatMessage }) {
           <p className="flex items-center gap-1.5 font-medium text-destructive">
             <AlertCircle className="size-3.5" aria-hidden /> {m.error.message}
           </p>
+          {m.error.upgrade && (
+            <a href={UPGRADE_URL} className="mt-1 inline-block font-medium text-primary hover:underline">
+              See plans and upgrade
+            </a>
+          )}
           {m.error.errors && m.error.errors.length > 0 && (
             <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-muted-foreground">
               {m.error.errors.slice(0, 5).map((e, i) => (

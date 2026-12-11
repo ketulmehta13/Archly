@@ -5,7 +5,8 @@ import { budgetedProvider } from "@/server/ai/budget";
 import { MODULE_IDS } from "@/core/modules/common";
 import { getDb } from "@/server/db";
 import { clientIp, enforceRateLimit, HttpError, json, readJson } from "@/server/http";
-import { draftForProject } from "@/server/projects/service";
+import { takeProjectAiRequest } from "@/server/billing/service";
+import { draftForProject, ownedProject } from "@/server/projects/service";
 import { createRateLimiter } from "@/server/rate-limit";
 
 /**
@@ -32,6 +33,8 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   enforceRateLimit(perMinute, user.id);
   enforceRateLimit(perIpMinute, clientIp(req));
   const { message, focus, module } = await readJson(req, bodySchema, 16_000);
+  // The plan's monthly allowance (402 with code "plan_limit" when it is used up).
+  await takeProjectAiRequest(db, user.id, await ownedProject(db, user.id, id));
 
   let configured;
   try {
