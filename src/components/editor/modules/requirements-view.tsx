@@ -1,11 +1,9 @@
 "use client";
 
-import { Database, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Database, Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
-import type { FormEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/fields";
-import { Tooltip } from "@/components/ui/overlays";
 import type { RequirementsOp } from "@/core/modules/requirements/ops";
 import { requirementsToText } from "@/core/modules/requirements/prompt";
 import { COMPLEXITIES, NOTE_CATEGORIES, PRIORITIES } from "@/core/modules/requirements/schema";
@@ -16,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { useChat } from "@/stores/chat";
 import { useUi } from "@/stores/ui";
 import { CommitInput } from "../inspector/controls";
+import { AddRow, DocSection, PreviewBanner, RemoveButton } from "./doc-parts";
 import { CHANGE_CLASS, changeOf, removedItems, useModulePreview } from "./use-preview";
 
 const PRIORITY_LABEL = { mvp: "MVP", later: "Later" } as const;
@@ -29,72 +28,6 @@ const NOTE_LABEL: Record<NoteCategory, string> = {
 };
 
 const run = (op: RequirementsOp, label: string) => runOps([op], label);
-
-/** A card section of a module document, with an optional action in the header. */
-export function DocSection({
-  title,
-  count,
-  description,
-  action,
-  children,
-}: {
-  title: string;
-  count?: number;
-  description?: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-lg border bg-card">
-      <header className="flex items-center gap-2 border-b px-4 py-2.5">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {count !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
-        <div className="ml-auto">{action}</div>
-      </header>
-      {description && <p className="border-b px-4 py-2 text-xs text-muted-foreground">{description}</p>}
-      <div className="p-2">{children}</div>
-    </section>
-  );
-}
-
-/** Inline "add" form at the bottom of a section. */
-function AddRow({
-  placeholder,
-  label,
-  onAdd,
-  disabled,
-}: {
-  placeholder: string;
-  label: string;
-  onAdd: (value: string) => boolean;
-  disabled?: boolean;
-}) {
-  const [value, setValue] = useState("");
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (value.trim() && onAdd(value.trim())) setValue("");
-  };
-  if (disabled) return null;
-  return (
-    <form onSubmit={submit} className="mt-1 flex gap-2 px-2 pb-1">
-      <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={label} />
-      <Button type="submit" size="sm" variant="outline" disabled={!value.trim()} className="h-8">
-        <Plus /> Add
-      </Button>
-    </form>
-  );
-}
-
-function RemoveButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
-  if (disabled) return null;
-  return (
-    <Tooltip content={label}>
-      <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} className="shrink-0">
-        <Trash2 />
-      </Button>
-    </Tooltip>
-  );
-}
 
 /** Builds the request that asks the database agent for a schema covering the requirements. */
 export function databaseRequest(r: Requirements): string {
@@ -127,11 +60,7 @@ export function RequirementsView() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6">
-        {previewing && (
-          <p className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs text-primary">
-            Previewing the AI draft. Apply or discard it in the chat.
-          </p>
-        )}
+        {previewing && <PreviewBanner />}
 
         {empty && !previewing && (
           <div className="rounded-lg border border-dashed bg-card px-4 py-6 text-center">

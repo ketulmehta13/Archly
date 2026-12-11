@@ -24,7 +24,9 @@ import { ImportDialog } from "./io/import-dialog";
 import { GithubDialog } from "./github/github-dialog";
 import { SeedDialog } from "./io/seed-dialog";
 import { applyTemplate, TemplatesDialog } from "./io/templates-dialog";
+import { hasModuleCode } from "./code/module-code-panel";
 import { ModuleBar } from "./module-bar";
+import { BackendView } from "./modules/backend-view";
 import { RequirementsView } from "./modules/requirements-view";
 import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
@@ -183,6 +185,8 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
               {hydrated ? (
                 module === "requirements" ? (
                   <RequirementsView />
+                ) : module === "backend" ? (
+                  <BackendView />
                 ) : (
                   <SchemaCanvas />
                 )
@@ -197,7 +201,9 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
                 aria-label="Side panel"
                 className={cn(
                   "shrink-0 border-l bg-card transition-[width] duration-150",
-                  rightTab === "code" && module === "database" ? "w-[min(560px,45vw)]" : "w-[340px]",
+                  rightTab === "code" && (module === "database" || hasModuleCode(module))
+                    ? "w-[min(560px,45vw)]"
+                    : "w-[340px]",
                   "max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-10 max-lg:shadow-xl",
                 )}
               >

@@ -60,6 +60,18 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 
 **Checks:** lint, typecheck, 35 files / 448 unit tests, build: all passed.
 
+## Phase 3: Backend module
+
+**Built**
+- Backend section: stack (Next.js / Express / NestJS / Django), auth (session, JWT, OAuth + providers), endpoints (method, path, summary, resource, request/response fields mapped to columns, sign-in, roles, tables), permission matrix (role × resource × CRUD), background jobs (cron / event / manual) and env vars.
+- 14 typed ops (`src/core/modules/backend/ops.ts`), including `generateCrud`, which expands to list/get/create/update/delete endpoints through one deterministic generator (`backend/crud.ts`) shared by the AI, the UI and the validator's fixes. Paths are normalized ("{id}" → ":id"), route clashes rejected, cron and env var names validated.
+- Validator (`backend/validate.ts`): deleted tables/columns/roles, public writes, repeated params, tables without endpoints, missing permissions, bad cron, env vars the chosen auth needs. Most issues have a one-click fix.
+- OpenAPI 3.1 export (JSON + YAML, deterministic) in a new Code tab (`components/editor/code/module-code-panel.tsx`, reused by later modules).
+- Backend agent (prompt with read-only requirements + database context) and an offline mock (CRUD for every table, "only admins can delete X", nightly jobs, auth/stack switches, env vars).
+- Backend view (`modules/backend-view.tsx`).
+
+**Checks:** lint, typecheck, 36 files / 461 unit tests, build: all passed. Checked by hand in the production build (mock CRUD draft → apply → OpenAPI tab).
+
 ## Testing rule (from Phase 1 on)
 At the user's request, Playwright e2e tests are no longer run or edited during the build. After each phase: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Broken or missing e2e coverage is listed below.
 

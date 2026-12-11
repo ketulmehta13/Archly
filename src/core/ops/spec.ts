@@ -11,6 +11,14 @@ import {
   requirementsOpTone,
 } from "../modules/requirements/ops";
 import type { RequirementsOp } from "../modules/requirements/ops";
+import {
+  applyBackendSection,
+  BACKEND_OP_KINDS,
+  backendOpSchema,
+  backendOpTone,
+  describeBackendOp,
+} from "../modules/backend/ops";
+import type { BackendOp } from "../modules/backend/ops";
 import type { Spec } from "../spec/types";
 import { describeOp, opTone } from "./describe";
 import type { OpError, OpWarning } from "./issues";
@@ -67,12 +75,20 @@ const MODULE_DEFS: Partial<Record<ModuleId, ModuleDef>> = {
             .join("; ")}`,
     tone: (op: DatabaseOp) => (isSchemaOp(op) ? opTone(op) : "change"),
   },
+  backend: {
+    id: "backend",
+    kinds: BACKEND_OP_KINDS,
+    schema: backendOpSchema,
+    apply: (spec, ops, indexOf, ctx) => applyBackendSection(spec, ops as BackendOp[], indexOf, ctx),
+    describe: describeBackendOp,
+    tone: backendOpTone,
+  },
 };
 
 export const APPLY_ORDER: readonly ModuleId[] = MODULE_IDS;
 
 /** Every op the spec understands. */
-export type SpecOp = RequirementsOp | DatabaseOp;
+export type SpecOp = RequirementsOp | DatabaseOp | BackendOp;
 
 export const specOpSchema = z.union(
   Object.values(MODULE_DEFS).map((d) => d.schema) as unknown as [z.ZodType<SpecOp>, ...z.ZodType<SpecOp>[]],

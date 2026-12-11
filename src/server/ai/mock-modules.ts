@@ -1,6 +1,11 @@
 import { sameItemName } from "@/core/modules/common";
 import type { ModuleId } from "@/core/modules/common";
+import type { BackendOp } from "@/core/modules/backend/ops";
+import type { CrudAction } from "@/core/modules/backend/schema";
+import { requiredEnvVars } from "@/core/modules/backend/validate";
 import type { RequirementsOp } from "@/core/modules/requirements/ops";
+import { junctionInfo } from "@/core/schema/cardinality";
+import { sameName, singularize } from "@/core/schema/naming";
 import type { Complexity, Priority } from "@/core/modules/requirements/schema";
 import type { SpecOp } from "@/core/ops/spec";
 import type { Spec } from "@/core/spec/types";
@@ -251,15 +256,102 @@ function requirementsDraft(spec: Spec, request: string): MockDraft {
   };
 }
 
+/** Table named by a word, tolerant of singular/plural and case. */
+function tableNamed(spec: Spec, word: string): string | undefined {
+  const w = word.trim().toLowerCase().replace(/\s+/g, "_");
+  return spec.database.tables.find((t) => sameName(t.name, w) || sameName(singularize(t.name), singularize(w)))?.name;
+}
+
+const roleNamed = (spec: Spec, word: string) =>
+  spec.requirements.roles.find((r) => sameItemName(r.name, word) || sameItemName(r.name, singularize(word)))?.name;
+
+const ACTION_WORDS: Record<string, CrudAction> = {
+  create: "create",
+  add: "create",
+  read: "read",
+  view: "read",
+  see: "read",
+  list: "read",
+  update: "update",
+  edit: "update",
+  change: "update",
+  delete: "delete",
+  remove: "delete",
+};
+
+function backendDraft(spec: Spec, request: string): MockDraft {
+  const b = spec.backend;
+  const text = request.trim();
+  const lower = text.toLowerCase();
+  const ops: BackendOp[] = [];
+  let m: RegExpExecArray | null;
+  const entityTables = spec.database.tables.filter((t) => !junctionInfo(spec.database, t));
+
+  if ((m = /\b(?:use|switch to)\s+(jwt|session|oauth)\b(?:.*?\b(google|github|microsoft|apple|facebook)\b)?/i.exec(lower))) {
+    const strategy = m[1] as "jwt" | "session" | "oauth";
+    ops.push(strategy === "oauth" ? { op: "setAuth", strategy, providers: [(m[2] ?? "google") as "google"] } : { op: "setAuth", strategy });
+  } else if ((m = /\b(?:use|switch to)\s+(next\.?js|express|nest\.?js|django)\b/i.exec(lower))) {
+    const stack = m[1]!.replace(/\./g, "").toLowerCase() as "nextjs";
+    ops.push({ op: "setStack", stack });
+  } else if ((m = /^only\s+(\w+?)s?\s+can\s+(\w+)\s+(.+)$/i.exec(text))) {
+    const role = roleNamed(spec, m[1]!);
+    const action = ACTION_WORDS[m[2]!.toLowerCase()];
+    const table = tableNamed(spec, m[3]!);
+    if (role && action && table) {
+      for (const other of spec.requirements.roles) {
+        const prev = b.permissions.find((p) => p.roleId === other.id && p.resource === table)?.actions ?? [];
+        const next = other.name === role ? [...new Set([...prev, action])] : prev.filter((a) => a !== action);
+        if (next.length !== prev.length || other.name === role)
+          ops.push({ op: "setPermission", role: other.name, resource: table, actions: next });
+      }
+    }
+  } else if ((m = /\b(?:every|each)\s+(night|day|hour|week|monday)\b/i.exec(lower)) || /\b(daily|nightly|hourly|weekly)\b/.test(lower)) {
+    const word = (m?.[1] ?? /\b(daily|nightly|hourly|weekly)\b/.exec(lower)![1]!).toLowerCase();
+    const cron = /hour/.test(word) ? "0 * * * *" : /week|monday/.test(word) ? "0 9 * * 1" : /night/.test(word) ? "0 2 * * *" : "0 9 * * *";
+    const what = text.replace(/\b(?:every|each)\s+\w+|\b(?:daily|nightly|hourly|weekly)\b/gi, "").trim().replace(/\s+/g, " ");
+    const name = what ? what.charAt(0).toUpperCase() + what.slice(1, 60) : "Scheduled job";
+    if (!b.jobs.some((j) => sameItemName(j.name, name)))
+      ops.push({ op: "addJob", name, trigger: "schedule", schedule: cron, description: text });
+  } else if ((m = /\badd\s+(?:an?\s+)?env(?:ironment)?\s+var(?:iable)?s?\s+([A-Za-z0-9_, ]+)$/i.exec(text))) {
+    for (const n of m[1]!.split(/[,\s]+/).filter(Boolean))
+      if (!b.envVars.some((v) => v.name === n.toUpperCase())) ops.push({ op: "addEnvVar", name: n.toUpperCase() });
+  } else if ((m = /\bcrud\b.*?\bfor\s+(?!every|all)(\w+)/i.exec(lower))) {
+    const table = tableNamed(spec, m[1]!);
+    if (table) ops.push({ op: "generateCrud", table });
+  } else {
+    // "Generate CRUD for every table" and anything else: an API for every entity table.
+    const existing = new Set(b.endpoints.flatMap((e) => e.tables));
+    for (const t of entityTables) if (!existing.has(t.id)) ops.push({ op: "generateCrud", table: t.name });
+    const have = new Set(b.envVars.map((v) => v.name));
+    for (const v of requiredEnvVars(spec)) if (!have.has(v.name)) ops.push({ op: "addEnvVar", ...v });
+    if (ops.length === 0)
+      return {
+        reply: `The API already covers every table. ${MOCK_MODULE_HELP.backend}`,
+        ops: [],
+      };
+  }
+
+  return {
+    reply: ops.length
+      ? `Mock draft: ${ops.length} backend change${ops.length === 1 ? "" : "s"}. Set an API key for designs tailored to your request.`
+      : MOCK_MODULE_HELP.backend!,
+    ops,
+  };
+}
+
 export const MOCK_MODULE_HELP: Partial<Record<ModuleId, string>> = {
   requirements:
     'Mock AI understands "a booking app for a hair salon" (any app idea), "add features search and export", "add role Manager", "mark Reviews as later", "remove feature Tags", "rename the app to Foo" and "write stories".',
+  backend:
+    'Mock AI understands "generate CRUD endpoints for every table", "CRUD for orders", "only admins can delete products", "send a reminder email every night", "use JWT", "use OAuth with GitHub", "use Express" and "add env var STRIPE_KEY".',
 };
 
 export function mockModuleDraft(module: ModuleId, spec: Spec, request: string): MockDraft {
   switch (module) {
     case "requirements":
       return requirementsDraft(spec, request);
+    case "backend":
+      return backendDraft(spec, request);
     default:
       return { reply: MOCK_MODULE_HELP[module] ?? "The mock AI does not cover this module.", ops: [] };
   }

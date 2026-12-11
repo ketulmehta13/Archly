@@ -5,6 +5,7 @@ import { useUi } from "@/stores/ui";
 import type { RightTab } from "@/stores/ui";
 import { selectHasUnsavedChanges, useWorkspace } from "@/stores/workspace";
 import { CodePanel } from "./code/code-panel";
+import { hasModuleCode, ModuleCodePanel } from "./code/module-code-panel";
 import { CommentsPanel, useCommentCount } from "./comments/comments-panel";
 import { HistoryPanel } from "./history/history-panel";
 import { InspectorPanel } from "./inspector/inspector-panel";
@@ -37,7 +38,12 @@ export function SidePanel() {
   const comments = useCommentCount();
   const moduleIssues = useModuleIssues(module).filter((i) => i.severity !== "info").length;
   // Comments live on the server: the tab only exists for saved projects.
-  const all = module === "database" ? TABS : MODULE_TABS;
+  const all =
+    module === "database"
+      ? TABS
+      : hasModuleCode(module)
+        ? [MODULE_TABS[0]!, { id: "code" as const, label: "Code" }, ...MODULE_TABS.slice(1)]
+        : MODULE_TABS;
   const tabs = projectId ? all : all.filter((t) => t.id !== "comments");
   // A tab of another module (e.g. Inspect while on Requirements) falls back to the first tab.
   const tab = tabs.some((t) => t.id === chosen) ? chosen : tabs[0]!.id;
@@ -87,7 +93,7 @@ export function SidePanel() {
       </div>
       <div role="tabpanel" className={cn("min-h-0 flex-1", tab === "code" ? "overflow-hidden" : "overflow-y-auto")}>
         {tab === "inspect" && <InspectorPanel />}
-        {tab === "code" && <CodePanel />}
+        {tab === "code" && (module === "database" ? <CodePanel /> : <ModuleCodePanel />)}
         {tab === "lint" && <LintPanel />}
         {tab === "issues" && <IssuesPanel />}
         {tab === "comments" && <CommentsPanel />}

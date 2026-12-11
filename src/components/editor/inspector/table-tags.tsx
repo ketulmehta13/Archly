@@ -6,26 +6,9 @@ import { suggestTableTags } from "@/core/modules/database/tags";
 import { joinSpec } from "@/core/spec/types";
 import type { Table } from "@/core/schema/types";
 import { runOps } from "@/lib/run-ops";
-import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
+import { Chip } from "../modules/doc-parts";
 import { Section } from "./controls";
-
-function Chip({ label, on, onClick, disabled }: { label: string; on: boolean; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "rounded-full border px-2 py-0.5 text-[11px] transition-colors disabled:opacity-60",
-        on ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:border-primary/50 hover:text-foreground",
-      )}
-    >
-      {label}
-    </button>
-  );
-}
 
 /** Links a table to the requirement features and roles it serves (tableTags). */
 export function TableTags({ table }: { table: Table }) {
