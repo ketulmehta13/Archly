@@ -94,6 +94,15 @@ const definitions = {
     opts,
   ),
   Counter: new MSchema({ ...base, count: { type: Number, required: true } }, opts),
+  Token: new MSchema(
+    {
+      ...base,
+      userId: { type: String, required: true, index: true },
+      kind: { type: String, required: true },
+      expiresAt: { type: Number, required: true },
+    },
+    opts,
+  ),
   Workspace: new MSchema(
     {
       ...base,
@@ -208,5 +217,6 @@ export async function createMongoDb(uri: string): Promise<Db> {
     counters: new MongoCollection(model("Counter")),
     workspaces: new MongoCollection(model("Workspace")),
     members: new MongoCollection(model("Member")),
+    tokens: new MongoCollection(model("Token")),
   };
 }

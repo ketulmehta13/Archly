@@ -122,6 +122,22 @@ export interface MemberRecord {
   createdAt: number;
 }
 
+/** What a one-time token is for. */
+export type TokenKind = "reset" | "verify";
+
+/**
+ * A one-time token (password reset, email verification). Only a SHA-256 of
+ * the secret is stored, as the id: a leaked database cannot be used to reset
+ * passwords. Consuming a token deletes every token of that kind for the user.
+ */
+export interface TokenRecord {
+  id: string;
+  userId: string;
+  kind: TokenKind;
+  expiresAt: number;
+  createdAt: number;
+}
+
 /** A named counter, e.g. AI requests per UTC day for the global budget. */
 export interface CounterRecord {
   id: string;
@@ -156,6 +172,7 @@ export interface Db {
   counters: Collection<CounterRecord>;
   workspaces: Collection<WorkspaceRecord>;
   members: Collection<MemberRecord>;
+  tokens: Collection<TokenRecord>;
 }
 
 export class DuplicateKeyError extends Error {

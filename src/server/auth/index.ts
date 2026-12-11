@@ -2,10 +2,11 @@ import "server-only";
 import { getDb } from "@/server/db";
 import type { UserRecord } from "@/server/db";
 import { HttpError } from "@/server/http";
-import { authSecret, readCookie, SESSION_COOKIE, verifySessionToken } from "./session";
+import { authSecret, pickSessionUid, readCookie } from "./session";
 
 export * from "./session";
 export { hashPassword, verifyPassword, DUMMY_HASH } from "./password";
+export { consumeToken, issueToken } from "./tokens";
 
 export interface PublicUser {
   id: string;
@@ -15,8 +16,9 @@ export interface PublicUser {
 
 export const publicUser = (u: UserRecord): PublicUser => ({ id: u.id, email: u.email, name: u.name });
 
-async function userFromToken(token: string | undefined): Promise<UserRecord | null> {
-  const uid = verifySessionToken(token, authSecret());
+/** Reads the session from the current cookie, or a legacy-named one set before the rename. */
+async function userFromCookies(read: (name: string) => string | undefined): Promise<UserRecord | null> {
+  const uid = pickSessionUid(read, authSecret());
   if (!uid) return null;
   const db = await getDb();
   return db.users.findOne({ id: uid });
@@ -24,7 +26,8 @@ async function userFromToken(token: string | undefined): Promise<UserRecord | nu
 
 /** The signed-in user for a route handler request, or null. */
 export function sessionUser(req: Request): Promise<UserRecord | null> {
-  return userFromToken(readCookie(req.headers.get("cookie"), SESSION_COOKIE));
+  const header = req.headers.get("cookie");
+  return userFromCookies((name) => readCookie(header, name));
 }
 
 export async function requireUser(req: Request): Promise<UserRecord> {
@@ -36,5 +39,6 @@ export async function requireUser(req: Request): Promise<UserRecord> {
 /** The signed-in user for a server component (reads cookies via next/headers). */
 export async function pageUser(): Promise<UserRecord | null> {
   const { cookies } = await import("next/headers");
-  return userFromToken((await cookies()).get(SESSION_COOKIE)?.value);
+  const jar = await cookies();
+  return userFromCookies((name) => jar.get(name)?.value);
 }

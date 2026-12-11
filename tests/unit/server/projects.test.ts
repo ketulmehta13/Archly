@@ -103,7 +103,7 @@ describe("auth routes", () => {
 
     const ok = await call(login.POST, "POST", { body: { email: "ADA@example.com", password: "correct horse battery" } });
     expect(ok.status).toBe(200);
-    expect(ok.headers.get("set-cookie")).toMatch(/dd_session=.+HttpOnly; SameSite=Lax/);
+    expect(ok.headers.get("set-cookie")).toMatch(/archly_session=.+HttpOnly; SameSite=Lax/);
 
     const out = await call(logout.POST, "POST", { cookie });
     expect(out.headers.get("set-cookie")).toMatch(/Max-Age=0/);
