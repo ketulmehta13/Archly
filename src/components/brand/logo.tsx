@@ -1,26 +1,24 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Archly mark: a table card drawn as a dashed "draft" outline whose header
- * row is solid, i.e. a blueprint on its way from draft to shipped.
+ * Archly mark: an "A" drawn as an architect's arch. The legs are solid and the
+ * crossbar is still a dashed "draft" line, i.e. a blueprint on its way from
+ * draft to built. Same tile, colours and stroke style as before the rename.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={cn("size-7", className)}>
       <rect x="2" y="2" width="28" height="28" rx="8" fill="var(--primary)" />
-      <rect
-        x="8"
-        y="8.5"
-        width="16"
-        height="15"
-        rx="2.5"
+      <path
+        d="M9.5 23.5 16 8.5l6.5 15"
         fill="none"
         stroke="white"
-        strokeWidth="1.8"
-        strokeDasharray="2.6 2"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <path d="M8 11a2.5 2.5 0 0 1 2.5-2.5h11A2.5 2.5 0 0 1 24 11v2H8z" fill="white" />
-      <path d="M11 17h10M11 20.2h6" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M12 18.5h8" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeDasharray="2.2 1.8" />
+      <circle cx="16" cy="8.5" r="1.6" fill="white" />
     </svg>
   );
 }

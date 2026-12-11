@@ -1,6 +1,6 @@
 # archly-mcp
 
-Archly's schema engine as an [MCP](https://modelcontextprotocol.io) server. A coding agent (Claude Code, Cursor, any MCP client) can design and change a relational schema with the same validated ops, linter, code generators and migration safety check as the [Archly web app](https://draftdb-ai.vercel.app).
+Archly's schema engine as an [MCP](https://modelcontextprotocol.io) server. A coding agent (Claude Code, Cursor, any MCP client) can design and change a relational schema with the same validated ops, linter, code generators and migration safety check as the [Archly web app](https://archly-ai.vercel.app).
 
 The schema lives in `archly.schema.json` in your project; every saved change is a version in `.archly/versions/`. Invalid ops never reach the file: every change goes through Archly's `applyOps` validator.
 

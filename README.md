@@ -8,7 +8,7 @@ Formerly DraftDB.
 
 The database module is an AI schema designer: describe a change in plain English, review the AI's draft on an ERD canvas, and ship it as a real migration: SQL, Prisma or a GitHub pull request.
 
-**[Try the live demo →](https://draftdb-ai.vercel.app/try?template=saas)** No account needed.
+**[Try the live demo →](https://archly-ai.vercel.app/try?template=saas)** No account needed.
 
 ![Archly demo: open the SaaS template, draft a change with AI, review it, apply it, then see the migration safety check flag a dropped column](docs/screenshots/demo.gif)
 

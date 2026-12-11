@@ -9,7 +9,7 @@ Let an agent work on a project stored in Archly (the web app) instead of a local
 ## Shape
 
 - **Same tools, different store.** The tool handlers in `src/mcp/server.ts` talk to a small store interface (`readSchema`, `save`, `versions`, `version`, `undo`). File mode implements it with `Project`; hosted mode implements it with HTTP calls to the existing project API. The core (`applyOps`, safety check, codegen, linter) runs in the MCP process for previews in both modes.
-- **Selecting a project.** `archly-mcp --project <id>` (or `ARCHLY_PROJECT`), plus `ARCHLY_URL` (default `https://draftdb-ai.vercel.app`). A `list_projects` tool helps pick one.
+- **Selecting a project.** `archly-mcp --project <id>` (or `ARCHLY_PROJECT`), plus `ARCHLY_URL` (default `https://archly-ai.vercel.app`). A `list_projects` tool helps pick one.
 - **Saving.** `apply_ops` calls the existing `POST /api/projects/:id/apply` with `{ ops, label, revision }`. The server re-validates the ops against the stored schema (the client is never trusted with the result) and records a version, so the change appears in the editor's History tab. The `revision` read by `get_schema` makes a stale write fail with a conflict ("the project changed in the editor; call get_schema and retry"). `undo` maps to `POST /api/projects/:id/undo`, `list_versions` to the versions route.
 
 ## Personal API tokens

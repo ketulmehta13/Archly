@@ -15,7 +15,7 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 - Session cookie `dd_session`: it never contained "draftdb", so it is unchanged and nobody is logged out.
 - Dev-only fallback session secret: unchanged, so local dev sessions survive.
 - `./.data/draftdb.json` (local file store): unchanged path.
-- All URLs and API routes: unchanged. Live demo URL `draftdb-ai.vercel.app` stays until the Vercel domain is renamed.
+- All URLs and API routes: unchanged. The live demo moved with the Vercel rename to `archly-ai.vercel.app` (the old `draftdb-ai.vercel.app` now returns 404), and all links point there.
 
 **Migrated**
 - localStorage keys `draftdb:try`, `draftdb:try:chat`, `draftdb:theme`, `draftdb:github-repo` and `draftdb:guest-name` → `archly:*`. The old value is copied to the new key on first read and then removed (`src/lib/storage-keys.ts`; the pre-paint theme script does the same).
@@ -24,3 +24,5 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 - GitHub: new PR branches are `archly/<slug>-<time>`; existing `draftdb/...` branches are never read or touched.
 
 **Tests:** `npm run check` passed (30 files, 402 tests, including new rename tests). `npm run e2e` passed (5/5) after updating the landing heading expectation.
+- Logo: at the user's request the mark was redrawn as an Archly "A" in the same tile, colours and dashed/solid stroke style; `src/app/icon.svg` adds a matching favicon.
+- GitHub repo renamed to `ketulmehta13/Archly` by the user; local `origin` updated. History checked: no commit on `main` or `archly` carries Claude attribution.
