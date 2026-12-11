@@ -4,6 +4,8 @@ import type { BackendOp } from "@/core/modules/backend/ops";
 import type { CrudAction } from "@/core/modules/backend/schema";
 import { requiredEnvVars } from "@/core/modules/backend/validate";
 import type { RequirementsOp } from "@/core/modules/requirements/ops";
+import type { FrontendOp } from "@/core/modules/frontend/ops";
+import { generatedPages } from "@/core/modules/frontend/generate";
 import { junctionInfo } from "@/core/schema/cardinality";
 import { sameName, singularize } from "@/core/schema/naming";
 import type { Complexity, Priority } from "@/core/modules/requirements/schema";
@@ -339,7 +341,73 @@ function backendDraft(spec: Spec, request: string): MockDraft {
   };
 }
 
+const pageNamed = (spec: Spec, word: string) => {
+  const w = word.trim().toLowerCase();
+  return spec.frontend.pages.find(
+    (p) => p.name.toLowerCase() === w || singularize(p.name.toLowerCase()) === singularize(w) || p.route === `/${w}`,
+  )?.name;
+};
+
+function frontendDraft(spec: Spec, request: string): MockDraft {
+  const text = request.trim();
+  const lower = text.toLowerCase();
+  const ops: FrontendOp[] = [];
+  let m: RegExpExecArray | null;
+
+  if ((m = /\b(?:use|switch to)\s+(react|vite|next(?:\.?js)?)\b/i.exec(lower))) {
+    ops.push({ op: "setFramework", framework: /next/.test(m[1]!) ? "next-app" : "react-vite" });
+  } else if ((m = /\b(?:put|show)\s+(.+?)\s+in\s+the\s+(?:main\s+)?(?:menu|nav(?:igation)?)\b/i.exec(text))) {
+    const pages = m[1]!.split(LIST).map((w) => pageNamed(spec, w)).filter((x): x is string => Boolean(x));
+    if (pages.length) ops.push({ op: "setMenu", pages });
+  } else if ((m = /\blink\s+(?:the\s+)?(.+?)\s+(?:page\s+)?to\s+(?:the\s+)?(.+?)(?:\s+page)?$/i.exec(text))) {
+    const from = pageNamed(spec, m[1]!);
+    const to = pageNamed(spec, m[2]!);
+    if (from && to) ops.push({ op: "addLink", from, to });
+  } else if ((m = /\bremove\s+(?:the\s+)?(.+?)\s+page\b/i.exec(text))) {
+    const page = pageNamed(spec, m[1]!);
+    if (page) ops.push({ op: "removePage", page });
+  } else if ((m = /\b(?:add|create)\s+(?:an?\s+)?(.+?)\s+(?:page|screen)\b(.*)$/i.exec(text))) {
+    let name = title(m[1]!.replace(/\b(?:new|the)\b/gi, "").trim());
+    const rest = m[2] ?? "";
+    let route = `/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+    // "a dashboard for admins" → restricted to the Admin role
+    const forRole = /\bfor\s+(\w+)/i.exec(`${m[1]} ${rest}`);
+    const role = forRole ? roleNamed(spec, forRole[1]!) : undefined;
+    if (role && name.toLowerCase().includes(" for ")) name = title(name.replace(/\s+for\s+\w+$/i, ""));
+    if (role) route = `/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+    const loads = /\bloads?\s+(?:the\s+)?(\w+)/i.exec(rest);
+    const endpoint = loads
+      ? spec.backend.endpoints.find(
+          (e) => e.method === "GET" && singularize(e.resource.replace(/-/g, "_")) === singularize(loads[1]!.toLowerCase()),
+        )
+      : undefined;
+    if (!pageNamed(spec, name))
+      ops.push({
+        op: "addPage",
+        name,
+        route,
+        purpose: text,
+        ...(role ? { roles: [role] } : {}),
+        ...(endpoint ? { data: [{ endpoint: `${endpoint.method} ${endpoint.path}` }] } : {}),
+        inMenu: !route.includes("["),
+      });
+  } else if (generatedPages(spec).length > 0) {
+    ops.push({ op: "generatePages" });
+  } else {
+    return { reply: `Every page the API needs already exists. ${MOCK_MODULE_HELP.frontend}`, ops: [] };
+  }
+
+  return {
+    reply: ops.length
+      ? `Mock draft: ${ops.length} frontend change${ops.length === 1 ? "" : "s"}. Set an API key for designs tailored to your request.`
+      : MOCK_MODULE_HELP.frontend!,
+    ops,
+  };
+}
+
 export const MOCK_MODULE_HELP: Partial<Record<ModuleId, string>> = {
+  frontend:
+    'Mock AI understands "create a page for every resource", "add a dashboard page for admins", "add a checkout page that loads the cart", "put Home, Products and Cart in the main menu", "link Products to Cart", "remove the Cart page" and "use React".',
   requirements:
     'Mock AI understands "a booking app for a hair salon" (any app idea), "add features search and export", "add role Manager", "mark Reviews as later", "remove feature Tags", "rename the app to Foo" and "write stories".',
   backend:
@@ -352,6 +420,8 @@ export function mockModuleDraft(module: ModuleId, spec: Spec, request: string): 
       return requirementsDraft(spec, request);
     case "backend":
       return backendDraft(spec, request);
+    case "frontend":
+      return frontendDraft(spec, request);
     default:
       return { reply: MOCK_MODULE_HELP[module] ?? "The mock AI does not cover this module.", ops: [] };
   }

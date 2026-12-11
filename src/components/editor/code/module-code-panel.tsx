@@ -8,6 +8,7 @@ import { useIsDark } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import type { ModuleId } from "@/core/modules/common";
 import { openApiJson, openApiYaml } from "@/core/modules/backend/openapi";
+import { navigationModule, routeTree } from "@/core/modules/frontend/codegen";
 import { joinSpec } from "@/core/spec/types";
 import type { Spec } from "@/core/spec/types";
 import { downloadText } from "@/lib/download";
@@ -28,6 +29,10 @@ export const MODULE_CODE: Partial<Record<ModuleId, CodeView[]>> = {
   backend: [
     { id: "openapi-yaml", label: "OpenAPI YAML", language: "yaml", filename: "openapi.yaml", code: openApiYaml },
     { id: "openapi-json", label: "OpenAPI JSON", language: "json", filename: "openapi.json", code: openApiJson },
+  ],
+  frontend: [
+    { id: "routes", label: "Routes", language: "plaintext", filename: "routes.txt", code: routeTree },
+    { id: "navigation", label: "navigation.ts", language: "typescript", filename: "navigation.ts", code: navigationModule },
   ],
 };
 

@@ -31,6 +31,7 @@ import { applyTemplate, TemplatesDialog } from "./io/templates-dialog";
 import { hasModuleCode } from "./code/module-code-panel";
 import { ModuleBar } from "./module-bar";
 import { BackendView } from "./modules/backend-view";
+import { FrontendView } from "./modules/frontend-view";
 import { RequirementsView } from "./modules/requirements-view";
 import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
@@ -228,7 +229,13 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
                   <>
                     <DraftBar />
                     <div className="min-h-0 flex-1">
-                      {module === "requirements" ? <RequirementsView /> : <BackendView />}
+                      {module === "requirements" ? (
+                        <RequirementsView />
+                      ) : module === "frontend" ? (
+                        <FrontendView />
+                      ) : (
+                        <BackendView />
+                      )}
                     </div>
                     <AskAiBar />
                   </>
