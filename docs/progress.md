@@ -26,3 +26,25 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 **Tests:** `npm run check` passed (30 files, 402 tests, including new rename tests). `npm run e2e` passed (5/5) after updating the landing heading expectation.
 - Logo: at the user's request the mark was redrawn as an Archly "A" in the same tile, colours and dashed/solid stroke style; `src/app/icon.svg` adds a matching favicon.
 - GitHub repo renamed to `ketulmehta13/Archly` by the user; local `origin` updated. History checked: no commit on `main` or `archly` carries Claude attribution.
+
+## Phase 1: spec model, migration, dispatcher, workspaces, module stepper
+
+**Built**
+- One project spec: `requirements`, `database`, `backend`, `frontend`, `design` (+ `tableTags`), `specVersion: 2` (`src/core/spec/types.ts`). The database section is the existing schema, stored as before in `currentSchema`; the other sections are stored in `project.spec`.
+- Migration on read (`src/core/spec/migrate.ts`): old projects (a bare v1 schema) are wrapped with empty sections and no data loss; each section is validated separately, so one broken section is reset without losing the others.
+- One ops dispatcher (`src/core/ops/spec.ts`): ops are parsed per module, and ops from another module are rejected as `OUT_OF_SCOPE` (this is how module AIs are scoped on the server). `applySpecOps` drives the apply, manual, undo and redo routes and the client store.
+- Database module: the existing ops plus `tagTable` (link tables to features/roles); tags are pruned when a table is dropped.
+- Versions and chat messages record `spec` and `module`.
+- Workspaces: `workspaces` + `members` collections, roles owner/editor/viewer, a personal workspace per user (legacy projects adopted into it), current workspace in the `archly_ws` cookie, a workspace switcher + create form on the dashboard, and access checks on every project route (404 for non-members, 403 for a role that is too low). Viewers get a read-only editor (no autosave).
+- Module progress (`src/core/spec/progress.ts`: empty/started/done + a summary per module) and the module stepper (`src/components/editor/module-bar.tsx`). The bar only shows once a project has more than one module, so a database-only editor looks exactly as before.
+
+**Fixed**
+- A circular-order bug in the workspace store (`INITIAL_EXTRAS` was declared after the store that reads it) crashed every editor page in the production build. Found by the e2e run, fixed, and checked by loading `/`, `/try` and `/register` on a production server.
+
+**Checks:** `npm run check` (lint, typecheck, 33 files / 427 unit tests) passed; `npm run build` passed.
+
+## Testing rule (from Phase 1 on)
+At the user's request, Playwright e2e tests are no longer run or edited during the build. After each phase: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Broken or missing e2e coverage is listed below.
+
+## E2E to do later
+- Re-run the existing suite (`tests/e2e/editor.spec.ts`, `tests/e2e/projects.spec.ts`): its last run hit the store crash fixed above and has not been rerun since.

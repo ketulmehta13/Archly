@@ -24,6 +24,7 @@ import { ImportDialog } from "./io/import-dialog";
 import { GithubDialog } from "./github/github-dialog";
 import { SeedDialog } from "./io/seed-dialog";
 import { applyTemplate, TemplatesDialog } from "./io/templates-dialog";
+import { ModuleBar } from "./module-bar";
 import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
 
@@ -124,6 +125,8 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
         id: project.id,
         name: project.name,
         schema: project.schema,
+        extras: project.spec,
+        role: project.role,
         positions: project.positions,
         versions,
       });
@@ -160,6 +163,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
       <TooltipProvider delayDuration={300}>
         <div className="flex h-dvh flex-col bg-background">
           <TopBar />
+          {hydrated && <ModuleBar />}
           <div className="relative flex min-h-0 flex-1">
             {chatOpen && hydrated && (
               <aside
