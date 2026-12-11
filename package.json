@@ -22,7 +22,8 @@
     "start": "next start",
     "mcp:build": "node packages/mcp/build.mjs",
     "capture": "node scripts/capture.ts",
-    "reset-password": "node scripts/reset-password.ts"
+    "reset-password": "node scripts/reset-password.ts",
+    "check-login": "node scripts/check-login.ts"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

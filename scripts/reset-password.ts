@@ -1,71 +1,57 @@
 /**
- * Sets a new password for an account, for local recovery.
+ * Sets a new password for an account:
  *
- *   npm run reset-password -- you@example.com "new password"
+ *   npm run reset-password -- you@example.com
  *
- * Uses the same database the app would: MongoDB when MONGODB_URI is set (in
- * the environment, .env.local or .env), otherwise the development JSON file
- * in ./.data. Stop `npm run dev` before running it against the JSON file (the
- * dev server keeps the file in memory and would write its own copy back).
+ * Asks for the new password twice (hidden, never printed or logged), hashes it
+ * with the app's own hashPassword and stores it in the same database the app
+ * uses: MongoDB when MONGODB_URI is set (in the environment, .env.local or
+ * .env; database from MONGODB_DB, the URI path, or "draftdb"), otherwise the
+ * development JSON file in ./.data. Then reads the account back and checks the
+ * new password against it with verifyPassword.
+ *
+ * Stop `npm run dev` before resetting an account in the JSON file: the dev
+ * server keeps that file in memory and would write its own copy back.
  */
-import { readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import process from "node:process";
-import { hashPassword } from "../src/server/auth/password.ts";
+import { hashPassword, verifyPassword } from "../src/server/auth/password.ts";
+import { loadEnv, normalizeEmail, openAccountStore, readHidden } from "./lib/account-store.ts";
 
-for (const file of [".env.local", ".env"]) {
-  try {
-    process.loadEnvFile(file);
-  } catch {
-    // optional file
-  }
-}
-
-function fail(message: string): never {
+loadEnv();
+const fail = (message: string): never => {
   console.error(message);
   process.exit(1);
-}
+};
 
-const [emailArg, password] = process.argv.slice(2);
-if (!emailArg || !password) fail('Usage: npm run reset-password -- <email> "<new password>"');
-if (password.length < 8 || password.length > 200) fail("The password must be 8 to 200 characters.");
-const email = emailArg.trim().toLowerCase();
+const args = process.argv.slice(2);
+if (args.length !== 1 || !args[0]) fail("Usage: npm run reset-password -- <email>   (the password is asked for, hidden)");
+const email = normalizeEmail(args[0]!);
 
-if ((process.env.ARCHLY_STORE ?? process.env.DRAFTDB_STORE) === "memory")
-  fail("ARCHLY_STORE=memory keeps accounts in memory only: there is nothing on disk to reset.");
+const store = await openAccountStore().catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+try {
+  console.log(`Database: ${store.describe}`);
+  const user = await store.findUser(email);
+  if (!user)
+    fail(
+      `No account with the email ${email} in this database.\n` +
+        "If it exists in another database (for example the live site's MongoDB), set MONGODB_URI (and MONGODB_DB " +
+        "if the URI has no database name) in .env.local to that database and run this again.",
+    );
 
-const passwordHash = await hashPassword(password);
-const notFound = (where: string) =>
-  fail(
-    `No account with the email ${email} in ${where}.\n` +
-      "If you created it on another deployment (e.g. the live site), that one uses a different database: " +
-      "set MONGODB_URI in .env.local to that database to reset it there, or create a new local account.",
-  );
+  const password = await readHidden(`New password for ${user!.email} (hidden): `);
+  if (password.length < 8 || password.length > 200) fail("The password must be 8 to 200 characters.");
+  const again = await readHidden("Type it again: ");
+  if (again !== password) fail("The two passwords are different. Nothing was changed.");
 
-const uri = process.env.MONGODB_URI;
-if (uri) {
-  const { default: mongoose } = await import("mongoose");
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
-  try {
-    const result = await mongoose.connection.collection("users").updateOne({ email }, { $set: { passwordHash } });
-    if (result.matchedCount === 0) notFound("the MongoDB database (MONGODB_URI)");
-  } finally {
-    await mongoose.disconnect();
-  }
-  console.log(`Password updated for ${email} in MongoDB.`);
-} else {
-  const file = join(process.cwd(), ".data", "draftdb.json");
-  let data: { users?: { email: string; passwordHash: string }[] };
-  try {
-    data = JSON.parse(await readFile(file, "utf8")) as typeof data;
-  } catch {
-    notFound(`${file} (the file does not exist yet)`);
-  }
-  const user = data.users?.find((u) => u.email === email);
-  if (!user) notFound(file);
-  user.passwordHash = passwordHash;
-  const tmp = `${file}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify(data), "utf8");
-  await rename(tmp, file);
-  console.log(`Password updated for ${email} in ${file}. Restart \`npm run dev\` if it is running.`);
+  await store.setPasswordHash(user!.id, await hashPassword(password));
+  const saved = await store.findUser(email);
+  if (!saved?.passwordHash || !(await verifyPassword(password, saved.passwordHash)))
+    fail("The password was written but does not verify on read-back. Check the database and try again.");
+  console.log(`Password updated and verified for ${email}. You can sign in now.`);
+  if (store.describe.startsWith("JSON file")) console.log("Restart `npm run dev` if it is running.");
+} catch (e) {
+  console.error(e instanceof Error ? e.message : e);
+  process.exitCode = 1;
+} finally {
+  await store.close();
 }

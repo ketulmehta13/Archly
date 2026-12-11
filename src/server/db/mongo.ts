@@ -1,5 +1,6 @@
 import mongoose, { Schema as MSchema } from "mongoose";
 import type { Model } from "mongoose";
+import { mongoDbName } from "./mongo-target";
 import { DuplicateKeyError } from "./types";
 import type { Collection, Db, FindOptions } from "./types";
 
@@ -196,8 +197,13 @@ class MongoCollection<T extends Row> implements Collection<T> {
 
 const globalCache = globalThis as unknown as { __archlyMongo?: Promise<typeof mongoose> };
 
-export async function createMongoDb(uri: string): Promise<Db> {
-  globalCache.__archlyMongo ??= mongoose.connect(uri, { serverSelectionTimeoutMS: 8000, maxPoolSize: 10 });
+export async function createMongoDb(uri: string, env: Record<string, string | undefined> = {}): Promise<Db> {
+  // Always name the database: a URI without one would otherwise land in "test".
+  globalCache.__archlyMongo ??= mongoose.connect(uri, {
+    dbName: mongoDbName(uri, env),
+    serverSelectionTimeoutMS: 8000,
+    maxPoolSize: 10,
+  });
   try {
     await globalCache.__archlyMongo;
   } catch (e) {
