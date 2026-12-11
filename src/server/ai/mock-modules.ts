@@ -6,6 +6,8 @@ import { requiredEnvVars } from "@/core/modules/backend/validate";
 import type { RequirementsOp } from "@/core/modules/requirements/ops";
 import type { FrontendOp } from "@/core/modules/frontend/ops";
 import { generatedPages } from "@/core/modules/frontend/generate";
+import type { DesignOp } from "@/core/modules/design/ops";
+import { FONTS } from "@/core/modules/design/schema";
 import { junctionInfo } from "@/core/schema/cardinality";
 import { sameName, singularize } from "@/core/schema/naming";
 import type { Complexity, Priority } from "@/core/modules/requirements/schema";
@@ -405,7 +407,71 @@ function frontendDraft(spec: Spec, request: string): MockDraft {
   };
 }
 
+const NAMED_COLORS: Record<string, string> = {
+  green: "#15803d",
+  blue: "#2563eb",
+  red: "#dc2626",
+  purple: "#7c3aed",
+  violet: "#7c3aed",
+  orange: "#ea580c",
+  pink: "#db2777",
+  teal: "#0f766e",
+  yellow: "#ca8a04",
+  indigo: "#4f46e5",
+  black: "#111827",
+};
+
+/** Preset by the feel described in a request or the app pitch. */
+const PRESET_WORDS: [RegExp, string][] = [
+  [/\b(calm|health|clinic|wellness|medical|trust)/, "calm-health"],
+  [/\b(playful|fun|kids|social|bright)/, "playful"],
+  [/\b(dark|developer|dev tool|terminal|minimal)/, "dark-dev"],
+  [/\b(editorial|blog|magazine|news|docs|serif)/, "editorial"],
+  [/\b(fintech|finance|bank|money|invest|crypto)/, "fintech"],
+  [/\b(shop|store|market|ecommerce|e-commerce|warm|food|restaurant)/, "warm-market"],
+  [/\b(nature|eco|outdoor|garden|organic)/, "nature"],
+];
+
+function designDraft(spec: Spec, request: string): MockDraft {
+  const lower = request.toLowerCase();
+  const ops: DesignOp[] = [];
+  let m: RegExpExecArray | null;
+  const font = FONTS.find((f) => lower.includes(f.toLowerCase()));
+
+  if ((m = /\b(primary|brand|secondary|accent)\s+colou?r\s+(?:to\s+)?(\w+)|\bmake\s+(?:it|the\s+(?:primary|brand)\s+colou?r)\s+(\w+)/.exec(lower))) {
+    const word = m[2] ?? m[3]!;
+    const token = (m[1] === "brand" || !m[1] ? "primary" : m[1]) as "primary" | "secondary" | "accent";
+    const hex = /^#[0-9a-f]{6}$/.test(word) ? word : NAMED_COLORS[word];
+    if (hex) ops.push({ op: "setColor", token, value: hex }, { op: "fixContrast" });
+  } else if (/\bfix\b.*\bcontrast\b|\bcontrast\b.*\bfix\b|\baccessib/.test(lower)) {
+    ops.push({ op: "fixContrast" });
+  } else if (font) {
+    ops.push(/\bheading/.test(lower) ? { op: "setTypography", heading: font } : { op: "setTypography", heading: font, body: font });
+  } else if (/\bserif\b/.test(lower) && /\bheading/.test(lower)) {
+    ops.push({ op: "setTypography", heading: "Playfair Display" });
+  } else if (/\b(round|rounded|pill)\b/.test(lower) && !/\bplayful\b/.test(lower)) {
+    ops.push({ op: "setShape", radius: 16 });
+  } else if (/\b(sharp|square)\b/.test(lower)) {
+    ops.push({ op: "setShape", radius: 2 });
+  } else if (/\b(compact|dense|spacious|airy)\b/.test(lower)) {
+    ops.push({ op: "setShape", density: /compact|dense/.test(lower) ? "compact" : "spacious" });
+  } else {
+    const haystack = `${lower} ${spec.requirements.pitch.toLowerCase()} ${spec.requirements.appName.toLowerCase()}`;
+    const preset = PRESET_WORDS.find(([re]) => re.test(haystack))?.[1] ?? "clean-saas";
+    ops.push({ op: "applyPreset", preset });
+  }
+
+  return {
+    reply: ops.length
+      ? `Mock draft: ${ops.length} design change${ops.length === 1 ? "" : "s"}. Set an API key for designs tailored to your request.`
+      : MOCK_MODULE_HELP.design!,
+    ops,
+  };
+}
+
 export const MOCK_MODULE_HELP: Partial<Record<ModuleId, string>> = {
+  design:
+    'Mock AI understands a feel ("calm and trustworthy, for a health app", "playful", "dark, minimal, developer tool"), "make the primary colour green", "use Poppins", "serif headings", "rounded corners", "compact" and "fix contrast".',
   frontend:
     'Mock AI understands "create a page for every resource", "add a dashboard page for admins", "add a checkout page that loads the cart", "put Home, Products and Cart in the main menu", "link Products to Cart", "remove the Cart page" and "use React".',
   requirements:
@@ -422,6 +488,8 @@ export function mockModuleDraft(module: ModuleId, spec: Spec, request: string): 
       return backendDraft(spec, request);
     case "frontend":
       return frontendDraft(spec, request);
+    case "design":
+      return designDraft(spec, request);
     default:
       return { reply: MOCK_MODULE_HELP[module] ?? "The mock AI does not cover this module.", ops: [] };
   }
