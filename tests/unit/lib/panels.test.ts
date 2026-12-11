@@ -23,10 +23,10 @@ describe("editor panel state", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("starts with the chat collapsed", () => {
+  it("starts with the chat and the inspector collapsed", () => {
     useUi.getState().loadPanels();
     expect(useUi.getState().chatOpen).toBe(false);
-    expect(useUi.getState().inspectorOpen).toBe(true);
+    expect(useUi.getState().inspectorOpen).toBe(false);
   });
 
   it("remembers the user opening and closing the chat, and asks for focus on open", () => {

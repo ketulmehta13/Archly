@@ -1,8 +1,7 @@
 "use client";
 
-import { Check, Eye, Sparkles, X } from "lucide-react";
+import { Check, ListChecks, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/fields";
 import { specOpTone } from "@/core/ops/spec";
 import { cn } from "@/lib/utils";
 import { inModule, selectedOps, useChat } from "@/stores/chat";
@@ -13,7 +12,7 @@ import { useWorkspace } from "@/stores/workspace";
 /** Stable empty selection: a fresh [] per render would loop the store subscription. */
 const NONE: number[] = [];
 
-function ToneCounts({ draft, excluded }: { draft: ChatDraft; excluded: number[] }) {
+export function ToneCounts({ draft, excluded }: { draft: ChatDraft; excluded: number[] }) {
   const counts = { add: 0, change: 0, remove: 0 };
   for (const op of selectedOps(draft, excluded)) counts[specOpTone(op)]++;
   const parts = [
@@ -34,19 +33,17 @@ function ToneCounts({ draft, excluded }: { draft: ChatDraft; excluded: number[] 
 }
 
 /**
- * Accept / reject bar for the current module's AI draft, in the main area, so
- * a draft can be reviewed without opening the chat. While the draft is
- * previewed it shows the review controls; otherwise it appears only when the
- * chat (which shows the same draft) is closed. The database canvas has its own
- * review bar with a schema diff, so there this bar only covers the "ready" state.
+ * The sticky review bar at the bottom of a module page while an AI draft is
+ * waiting: "3 changes · Review each · Reject · Accept all". "Review each"
+ * highlights the changes in the module (green / amber / red) and opens the
+ * panel where each change can be switched off. The database canvas has its
+ * own diff bar while reviewing, so there this bar covers the "ready" state.
  */
-export function DraftBar({ floating }: { floating?: boolean }) {
+export function DraftBar() {
   const module = useUi((s) => s.module);
   const chatOpen = useUi((s) => s.chatOpen);
   const viewer = useWorkspace((s) => s.role === "viewer");
-  const message = useChat((s) =>
-    s.messages.findLast((m) => m.draft?.status === "pending" && inModule(module)(m)),
-  );
+  const message = useChat((s) => s.messages.findLast((m) => m.draft?.status === "pending" && inModule(module)(m)));
   const reviewing = useChat((s) => Boolean(message && s.reviewing === message.id));
   const excluded = useChat((s) => (message && s.reviewing === message.id ? s.excluded : NONE));
   const sending = useChat((s) => s.sending);
@@ -55,52 +52,46 @@ export function DraftBar({ floating }: { floating?: boolean }) {
   if (!message?.draft || viewer) return null;
   if (reviewing ? module === "database" : chatOpen) return null;
   const draft = message.draft;
-  const selected = draft.ops.length - excluded.length;
-  const applyLabel =
-    selected === draft.ops.length ? (selected === 1 ? "Apply" : "Apply all") : `Apply ${selected} of ${draft.ops.length}`;
+  const total = draft.ops.length;
+  const selected = total - excluded.length;
+  const acceptLabel = selected === total ? (total === 1 ? "Accept" : "Accept all") : `Accept ${selected} of ${total}`;
 
   return (
     <div
-      className={cn(
-        floating ? "pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-4" : "shrink-0 px-6 pt-3",
-      )}
+      role="region"
+      aria-label="AI draft review"
+      className="surface-float animate-in-up pointer-events-auto flex w-[min(640px,100%)] flex-wrap items-center gap-x-3 gap-y-2 py-1.5 pr-1.5 pl-3"
     >
-      <div
-        role="region"
-        aria-label="AI draft"
-        className={cn(
-          "pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card/95 px-3 py-2 backdrop-blur",
-          floating ? "shadow-lg" : "w-full",
+      <span className="flex items-center gap-1.5 text-[13px] font-medium">
+        <Sparkles className="size-4 text-primary" aria-hidden />
+        {total} change{total === 1 ? "" : "s"}
+      </span>
+      <ToneCounts draft={draft} excluded={excluded} />
+      <span className="ml-auto flex items-center gap-1">
+        {reviewing ? (
+          <Button size="sm" variant="ghost" className="h-8" onClick={exitReview} title="Hide the highlights and keep the draft">
+            Hide highlights
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8"
+            onClick={() => {
+              startReview(message.id);
+              useUi.getState().openChat();
+            }}
+          >
+            <ListChecks /> Review each
+          </Button>
         )}
-      >
-        <span className="flex items-center gap-1.5 text-sm font-medium">
-          {reviewing ? (
-            <Eye className="size-4 text-primary" aria-hidden />
-          ) : (
-            <Sparkles className="size-4 text-primary" aria-hidden />
-          )}
-          {reviewing ? "Reviewing AI draft" : "AI draft ready"}
-        </span>
-        <ToneCounts draft={draft} excluded={excluded} />
-        <span className="ml-auto flex items-center gap-1.5">
-          <Button size="sm" disabled={selected === 0 || sending} onClick={() => void apply(message.id)}>
-            <Check /> {applyLabel}
-          </Button>
-          {!reviewing && (
-            <Button size="sm" variant="outline" onClick={() => startReview(message.id)}>
-              <Eye /> Preview
-            </Button>
-          )}
-          <Button size="sm" variant={reviewing ? "outline" : "ghost"} onClick={() => discard(message.id)}>
-            <X /> Discard
-          </Button>
-          {reviewing && (
-            <Button size="sm" variant="ghost" onClick={exitReview} title="Close the preview and keep the draft">
-              Close <Kbd>Esc</Kbd>
-            </Button>
-          )}
-        </span>
-      </div>
+        <Button size="sm" variant="ghost" className="h-8 text-muted-foreground hover:text-destructive" onClick={() => discard(message.id)}>
+          <X /> Reject
+        </Button>
+        <Button size="sm" className="h-8" disabled={selected === 0 || sending} onClick={() => void apply(message.id)}>
+          <Check /> {acceptLabel}
+        </Button>
+      </span>
     </div>
   );
 }

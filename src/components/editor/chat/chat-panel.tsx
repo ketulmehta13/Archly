@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertCircle, ArrowUp, Crosshair, Loader2, PanelLeftClose, Sparkles, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowUp, Check, Crosshair, Loader2, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/fields";
 import { Tooltip } from "@/components/ui/overlays";
+import { MODULE_LABEL } from "@/core/modules/common";
 import { CHAT_COPY } from "@/lib/module-copy";
 import { cn } from "@/lib/utils";
 import { inModule, useChat } from "@/stores/chat";
@@ -15,20 +16,36 @@ import { AskPanel } from "./ask-panel";
 import { BudgetNotice } from "./budget-notice";
 import { DraftCard } from "./draft-card";
 
+/** A reply's text, kept to a short summary (the draft card lists the changes). */
+function ReplyText({ text }: { text: string }) {
+  const [full, setFull] = useState(false);
+  const long = text.length > 220;
+  return (
+    <div>
+      <p className={cn("whitespace-pre-wrap", long && !full && "line-clamp-3")}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setFull(!full)} className="mt-0.5 text-xs text-muted-foreground hover:text-foreground">
+          {full ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Message({ m }: { m: ChatMessage }) {
   if (m.role === "user")
     return (
-      <div className="ml-8 self-end rounded-lg rounded-br-sm bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground">
+      <div className="ml-10 self-end rounded-xl rounded-br-sm bg-primary px-3 py-2 text-[13px] whitespace-pre-wrap text-primary-foreground">
         {m.content}
       </div>
     );
 
   return (
-    <div className="mr-4 text-sm">
+    <div className="mr-2 text-[13px]">
       {m.notice && <BudgetNotice text={m.notice} />}
-      {m.content && <p className="whitespace-pre-wrap">{m.content}</p>}
+      {m.content && <ReplyText text={m.content} />}
       {m.error && (
-        <div className="mt-1 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
+        <div className="mt-1 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs">
           <p className="flex items-center gap-1.5 font-medium text-destructive">
             <AlertCircle className="size-3.5" aria-hidden /> {m.error.message}
           </p>
@@ -46,6 +63,38 @@ function Message({ m }: { m: ChatMessage }) {
   );
 }
 
+const STEPS = ["Reading spec", "Drafting changes", "Validating"] as const;
+
+/**
+ * Live progress while a draft is on its way. The server reads the spec,
+ * drafts, then validates (retrying quietly if the draft doesn't apply), so the
+ * steps advance with time and finish when the reply arrives.
+ */
+function DraftProgress() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timers = [window.setTimeout(() => setStep(1), 700), window.setTimeout(() => setStep(2), 4500)];
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, []);
+  return (
+    <ol className="flex flex-col gap-1.5 text-xs" aria-label="Drafting progress">
+      {STEPS.map((label, i) => (
+        <li key={label} className={cn("flex items-center gap-2 transition-opacity duration-200", i > step && "opacity-40")}>
+          {i < step ? (
+            <Check className="size-3.5 text-added" aria-hidden />
+          ) : i === step ? (
+            <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />
+          ) : (
+            <span className="mx-[3px] size-2 rounded-full border border-muted-foreground/40" aria-hidden />
+          )}
+          <span className={i === step ? "text-foreground" : "text-muted-foreground"}>{label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The AI conversation, shown in the panel opened from the command bar. */
 export function ChatPanel() {
   const allMessages = useChat((s) => s.messages);
   const module = useUi((s) => s.module);
@@ -61,6 +110,7 @@ export function ChatPanel() {
   const setMode = useUi((s) => s.setChatMode);
   const closeChat = useUi((s) => s.closeChat);
   const chatFocus = useUi((s) => s.chatFocus);
+  const aiContext = useUi((s) => s.aiContext);
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -69,59 +119,64 @@ export function ChatPanel() {
   const selectedTableName = useWorkspace((s) =>
     s.selection?.kind === "table" ? s.schema.tables.find((t) => t.id === s.selection?.id)?.name : undefined,
   );
-  const selectedTable = isDatabase ? selectedTableName : undefined;
-  // Selecting a table scopes the chat to it, unless the user widened the scope for that table.
+  // What the AI will change: the selected table (database) or the item open in a drawer.
+  const target = isDatabase
+    ? selectedTableName
+      ? { kind: "Table", label: selectedTableName }
+      : null
+    : aiContext;
+  // The user can widen the scope back to the whole module.
   const [unscoped, setUnscoped] = useState<string | null>(null);
-  const focus = selectedTable && unscoped !== selectedTable ? selectedTable : undefined;
+  const scoped = target && unscoped !== target.label ? target : null;
 
   useEffect(() => {
-    listRef.current?.scrollTo({
-      top: listRef.current.scrollHeight,
-      behavior: "smooth",
-    });
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length, sending]);
 
-  // Opening the chat (✨ or Ctrl/⌘ K) moves keyboard focus into it.
+  // Opening the panel (command bar or Ctrl/⌘ K) moves keyboard focus into it.
   useEffect(() => {
     if (chatFocus > 0) inputRef.current?.focus();
   }, [chatFocus]);
 
-  const submit = (value = text, scope = focus) => {
+  const submit = (value = text, withScope = true) => {
     if (!value.trim() || sending) return;
     setText("");
-    void send(value, scope);
+    const scope = withScope ? scoped : null;
+    // Database drafts can be limited to a table; other modules get the item named in the request.
+    if (isDatabase) void send(value, scope?.label);
+    else void send(scope ? `${scope.kind} ${scope.label}: ${value}` : value);
     inputRef.current?.focus();
   };
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
         <Sparkles className="size-4 text-primary" aria-hidden />
-        <h2 className="sr-only">AI assistant</h2>
-        <div role="tablist" aria-label="AI mode" className="flex rounded-md bg-muted p-0.5 text-xs font-medium">
-          {(
-            [
-              ["draft", "Draft changes"],
-              ["ask", "Ask SQL"],
-            ] as const
-          )
-            .filter(([id]) => isDatabase || id === "draft")
-            .map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={mode === id}
-              onClick={() => setMode(id)}
-              className={cn(
-                "rounded px-2 py-1 transition-colors",
-                mode === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <h2 className="text-[13px] font-semibold">Archly AI</h2>
+        {isDatabase && (
+          <div role="tablist" aria-label="AI mode" className="flex rounded-md bg-muted p-0.5 text-[11px] font-medium">
+            {(
+              [
+                ["draft", "Draft"],
+                ["ask", "Ask SQL"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={mode === id}
+                onClick={() => setMode(id)}
+                className={cn(
+                  "rounded px-2 py-0.5 transition-colors",
+                  mode === id ? "bg-card text-foreground shadow-surface" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {mock && (
           <span
             className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase"
@@ -133,14 +188,14 @@ export function ChatPanel() {
         <div className="ml-auto flex items-center gap-0.5">
           {mode === "draft" && messages.length > 0 && (
             <Tooltip content="Clear conversation">
-              <Button variant="ghost" size="icon-sm" aria-label="Clear conversation" onClick={clear}>
+              <Button variant="ghost" size="icon-sm" aria-label="Clear conversation" onClick={clear} className="text-muted-foreground">
                 <Trash2 />
               </Button>
             </Tooltip>
           )}
-          <Tooltip content="Close chat (Esc)">
-            <Button variant="ghost" size="icon-sm" aria-label="Close chat" onClick={closeChat}>
-              <PanelLeftClose />
+          <Tooltip content="Close (Esc)">
+            <Button variant="ghost" size="icon-sm" aria-label="Close AI panel" onClick={closeChat} className="text-muted-foreground">
+              <X />
             </Button>
           </Tooltip>
         </div>
@@ -150,36 +205,14 @@ export function ChatPanel() {
         <AskPanel />
       ) : (
         <>
-          <div
-            ref={listRef}
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4"
-            aria-live="polite"
-          >
-            {messages.length === 0 && (
-              <div className="text-sm text-muted-foreground">
-                <p>{copy.intro}</p>
-                <div className="mt-4 flex flex-col gap-2">
-                  {copy.suggestions.slice(0, 3).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => submit(s, undefined)}
-                      className="rounded-lg border bg-background px-3 py-2 text-left text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-muted"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
+          <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4" aria-live="polite">
+            {messages.length === 0 && !sending && (
+              <p className="m-auto max-w-64 text-center text-[13px] text-muted-foreground">{copy.intro}</p>
             )}
             {messages.map((m) => (
               <Message key={m.id} m={m} />
             ))}
-            {sending && (
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" aria-hidden /> Drafting changes…
-              </p>
-            )}
+            {sending && <DraftProgress />}
           </div>
 
           <form
@@ -189,67 +222,76 @@ export function ChatPanel() {
               submit();
             }}
           >
-            {selectedTable && (
-              <div className="mb-2 flex items-center gap-1.5 text-xs">
-                {focus ? (
-                  <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-primary/40 bg-primary/5 py-0.5 pr-0.5 pl-1.5 text-primary">
+            {messages.length === 0 && !sending && (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {copy.suggestions.slice(0, 3).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => submit(s, false)}
+                    className="max-w-full truncate rounded-full border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+              <div className="flex items-center gap-1.5 px-2 pt-2 text-xs">
+                {scoped ? (
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 py-0.5 pr-0.5 pl-1.5 text-primary">
                     <Crosshair className="size-3 shrink-0" aria-hidden />
                     <span className="truncate">
-                      Only <span className="font-mono">{focus}</span>
+                      {scoped.kind}: <span className="font-mono">{scoped.label}</span>
                     </span>
                     <button
                       type="button"
-                      aria-label="Edit the whole schema instead"
-                      title="Edit the whole schema instead"
-                      onClick={() => setUnscoped(focus)}
-                      className="rounded p-0.5 hover:bg-primary/10"
+                      aria-label={`Change the whole ${MODULE_LABEL[module]} module instead`}
+                      title="Change the whole module instead"
+                      onClick={() => setUnscoped(scoped.label)}
+                      className="rounded p-0.5 hover:bg-primary/15"
                     >
                       <X className="size-3" />
                     </button>
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setUnscoped(null)}
-                    className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-0.5 text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                  >
-                    <Crosshair className="size-3" aria-hidden /> Limit to{" "}
-                    <span className="font-mono">{selectedTable}</span>
-                  </button>
+                  <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">
+                    {MODULE_LABEL[module]} module
+                    {target && (
+                      <button type="button" onClick={() => setUnscoped(null)} className="ml-1 text-primary hover:underline">
+                        limit to {target.label}
+                      </button>
+                    )}
+                  </span>
                 )}
               </div>
-            )}
-            <div className="relative">
-              <textarea
-                ref={inputRef}
-                aria-label={copy.inputLabel}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    submit();
-                  }
-                }}
-                maxLength={2000}
-                rows={3}
-                placeholder={
-                  focus ? `e.g. Add a status column to ${focus}` : copy.placeholder
-                }
-                className={cn(
-                  "w-full resize-none rounded-lg border border-input bg-background px-3 py-2 pr-11 text-sm outline-none",
-                  "placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                )}
-              />
-              <Button
-                type="submit"
-                size="icon-sm"
-                aria-label="Send"
-                disabled={!text.trim() || sending}
-                className="absolute right-2 bottom-2.5"
-              >
-                <ArrowUp />
-              </Button>
+              <div className="relative">
+                <textarea
+                  ref={inputRef}
+                  aria-label={copy.inputLabel}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      submit();
+                    }
+                  }}
+                  maxLength={2000}
+                  rows={3}
+                  placeholder={copy.placeholder}
+                  className="w-full resize-none bg-transparent px-3 py-2 pr-11 text-[13px] outline-none placeholder:text-muted-foreground/60"
+                />
+                <Button
+                  type="submit"
+                  size="icon-sm"
+                  aria-label="Send"
+                  disabled={!text.trim() || sending}
+                  className="absolute right-2 bottom-2.5"
+                >
+                  <ArrowUp />
+                </Button>
+              </div>
             </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
               <Kbd>Enter</Kbd> to send · <Kbd>Shift</Kbd> <Kbd>Enter</Kbd> for a new line

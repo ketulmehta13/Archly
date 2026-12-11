@@ -124,3 +124,54 @@ export async function openPullRequest(req: PrRequest): Promise<PrResult> {
   if (pr.status !== 201) fail(pr, "open the pull request");
   return { url: String(pr.data.html_url), number: Number(pr.data.number), branch, base };
 }
+
+export interface IssueRequest {
+  token: string;
+  repo: string;
+  issues: { title: string; body: string; labels: string[] }[];
+  fetchImpl?: typeof fetch;
+}
+
+export interface IssueResult {
+  created: { title: string; number: number; url: string }[];
+  /** Issues that GitHub refused (the rest are still created). */
+  failed: { title: string; error: string }[];
+}
+
+/** Creates issues one by one (labels that don't exist yet are created by GitHub). Same token rules as above. */
+export async function createIssues(req: IssueRequest): Promise<IssueResult> {
+  const f = req.fetchImpl ?? fetch;
+  if (!REPO_RE.test(req.repo)) throw new HttpError(400, "Repository must look like owner/name.");
+  const encodedRepo = req.repo.split("/").map(encodeURIComponent).join("/");
+  const result: IssueResult = { created: [], failed: [] };
+  for (const issue of req.issues) {
+    let res: Response;
+    try {
+      res = await f(`${API}/repos/${encodedRepo}/issues`, {
+        method: "POST",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${req.token}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+          "User-Agent": "Archly",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ title: issue.title.slice(0, 250), body: issue.body.slice(0, 60_000), labels: issue.labels }),
+        signal: AbortSignal.timeout(20_000),
+      });
+    } catch {
+      throw new HttpError(502, "Couldn't reach GitHub. Try again.");
+    }
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (res.status === 201) {
+      result.created.push({ title: issue.title, number: Number(data.number), url: String(data.html_url) });
+      continue;
+    }
+    // Auth and access problems apply to every issue: stop at the first one.
+    if (res.status === 401) throw new HttpError(400, "GitHub rejected the token. Check that it is valid and not expired.");
+    if ((res.status === 403 || res.status === 404) && result.created.length === 0)
+      throw new HttpError(400, "GitHub refused to create issues. Check the repository name and that the token has “Issues” write access.");
+    result.failed.push({ title: issue.title, error: typeof data.message === "string" ? data.message.slice(0, 200) : `status ${res.status}` });
+  }
+  return result;
+}

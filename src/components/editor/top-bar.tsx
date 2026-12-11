@@ -1,38 +1,25 @@
 "use client";
 
-import { useReactFlow } from "@xyflow/react";
-import {
-  LayoutDashboard,
-  ListPlus,
-  Maximize,
-  PanelRight,
-  Redo2,
-  Shuffle,
-  TableProperties,
-  Undo2,
-} from "lucide-react";
+import { Download, PanelRight, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import { LogoMark } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme";
 import { Button } from "@/components/ui/button";
-import { Kbd, Select } from "@/components/ui/fields";
+import { Kbd } from "@/components/ui/fields";
 import { Tooltip } from "@/components/ui/overlays";
-import { newEnumOp, newTableOp } from "@/core/ops/builders";
-import { DIALECT_LABEL } from "@/core/schema/dialects";
-import { DIALECTS } from "@/core/schema/types";
-import type { Dialect } from "@/core/schema/types";
-import { runOps } from "@/lib/run-ops";
+import { api } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { selectCanRedo, selectCanUndo, useWorkspace } from "@/stores/workspace";
-import { AccountArea } from "./account-area";
+import { AccountArea, SaveStatus } from "./account-area";
+import { HealthPill } from "./health/health-panel";
 import { CommitInput } from "./inspector/controls";
-import { ExportMenu } from "./io/export-menu";
+import { ModuleBar } from "./module-bar";
 import { ShareButton } from "./share/share-dialog";
 
-function ToolButton({
+export function ToolButton({
   label,
   shortcut,
   onClick,
@@ -69,7 +56,7 @@ function ToolButton({
         aria-pressed={pressed}
         disabled={disabled}
         onClick={onClick}
-        className={cn(pressed && "bg-accent text-accent-foreground")}
+        className={cn("text-muted-foreground hover:text-foreground", pressed && "bg-muted text-foreground")}
       >
         {children}
       </Button>
@@ -77,116 +64,99 @@ function ToolButton({
   );
 }
 
-export function TopBar() {
-  const rf = useReactFlow();
+/** The workspace a server project belongs to, for the breadcrumb. */
+function useWorkspaceName(projectId: string | null): string {
+  const [name, setName] = useState("");
+  useEffect(() => {
+    if (!projectId) return;
+    let cancelled = false;
+    api
+      .workspaces()
+      .then(({ workspaces, current }) => !cancelled && setName(workspaces.find((w) => w.id === current)?.name ?? ""))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+  return projectId ? name || "Projects" : "Local draft";
+}
+
+/**
+ * The editor's single 48px bar: logo and breadcrumb (workspace / project, the
+ * name editable in place) on the left, the module stepper in the centre, and
+ * status and actions on the right.
+ */
+export function TopBar({ ready }: { ready: boolean }) {
+  const projectId = useWorkspace((s) => s.projectId);
   const projectName = useWorkspace((s) => s.projectName);
-  const dialect = useWorkspace((s) => s.schema.dialect);
+  const readOnly = useWorkspace((s) => s.role === "viewer");
   const canUndo = useWorkspace(selectCanUndo);
   const canRedo = useWorkspace(selectCanRedo);
-  const collapse = useWorkspace((s) => s.collapseJunctions);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
-  const setInspectorOpen = useUi((s) => s.setInspectorOpen);
-  // Canvas tools only make sense on the database canvas.
-  const onCanvas = useUi((s) => s.module === "database");
+  const exportOpen = useUi((s) => s.exportOpen);
+  const workspaceName = useWorkspaceName(projectId);
   const ws = useWorkspace.getState;
-
-  const addTable = () => {
-    const op = newTableOp(ws().schema);
-    if (runOps([op], "Add table") && op.op === "addTable") {
-      const t = ws().schema.tables.find((x) => x.name === op.name);
-      if (t) ws().select({ kind: "table", id: t.id });
-    }
-  };
-  const addEnum = () => {
-    const op = newEnumOp(ws().schema);
-    if (runOps([op], "Add enum") && op.op === "addEnum") {
-      const e = ws().schema.enums.find((x) => x.name === op.name);
-      if (e) ws().select({ kind: "enum", id: e.id });
-    }
-  };
+  const home = projectId ? "/projects" : "/";
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 border-b bg-card px-2">
-      <Link href="/" aria-label="Archly home" className="mr-1 rounded-md p-1 hover:bg-muted">
-        <LogoMark className="size-6" />
-      </Link>
-      <CommitInput
-        aria-label="Project name"
-        className="h-8 w-48 border-transparent bg-transparent font-medium hover:border-input"
-        value={projectName}
-        onCommit={(name) => ws().setProjectName(name)}
-      />
-      <Select
-        aria-label="SQL dialect"
-        className="h-8 w-32 text-xs"
-        value={dialect}
-        onChange={(e) => {
-          const target = e.target.value as Dialect;
-          const issues = ws().setDialect(target);
-          if (issues.length)
-            toast.error(`Can't switch to ${DIALECT_LABEL[target]} yet`, {
-              description: issues
-                .slice(0, 3)
-                .map((i) => i.message)
-                .join("\n"),
-            });
-        }}
-      >
-        {DIALECTS.map((d) => (
-          <option key={d} value={d}>
-            {DIALECT_LABEL[d]}
-          </option>
-        ))}
-      </Select>
-
-      {onCanvas && (
-        <>
-          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-          <ToolButton label="Add table" onClick={addTable}>
-            <TableProperties />
-          </ToolButton>
-          <ToolButton label="Add enum" onClick={addEnum}>
-            <ListPlus />
-          </ToolButton>
-        </>
-      )}
-      <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-      <ToolButton label="Undo" shortcut={["Ctrl", "Z"]} onClick={() => ws().undo()} disabled={!canUndo}>
-        <Undo2 />
-      </ToolButton>
-      <ToolButton label="Redo" shortcut={["Ctrl", "Shift", "Z"]} onClick={() => ws().redo()} disabled={!canRedo}>
-        <Redo2 />
-      </ToolButton>
-      {onCanvas && (
-        <>
-          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-          <ToolButton label="Auto-layout" onClick={() => ws().requestLayout()}>
-            <LayoutDashboard />
-          </ToolButton>
-          <ToolButton label="Fit to view" onClick={() => void rf.fitView({ padding: "48px", duration: 300 })}>
-            <Maximize />
-          </ToolButton>
-          <ToolButton
-            label="Show many-to-many as direct links"
-            pressed={collapse}
-            onClick={() => ws().toggleCollapseJunctions()}
+    <header className="relative z-20 flex h-12 shrink-0 items-center gap-3 border-b bg-card/85 px-3 backdrop-blur">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <Link href={home} aria-label="Archly home" className="shrink-0 rounded-md p-0.5 transition-colors hover:bg-muted">
+          <LogoMark className="size-6" />
+        </Link>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-0.5 text-[13px]">
+          <Link
+            href={home}
+            className="max-w-36 truncate rounded px-1 text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Shuffle />
-          </ToolButton>
-        </>
-      )}
+            {workspaceName}
+          </Link>
+          <span className="text-muted-foreground/40" aria-hidden>
+            /
+          </span>
+          <CommitInput
+            aria-label="Project name"
+            disabled={readOnly}
+            className="h-7 w-44 min-w-0 border-transparent bg-transparent px-1.5 font-medium shadow-none hover:border-input focus:border-input"
+            value={projectName}
+            onCommit={(name) => ws().setProjectName(name)}
+          />
+        </nav>
+      </div>
 
-      <div className="ml-auto flex items-center gap-1">
-        <AccountArea />
+      {ready && <ModuleBar />}
+
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+        <SaveStatus />
+        {!readOnly && (
+          <span className="flex items-center">
+            <ToolButton label="Undo" shortcut={["Ctrl", "Z"]} onClick={() => ws().undo()} disabled={!canUndo}>
+              <Undo2 />
+            </ToolButton>
+            <ToolButton label="Redo" shortcut={["Ctrl", "Shift", "Z"]} onClick={() => ws().redo()} disabled={!canRedo}>
+              <Redo2 />
+            </ToolButton>
+          </span>
+        )}
+        {ready && <HealthPill />}
         <ShareButton />
-        <ExportMenu />
+        <Button
+          variant={exportOpen ? "secondary" : "outline"}
+          size="sm"
+          className="h-8"
+          aria-pressed={exportOpen}
+          onClick={() => useUi.getState().openExport()}
+        >
+          <Download /> Export
+        </Button>
         <ToolButton
-          label="Toggle inspector"
+          label={inspectorOpen ? "Close side panel" : "Open side panel"}
           pressed={inspectorOpen}
-          onClick={() => setInspectorOpen(!inspectorOpen)}
+          onClick={() => useUi.getState().setInspectorOpen(!inspectorOpen)}
         >
           <PanelRight />
         </ToolButton>
+        <AccountArea />
         <ThemeToggle />
       </div>
     </header>

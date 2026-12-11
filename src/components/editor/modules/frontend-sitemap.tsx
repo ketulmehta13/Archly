@@ -129,7 +129,7 @@ export function Sitemap({
         maxZoom={1.5}
         aria-label="Sitemap"
       >
-        <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--canvas-dot)" />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--canvas-dot)" />
         <Controls showInteractive={false} position="bottom-left" />
       </ReactFlow>
     </ReactFlowProvider>
