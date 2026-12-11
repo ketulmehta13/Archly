@@ -4,6 +4,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { ProjectsDashboard } from "@/components/projects/dashboard";
 import { findTemplate } from "@/core/templates";
 import { isAdmin } from "@/server/account/service";
+import { pageSettings } from "@/server/admin/settings";
 import { pageUser } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { listProjects } from "@/server/projects/service";
@@ -35,6 +36,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         currentWorkspace={workspace.id}
         role={role}
         isAdmin={isAdmin(user)}
+        hiddenTemplates={(await pageSettings()).hiddenTemplates}
       />
     </AuthShell>
   );

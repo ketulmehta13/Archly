@@ -26,6 +26,8 @@ export interface DraftRequest {
   focus?: string;
   maxRetries?: number;
   signal?: AbortSignal;
+  /** Admin's extra instructions (prompt manager). */
+  instructions?: string;
 }
 
 export interface AttemptLog {
@@ -62,7 +64,7 @@ export function logUsage(provider: AiProvider, kind: string, ok: boolean, attemp
 export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> {
   const { provider, schema, request, focus } = input;
   const maxRetries = input.maxRetries ?? DEFAULT_MAX_RETRIES;
-  const system = buildSystemPrompt(schema.dialect);
+  const system = buildSystemPrompt(schema.dialect, input.instructions);
   const outputSchema = draftJsonSchema();
   let messages = buildMessages(schema, request, input.history ?? [], focus);
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };

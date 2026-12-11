@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authed, route } from "@/server/api";
 import { AiConfigError, AiProviderError, getProvider } from "@/server/ai";
 import { budgetedProvider } from "@/server/ai/budget";
+import { assertFlag, withAiLog } from "@/server/admin/settings";
 import { MODULE_IDS } from "@/core/modules/common";
 import { getDb } from "@/server/db";
 import { clientIp, enforceRateLimit, HttpError, json, readJson } from "@/server/http";
@@ -33,6 +34,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   enforceRateLimit(perMinute, user.id);
   enforceRateLimit(perIpMinute, clientIp(req));
   const { message, focus, module } = await readJson(req, bodySchema, 16_000);
+  await assertFlag(db, "ai");
   // The plan's monthly allowance (402 with code "plan_limit" when it is used up).
   await takeProjectAiRequest(db, user.id, await ownedProject(db, user.id, id));
 
@@ -44,7 +46,9 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
     throw e;
   }
   // Past the daily quota or the global cap, the offline drafter answers instead.
-  const { provider, notice } = await budgetedProvider({ provider: configured, perDay, key: user.id, getDb });
+  const budgeted = await budgetedProvider({ provider: configured, perDay, key: user.id, getDb });
+  const { notice } = budgeted;
+  const provider = withAiLog(budgeted.provider, db, { userId: user.id, projectId: id, kind: "draft" });
 
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(100_000)]);
   try {

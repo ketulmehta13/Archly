@@ -1,28 +1,9 @@
 "use client";
 
-import {
-  ArrowLeft,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  Gauge,
-  Layers,
-  Loader2,
-  MoreHorizontal,
-  RefreshCw,
-  ScrollText,
-  Search,
-  ShieldCheck,
-  Users,
-  X,
-} from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Ban, Check, ChevronLeft, ChevronRight, Loader2, MoreHorizontal, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { toast, Toaster } from "sonner";
-import { useIsDark } from "@/components/theme";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/fields";
 import { Drawer, Menu } from "@/components/ui/overlays";
@@ -34,26 +15,15 @@ import type { AdminOverview, AdminUpgradeRow, AdminUserRow, AuditRecord, Upgrade
 import { toastError } from "@/lib/toast-error";
 import { cn } from "@/lib/utils";
 
-/** The admin console: overview, users, plans, upgrade requests and the audit log. */
+/** The admin console kit (tables, cards, drawers) and the first sections: overview, users, upgrades, plans, audit log. */
 
-export const ADMIN_SECTIONS = ["overview", "users", "upgrades", "plans", "audit"] as const;
-export type AdminSection = (typeof ADMIN_SECTIONS)[number];
-
-const NAV: Record<AdminSection, { label: string; icon: ReactNode }> = {
-  overview: { label: "Overview", icon: <Gauge /> },
-  users: { label: "Users", icon: <Users /> },
-  upgrades: { label: "Upgrade requests", icon: <CreditCard /> },
-  plans: { label: "Plans", icon: <Layers /> },
-  audit: { label: "Audit log", icon: <ScrollText /> },
-};
-
-const date = (ts: number | null | undefined) =>
+export const date = (ts: number | null | undefined) =>
   ts ? new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
-const dateTime = (ts: number) =>
+export const dateTime = (ts: number) =>
   new Date(ts).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Loads once, and again on reload(). */
-function useLoad<T>(load: () => Promise<T>) {
+export function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -73,9 +43,9 @@ function useLoad<T>(load: () => Promise<T>) {
   return { data, error, reload: useCallback(() => setTick((t) => t + 1), []), setData };
 }
 
-const Skeleton = ({ className }: { className?: string }) => <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
+export const Skeleton = ({ className }: { className?: string }) => <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
 
-function Badge({ tone = "muted", children }: { tone?: "muted" | "good" | "warn" | "primary" | "bad"; children: ReactNode }) {
+export function Badge({ tone = "muted", children }: { tone?: "muted" | "good" | "warn" | "primary" | "bad"; children: ReactNode }) {
   return (
     <span
       className={cn(
@@ -92,7 +62,7 @@ function Badge({ tone = "muted", children }: { tone?: "muted" | "good" | "warn" 
   );
 }
 
-function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -104,7 +74,7 @@ function PageHeader({ title, description, actions }: { title: string; descriptio
   );
 }
 
-function ErrorBox({ error, onRetry }: { error: string; onRetry: () => void }) {
+export function ErrorBox({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
     <div className="surface mt-6 p-5 text-sm">
       <p className="text-destructive">{error}</p>
@@ -123,7 +93,7 @@ export interface Column<T> {
   className?: string;
 }
 
-function DataTable<T>({
+export function DataTable<T>({
   rows,
   columns,
   rowKey,
@@ -264,7 +234,7 @@ function DataTable<T>({
 
 // ---------------------------------------------------------------- overview
 
-function Kpi({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
+export function Kpi({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
   return (
     <div className="surface p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
@@ -320,7 +290,7 @@ function SignupBars({ data }: { data: AdminOverview["signups"] }) {
   );
 }
 
-function OverviewSection({ go }: { go: (s: AdminSection) => void }) {
+export function OverviewSection({ go }: { go: (s: "users" | "upgrades") => void }) {
   const load = useCallback(() => api.adminOverview().then((r) => r.overview), []);
   const { data, error, reload } = useLoad(load);
   return (
@@ -419,7 +389,10 @@ function UserDrawer({
   onSaved: (rows: AdminUserRow[]) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const save = async (patch: { emailVerified?: boolean; isAdmin?: boolean; plan?: PlanId }, done: string) => {
+  const save = async (
+    patch: { emailVerified?: boolean; isAdmin?: boolean; plan?: PlanId; status?: "active" | "suspended" },
+    done: string,
+  ) => {
     if (!user) return;
     setBusy(true);
     try {
@@ -486,6 +459,23 @@ function UserDrawer({
                 {user.isAdmin ? "Remove admin" : "Make admin"}
               </Button>
             </div>
+            <div className="flex items-center justify-between gap-2">
+              <span>{user.status === "suspended" ? "Suspended: can't sign in" : "Active"}</span>
+              <Button
+                size="sm"
+                variant={user.status === "suspended" ? "outline" : "destructive"}
+                disabled={busy || user.id === me}
+                title={user.id === me ? "You can't suspend your own account" : undefined}
+                onClick={() =>
+                  void save(
+                    { status: user.status === "suspended" ? "active" : "suspended" },
+                    user.status === "suspended" ? "Account reactivated" : "Account suspended and signed out",
+                  )
+                }
+              >
+                {user.status === "suspended" ? "Reactivate" : "Suspend"}
+              </Button>
+            </div>
           </div>
         </div>
       )}
@@ -493,7 +483,7 @@ function UserDrawer({
   );
 }
 
-function UsersSection({ me }: { me: string }) {
+export function UsersSection({ me }: { me: string }) {
   const load = useCallback(() => api.adminUsers().then((r) => r.users), []);
   const { data, error, reload, setData } = useLoad(load);
   const [plan, setPlan] = useState<"" | PlanId>("");
@@ -505,7 +495,11 @@ function UsersSection({ me }: { me: string }) {
       (!plan || u.plan === plan) &&
       (!kind || (kind === "unverified" ? !u.emailVerified : kind === "admins" ? u.isAdmin : u.status === "suspended")),
   );
-  const update = async (u: AdminUserRow, patch: { emailVerified?: boolean; isAdmin?: boolean }, done: string) => {
+  const update = async (
+    u: AdminUserRow,
+    patch: { emailVerified?: boolean; isAdmin?: boolean; status?: "active" | "suspended" },
+    done: string,
+  ) => {
     try {
       setData((await api.adminUpdateUser(u.id, patch)).users);
       toast.success(done);
@@ -590,6 +584,19 @@ function UsersSection({ me }: { me: string }) {
               disabled: u.isAdmin && u.id === me,
               onSelect: () => void update(u, { isAdmin: !u.isAdmin }, u.isAdmin ? "Admin access removed" : "Now an admin"),
             },
+            "separator",
+            {
+              label: u.status === "suspended" ? "Reactivate" : "Suspend",
+              icon: <Ban />,
+              destructive: u.status !== "suspended",
+              disabled: u.id === me,
+              onSelect: () =>
+                void update(
+                  u,
+                  { status: u.status === "suspended" ? "active" : "suspended" },
+                  u.status === "suspended" ? "Account reactivated" : "Account suspended and signed out",
+                ),
+            },
           ]}
         />
       )}
@@ -607,7 +614,7 @@ const UPGRADE_TONE: Record<UpgradeDTO["status"], "primary" | "good" | "bad" | "m
   cancelled: "muted",
 };
 
-function UpgradesSection() {
+export function UpgradesSection() {
   const [status, setStatus] = useState<"" | UpgradeDTO["status"]>("pending");
   const load = useCallback(() => api.adminUpgrades(status || undefined).then((r) => r.upgrades), [status]);
   const { data, error, reload } = useLoad(load);
@@ -855,7 +862,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanDef | null; onClose:
   );
 }
 
-function PlansSection() {
+export function PlansSection() {
   const load = useCallback(() => api.adminPlans().then((r) => r.plans), []);
   const { data, error, reload, setData } = useLoad(load);
   const [editing, setEditing] = useState<PlanDef | null>(null);
@@ -918,7 +925,7 @@ function PlansSection() {
 
 // ---------------------------------------------------------------- audit log
 
-function AuditSection() {
+export function AuditSection() {
   const load = useCallback(() => api.adminAudit().then((r) => r.entries), []);
   const { data, error, reload } = useLoad(load);
   const [action, setAction] = useState("");
@@ -966,51 +973,5 @@ function AuditSection() {
         />
       )}
     </>
-  );
-}
-
-// ---------------------------------------------------------------- shell
-
-export function AdminConsole({ section, me }: { section: AdminSection; me: { id: string; email: string } }) {
-  const router = useRouter();
-  const dark = useIsDark();
-  const go = (s: AdminSection) => router.replace(s === "overview" ? "/admin" : `/admin?section=${s}`, { scroll: false });
-  return (
-    <div className="mx-auto grid w-full max-w-7xl gap-6 md:grid-cols-[200px_1fr]">
-      <aside className="md:sticky md:top-20 md:self-start">
-        <Link href="/projects" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" aria-hidden /> Projects
-        </Link>
-        <p className="mb-2 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Admin</p>
-        <nav aria-label="Admin" className="flex gap-1 overflow-x-auto md:flex-col">
-          {ADMIN_SECTIONS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-current={section === s ? "page" : undefined}
-              onClick={() => go(s)}
-              className={cn(
-                "flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-[13px] whitespace-nowrap transition-colors [&_svg]:size-4",
-                section === s ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-              )}
-            >
-              {NAV[s].icon}
-              {NAV[s].label}
-            </button>
-          ))}
-        </nav>
-        <p className="mt-4 hidden truncate px-2.5 text-xs text-muted-foreground md:block" title={me.email}>
-          Signed in as {me.email}
-        </p>
-      </aside>
-      <div className="min-w-0">
-        {section === "overview" && <OverviewSection go={go} />}
-        {section === "users" && <UsersSection me={me.id} />}
-        {section === "upgrades" && <UpgradesSection />}
-        {section === "plans" && <PlansSection />}
-        {section === "audit" && <AuditSection />}
-      </div>
-      <Toaster theme={dark ? "dark" : "light"} position="bottom-right" />
-    </div>
   );
 }

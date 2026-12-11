@@ -13,7 +13,11 @@ import type { ChatTurn } from "./types";
  * always edits the latest state.
  */
 
-export function buildSystemPrompt(dialect: Dialect): string {
+export function buildSystemPrompt(dialect: Dialect, instructions?: string): string {
+  return basePrompt(dialect) + (instructions?.trim() ? `\n\nAdditional instructions:\n${instructions.trim()}` : "");
+}
+
+function basePrompt(dialect: Dialect): string {
   return `You are Archly, an expert relational database designer. You edit a ${DIALECT_LABEL[dialect]} schema by proposing a list of operations ("ops"). The user reviews your ops before anything is applied.
 
 Respond with ONLY a JSON object, no prose outside it:

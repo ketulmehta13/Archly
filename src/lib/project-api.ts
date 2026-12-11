@@ -4,7 +4,10 @@ import type { AccountDTO } from "@/server/account/service";
 import type { AdminOverview, AdminUpgradeRow, AdminUserRow } from "@/server/admin/service";
 import type { Checkout } from "@/server/billing/payments";
 import type { UpgradeDTO } from "@/server/billing/service";
-import type { AuditRecord } from "@/server/db/types";
+import type { AuditRecord, TicketRecord, TicketStatus } from "@/server/db/types";
+import type { AdminShareRow } from "@/server/admin/service";
+import type { AiLogRow, AiStats, SystemInfo } from "@/server/admin/settings";
+import type { PublicSite, SiteSettings, TicketCategory } from "@/core/site";
 import type { InviteDTO, InviteInfo, MemberDTO } from "@/server/workspaces/members";
 import type { OpWarning } from "@/core/ops/issues";
 import type { SpecOp } from "@/core/ops/spec";
@@ -18,6 +21,7 @@ import type { Version, VersionSource } from "./versions";
 /** Browser-side client for the project API (shapes mirror src/server/projects/service.ts). */
 
 export type { AccountDTO, AdminOverview, AdminUpgradeRow, AdminUserRow, AuditRecord, InviteDTO, InviteInfo, MemberDTO, UpgradeDTO };
+export type { AdminShareRow, AiLogRow, AiStats, PublicSite, SiteSettings, SystemInfo, TicketRecord, TicketStatus };
 
 export interface BillingDTO {
   plans: PlanDef[];
@@ -182,10 +186,36 @@ export const api = {
   inviteInfo: (token: string) => request<{ invite: InviteInfo }>("GET", `/api/invites/${encodeURIComponent(token)}`),
   acceptInvite: (token: string) =>
     request<{ workspaceId: string }>("POST", `/api/invites/${encodeURIComponent(token)}`),
+  // site settings everyone may read
+  site: () => request<{ site: PublicSite }>("GET", "/api/site"),
+  // support
+  tickets: () => request<{ tickets: TicketRecord[] }>("GET", "/api/support"),
+  openTicket: (body: { subject: string; category: TicketCategory; body: string }) =>
+    request<{ ticket: TicketRecord }>("POST", "/api/support", body),
+  replyTicket: (id: string, body: string) => request<{ ticket: TicketRecord }>("PATCH", "/api/support", { id, body }),
+  closeTicket: (id: string) => request<{ ticket: TicketRecord }>("PATCH", "/api/support", { id, close: true }),
   // admin
+  adminSettings: () => request<{ settings: SiteSettings }>("GET", "/api/admin/settings"),
+  adminUpdateSettings: (
+    patch: Partial<Pick<SiteSettings, "prompts" | "hiddenTemplates" | "hiddenPresets" | "banner" | "landing">> & {
+      flags?: Partial<SiteSettings["flags"]>;
+    },
+  ) => request<{ settings: SiteSettings }>("PATCH", "/api/admin/settings", patch),
+  adminAi: () => request<{ logs: AiLogRow[]; stats: AiStats }>("GET", "/api/admin/ai"),
+  adminTickets: (status?: TicketStatus) =>
+    request<{ tickets: TicketRecord[] }>("GET", `/api/admin/support${status ? `?status=${status}` : ""}`),
+  adminReplyTicket: (id: string, body: string) => request<{ ticket: TicketRecord }>("POST", "/api/admin/support", { id, body }),
+  adminTicketStatus: (id: string, status: TicketStatus) =>
+    request<{ ticket: TicketRecord }>("PATCH", "/api/admin/support", { id, status }),
+  adminShares: () => request<{ shares: AdminShareRow[] }>("GET", "/api/admin/shares"),
+  adminRevokeShare: (id: string) => request<{ ok: true }>("POST", "/api/admin/shares", { id }),
+  adminSystem: () => request<{ system: SystemInfo }>("GET", "/api/admin/system"),
   adminOverview: () => request<{ overview: AdminOverview }>("GET", "/api/admin/overview"),
   adminUsers: () => request<{ users: AdminUserRow[] }>("GET", "/api/admin/users"),
-  adminUpdateUser: (id: string, patch: { emailVerified?: boolean; isAdmin?: boolean; plan?: PlanId }) =>
+  adminUpdateUser: (
+    id: string,
+    patch: { emailVerified?: boolean; isAdmin?: boolean; plan?: PlanId; status?: "active" | "suspended" },
+  ) =>
     request<{ users: AdminUserRow[] }>("PATCH", "/api/admin/users", { id, ...patch }),
   adminPlans: () => request<{ plans: PlanDef[] }>("GET", "/api/admin/plans"),
   adminUpdatePlan: (id: PlanId, patch: Partial<Omit<PlanDef, "id">>) =>

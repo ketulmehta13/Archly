@@ -125,7 +125,7 @@ export async function updateUser(
   db: Db,
   admin: UserRecord,
   id: string,
-  patch: { emailVerified?: boolean; isAdmin?: boolean; plan?: PlanId },
+  patch: { emailVerified?: boolean; isAdmin?: boolean; plan?: PlanId; status?: "active" | "suspended" },
 ): Promise<void> {
   const user = await db.users.findOne({ id });
   if (!user) throw new HttpError(404, "User not found.");
@@ -136,6 +136,10 @@ export async function updateUser(
     if (patch.emailVerified) set.verifiedAt = Date.now();
   }
   if (patch.isAdmin !== undefined) set.role = patch.isAdmin ? "admin" : "user";
+  if (patch.status !== undefined) {
+    if (patch.status === "suspended" && id === admin.id) throw new HttpError(400, "You can't suspend your own account.");
+    set.status = patch.status;
+  }
   if (Object.keys(set).length) {
     await db.users.update({ id }, set);
     await audit(db, admin, "admin.user_updated", `user:${id}`, JSON.stringify(set));
@@ -166,4 +170,42 @@ export async function listUpgrades(db: Db, status?: UpgradeStatus): Promise<Admi
     });
   }
   return out;
+}
+
+// ---------------------------------------------------------------- moderation
+
+export interface AdminShareRow {
+  id: string;
+  projectId: string;
+  projectName: string;
+  ownerEmail: string;
+  role: "view" | "comment";
+  createdAt: number;
+}
+
+/** Every live public link, so an admin can withdraw one that shares something it shouldn't. */
+export async function listShares(db: Db): Promise<AdminShareRow[]> {
+  const shares = (await db.shares.find({}, { sort: { field: "createdAt", dir: -1 }, limit: MAX_ROWS })).filter((s) => !s.revokedAt);
+  const rows: AdminShareRow[] = [];
+  for (const s of shares) {
+    const project = await db.projects.findOne({ id: s.projectId });
+    if (!project) continue;
+    const owner = await db.users.findOne({ id: project.ownerId });
+    rows.push({
+      id: s.id,
+      projectId: s.projectId,
+      projectName: project.name,
+      ownerEmail: owner?.email ?? "",
+      role: s.role,
+      createdAt: s.createdAt,
+    });
+  }
+  return rows;
+}
+
+export async function revokeShare(db: Db, admin: UserRecord, id: string): Promise<void> {
+  const share = await db.shares.findOne({ id });
+  if (!share || share.revokedAt) throw new HttpError(404, "Link not found.");
+  await db.shares.update({ id }, { revokedAt: Date.now() });
+  await audit(db, admin, "moderation.share_revoked", `project:${share.projectId}`, share.id);
 }

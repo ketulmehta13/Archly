@@ -19,6 +19,7 @@ import type { VersionSource } from "@/lib/versions";
 import { hasModuleAgent } from "@/core/modules/agents";
 import { draftWithRetry } from "@/server/ai/draft";
 import { assertProjectQuota } from "@/server/billing/service";
+import { promptFor } from "@/server/admin/settings";
 import { draftModule } from "@/server/ai/module-draft";
 import type { AiProvider } from "@/server/ai/types";
 import type {
@@ -692,6 +693,8 @@ export async function draftForProject(
     .slice(0, 30);
   recent.reverse();
   const history = toHistory(recent.map(toMessageDTO));
+  // The admin's extra instructions for this module's agent (prompt manager), if any.
+  const instructions = await promptFor(db, module);
 
   const result =
     module === "database"
@@ -702,6 +705,7 @@ export async function draftForProject(
           history,
           focus,
           signal,
+          instructions,
         })
       : await draftModule({
           provider,
@@ -710,6 +714,7 @@ export async function draftForProject(
           request: message,
           history,
           signal,
+          instructions,
         });
 
   const now = Date.now();

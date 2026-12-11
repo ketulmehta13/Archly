@@ -7,6 +7,8 @@ import { joinSpec } from "@/core/spec/types";
 import { validateSchema } from "@/core/schema/validate";
 import { AiConfigError, AiProviderError, draftWithRetry, getProvider } from "@/server/ai";
 import { budgetedProvider } from "@/server/ai/budget";
+import { assertFlag, promptFor, withAiLog } from "@/server/admin/settings";
+import { sessionUser } from "@/server/auth";
 import { draftModule } from "@/server/ai/module-draft";
 import { getDb } from "@/server/db";
 import { clientIp, enforceRateLimit, errorResponse, HttpError, json, readJson } from "@/server/http";
@@ -50,6 +52,11 @@ export async function POST(req: Request): Promise<Response> {
     if (body.focus && !body.schema.tables.some((t) => t.name === body.focus))
       throw new HttpError(400, `Table '${body.focus}' is not in the schema.`);
 
+    // Signed-in editors use the "AI in projects" switch; anonymous /try visitors the scratch-editor one.
+    const db = await getDb();
+    const viewer = await sessionUser(req).catch(() => null);
+    await assertFlag(db, viewer ? "ai" : "demoAi");
+
     let configured;
     try {
       configured = getProvider();
@@ -58,7 +65,9 @@ export async function POST(req: Request): Promise<Response> {
       throw e;
     }
     // Past the daily quota or the global cap, the offline drafter answers instead.
-    const { provider, notice } = await budgetedProvider({ provider: configured, perDay, key: ip, getDb });
+    const budgeted = await budgetedProvider({ provider: configured, perDay, key: ip, getDb });
+    const { notice } = budgeted;
+    const provider = withAiLog(budgeted.provider, db, { userId: viewer?.id ?? null, kind: viewer ? "draft" : "demo" });
 
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(100_000)]);
     let result;
@@ -74,6 +83,7 @@ export async function POST(req: Request): Promise<Response> {
               request: body.message,
               history: body.history,
               signal,
+              instructions: await promptFor(db, body.module),
             })
           : await draftWithRetry({
               provider,
@@ -82,6 +92,7 @@ export async function POST(req: Request): Promise<Response> {
               history: body.history,
               focus: body.focus,
               signal,
+              instructions: await promptFor(db, "database"),
             });
     } catch (e) {
       if (e instanceof AiProviderError) {

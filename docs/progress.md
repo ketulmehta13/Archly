@@ -176,6 +176,18 @@ were added, and existing hashes verify.
 - `npm run make-admin -- <email> [--remove]` (same database as the app). `.env.example` documents `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`.
 - Tests: `tests/unit/server/saas.test.ts` (limits, AI month counter, upgrade request / decide / cancel / downgrade, invites and quota, transfer, register → verify → onboarding, password change, billing API, admin 404 and user updates). 45 files, 559 tests pass.
 
+## Phase 8: Admin part 2 (operations console)
+- Console: `/admin` now has a grouped sidebar (Customers: Overview, Users, Upgrade requests, Support; Product: AI, Content, Plans; Safety: Moderation, Audit log, System). Same data-table kit, drawers and toasts as part 1.
+- Site settings (one `settings` record, `src/server/admin/settings.ts`, cached 5 s per process, defaults on any read error). Feature switches, enforced on the server with `details.code = "feature_off"`: sign-ups (register 403, and the register page says sign-ups are paused), AI in projects (503), AI in the scratch editor (503), GitHub export (403), invitations (403).
+- AI (Admin → AI): every completion, retries included, goes to `ailogs` (kind ask / draft / module / demo, provider, model, tokens, latency, error) through a provider wrapper that never breaks a request. KPIs for 24 h and the month, and per-kind counts. The prompt manager adds an admin's extra instructions per module (up to 4,000 characters) to the system prompt of the database and module agents.
+- Content: banner (text, optional link that starts with `/` or `https://`, info or warning, on/off) on the landing and every auth-shell page; landing headline and subheadline overrides; hide templates (landing, /templates, New project dialog) and design presets (Design studio; a design already using a hidden preset keeps it). Public pages read the settings with `revalidate = 60`; `GET /api/site` serves the public part.
+- Support: Settings → Help lets a customer open a request (subject, category, message; up to 5 open), follow the conversation, reply (reopens it) and close it. Admin → Support lists tickets by status, replies (status answered, email to the customer with a link back) and changes status. `SUPPORT_EMAIL` (optional) gets a copy of new requests.
+- Moderation: live public share links with project and owner, revoke in one click. Users can be suspended and reactivated (not yourself): a suspended account can't sign in and its sessions stop working at the next request.
+- System: store in use (the connection string is never shown), AI provider and daily cap, email, Razorpay, runtime (Node, environment, region, commit, uptime, base URL) and record counts per collection.
+- Every admin change is audited (`settings.updated`, `support.*`, `moderation.share_revoked`, `admin.user_updated`).
+- Tests: `tests/unit/server/admin-ops.test.ts` (settings merge and validation, banner, feature switches incl. register and scratch AI, prompt manager, AI log rows, suspension, ticket flow, privacy and limit, support and admin routes, share moderation, system without secrets). 46 files, 573 tests pass.
+- Note for Windows: run Vitest from PowerShell or cmd. In Git Bash it loads two copies of vitest ("failed to find the runner").
+
 ## Git rule (from Phase 4 on)
 - Work directly on `main` (the `archly` branch was merged into it). Commit after each phase and push to `main` only after lint, typecheck, unit tests and build pass locally, because every push deploys to Vercel.
 - The e2e job in `.github/workflows/ci.yml` is disabled (`if: false`, "re-enable after manual testing"). The lint/typecheck/test/build job still runs.
@@ -194,4 +206,5 @@ At the user's request, Playwright e2e tests are no longer run or edited during t
 - Add: collapsible chat journey (Ctrl/⌘ K, Esc, focus return, remembered state, overlay drawer below 1280px, badge + draft bar with the chat closed, Ask AI bar).
 - Update for the premium shell: the chat toggle is now the bottom "Ask Archly" pill (id `ai-command-bar`), ChatDock / Ask AI bar were removed, the module stepper is a pill group, the side panel starts collapsed and "Issues" became the "Health" tab; the dialect select and the import/export menu moved into the canvas toolbar.
 - Add: Export journey (download each file, starter zip contents) and the Health pill / panel.
+- Add: Admin part 2 journeys: switch off sign-ups (register page message), banner on the landing, hide a template, support request → admin reply → customer reply, suspend a user (signed out), revoke a share link.
 - Add: SaaS journeys: sign-up → onboarding → verify link; Free limits (4th project, starter export, GitHub) with the Upgrade toast; Settings tabs; invite → accept with the right and the wrong account; admin approves an upgrade. Register now lands on `/onboarding`, so specs that expect `/projects` right after sign-up need updating.

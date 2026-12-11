@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PLAN_IDS } from "@/core/plans";
 import { sendVerification } from "@/server/account/service";
+import { assertFlag } from "@/server/admin/settings";
 import { route } from "@/server/api";
 import { authSecret, createSessionToken, hashPassword, publicUser, sessionCookie } from "@/server/auth";
 import { DuplicateKeyError, getDb } from "@/server/db";
@@ -35,6 +36,7 @@ export const POST = route(async (req) => {
   enforceRateLimit(limiter, clientIp(req), "attempts");
   const body = await readJson(req, bodySchema, 4096);
   const db = await getDb();
+  await assertFlag(db, "signups");
   const secret = authSecret();
   if (await db.users.findOne({ email: body.email })) throw new HttpError(409, TAKEN);
 

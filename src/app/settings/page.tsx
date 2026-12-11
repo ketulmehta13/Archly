@@ -11,7 +11,7 @@ import { pageWorkspace } from "@/server/workspaces/current";
 export const metadata: Metadata = { title: "Settings" };
 
 // Mirrors SETTINGS_TABS (values from a client module can't be read on the server).
-const TABS: readonly SettingsTab[] = ["profile", "security", "plan", "members"];
+const TABS: readonly SettingsTab[] = ["profile", "security", "plan", "members", "help"];
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
   const { tab: raw } = await searchParams;

@@ -11,6 +11,7 @@ import { DESIGN_PRESETS, findPreset } from "@/core/modules/design/presets";
 import { previewHtml } from "@/core/modules/design/preview";
 import { COLOR_TOKENS, COMPONENT_STYLES, DENSITIES, FONTS, SHADOWS } from "@/core/modules/design/schema";
 import type { ColorMode, ColorToken, Design } from "@/core/modules/design/schema";
+import { api } from "@/lib/project-api";
 import { runOps } from "@/lib/run-ops";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
@@ -234,6 +235,19 @@ export function DesignView() {
   const { spec, readOnly } = useModulePreview();
   const d = spec.design;
   const [mode, setMode] = useState<ColorMode>("light");
+  const [hiddenPresets, setHiddenPresets] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    api
+      .site()
+      .then(({ site }) => live && setHiddenPresets(site.hiddenPresets))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  // Presets an admin turned off stay hidden, except the one this design already uses.
+  const presets = DESIGN_PRESETS.filter((p) => p.id === d.presetId || !hiddenPresets.includes(p.id));
   const preset = findPreset(d.presetId);
   const failing = useMemo(
     () => (["light", "dark"] as const).reduce((n, m) => n + contrastChecks(d.colors[m]).filter((c) => c.ratio < c.min).length, 0),
@@ -275,7 +289,7 @@ export function DesignView() {
           <section>
             <SectionTitle>Presets</SectionTitle>
             <div className="grid grid-cols-2 gap-2">
-              {DESIGN_PRESETS.map((p) => (
+              {presets.map((p) => (
                 <PresetCard key={p.id} id={p.id} active={d.presetId === p.id} readOnly={readOnly} />
               ))}
             </div>

@@ -249,6 +249,62 @@ export interface Collection<T extends { id: string }> {
   deleteMany(filter: Partial<T>): Promise<number>;
 }
 
+/** Site-wide settings managed in the admin console (a single record, id "app"). */
+export interface SettingsRecord {
+  id: string;
+  /** Feature switches; a missing key means the default in src/server/admin/settings.ts. */
+  flags: Record<string, boolean>;
+  /** Extra instructions appended to each module agent's system prompt, by module id. */
+  prompts: Record<string, string>;
+  hiddenTemplates: string[];
+  hiddenPresets: string[];
+  banner: { text: string; href: string; tone: "info" | "warning"; active: boolean };
+  landing: { headline: string; subheadline: string };
+  updatedBy: string | null;
+  updatedAt: number;
+  createdAt: number;
+}
+
+/** One AI completion (each retry is its own row), for the admin console. */
+export interface AiLogRecord {
+  id: string;
+  userId: string | null;
+  projectId: string | null;
+  /** draft (database), module (another module's agent), ask, or demo (signed-out /try). */
+  kind: string;
+  module: string | null;
+  provider: string;
+  model: string;
+  ok: boolean;
+  error: string | null;
+  latencyMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  createdAt: number;
+}
+
+export type TicketStatus = "open" | "answered" | "closed";
+
+export interface TicketMessage {
+  from: "user" | "admin";
+  authorName: string;
+  body: string;
+  at: number;
+}
+
+export interface TicketRecord {
+  id: string;
+  userId: string;
+  email: string;
+  name: string;
+  subject: string;
+  category: string;
+  status: TicketStatus;
+  messages: TicketMessage[];
+  updatedAt: number;
+  createdAt: number;
+}
+
 export interface Db {
   kind: "mongo" | "file" | "memory";
   users: Collection<UserRecord>;
@@ -266,6 +322,9 @@ export interface Db {
   upgrades: Collection<UpgradeRequestRecord>;
   invites: Collection<InviteRecord>;
   audit: Collection<AuditRecord>;
+  settings: Collection<SettingsRecord>;
+  ailogs: Collection<AiLogRecord>;
+  tickets: Collection<TicketRecord>;
 }
 
 export class DuplicateKeyError extends Error {
