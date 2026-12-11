@@ -3,12 +3,12 @@ import type { ExportFormat } from "@/core/codegen";
 import { fileSlug } from "@/lib/download";
 import { authed, route } from "@/server/api";
 import { HttpError } from "@/server/http";
-import { ownedProject, schemaAt } from "@/server/projects/service";
+import { schemaAt, viewableProject } from "@/server/projects/service";
 
 /** GET /api/projects/:id/export?format=sql|prisma|mongoose|json[&version=n] — a downloadable file. */
 export const GET = route<{ id: string }>(async (req, { id }) => {
   const { user, db } = await authed(req);
-  const project = await ownedProject(db, user.id, id);
+  const { project } = await viewableProject(db, user.id, id);
   const url = new URL(req.url);
   const format = (url.searchParams.get("format") ?? "sql") as ExportFormat;
   if (!EXPORT_FORMATS.includes(format))

@@ -1,12 +1,12 @@
 import { toast } from "sonner";
-import type { Op } from "@/core/ops/types";
+import type { SpecOp } from "@/core/ops/spec";
 import { useWorkspace } from "@/stores/workspace";
 
 /**
  * Runs a manual edit through the workspace store and reports problems.
  * Returns true when the edit was applied.
  */
-export function runOps(ops: Op[], label: string): boolean {
+export function runOps(ops: SpecOp[], label: string): boolean {
   if (ops.length === 0) return true;
   const result = useWorkspace.getState().dispatch(ops, label);
   if (!result.ok) {
@@ -21,7 +21,7 @@ export function runOps(ops: Op[], label: string): boolean {
 }
 
 /** Wraps a builder that may throw (e.g. no single-column PK) into a toast. */
-export function tryRun(build: () => Op[], label: string): boolean {
+export function tryRun(build: () => SpecOp[], label: string): boolean {
   try {
     return runOps(build(), label);
   } catch (e) {

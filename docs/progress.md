@@ -26,3 +26,79 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 **Tests:** `npm run check` passed (30 files, 402 tests, including new rename tests). `npm run e2e` passed (5/5) after updating the landing heading expectation.
 - Logo: at the user's request the mark was redrawn as an Archly "A" in the same tile, colours and dashed/solid stroke style; `src/app/icon.svg` adds a matching favicon.
 - GitHub repo renamed to `ketulmehta13/Archly` by the user; local `origin` updated. History checked: no commit on `main` or `archly` carries Claude attribution.
+
+## Phase 1: spec model, migration, dispatcher, workspaces, module stepper
+
+**Built**
+- One project spec: `requirements`, `database`, `backend`, `frontend`, `design` (+ `tableTags`), `specVersion: 2` (`src/core/spec/types.ts`). The database section is the existing schema, stored as before in `currentSchema`; the other sections are stored in `project.spec`.
+- Migration on read (`src/core/spec/migrate.ts`): old projects (a bare v1 schema) are wrapped with empty sections and no data loss; each section is validated separately, so one broken section is reset without losing the others.
+- One ops dispatcher (`src/core/ops/spec.ts`): ops are parsed per module, and ops from another module are rejected as `OUT_OF_SCOPE` (this is how module AIs are scoped on the server). `applySpecOps` drives the apply, manual, undo and redo routes and the client store.
+- Database module: the existing ops plus `tagTable` (link tables to features/roles); tags are pruned when a table is dropped.
+- Versions and chat messages record `spec` and `module`.
+- Workspaces: `workspaces` + `members` collections, roles owner/editor/viewer, a personal workspace per user (legacy projects adopted into it), current workspace in the `archly_ws` cookie, a workspace switcher + create form on the dashboard, and access checks on every project route (404 for non-members, 403 for a role that is too low). Viewers get a read-only editor (no autosave).
+- Module progress (`src/core/spec/progress.ts`: empty/started/done + a summary per module) and the module stepper (`src/components/editor/module-bar.tsx`). The bar only shows once a project has more than one module, so a database-only editor looks exactly as before.
+
+**Fixed**
+- A circular-order bug in the workspace store (`INITIAL_EXTRAS` was declared after the store that reads it) crashed every editor page in the production build. Found by the e2e run, fixed, and checked by loading `/`, `/try` and `/register` on a production server.
+
+**Checks:** `npm run check` (lint, typecheck, 33 files / 427 unit tests) passed; `npm run build` passed.
+
+## Phase 2: Requirements module
+
+**Built**
+- Requirements section: app name + pitch, features (MVP/later, small/medium/large), roles, user stories (role, "I want to", "so that", feature) and non-functional notes.
+- 12 typed ops through the one dispatcher (`src/core/modules/requirements/ops.ts`). Features and roles are referenced by name, stories and notes by id. Removing a role or feature cleans every reference to it (stories, table tags, and later endpoint/page roles and permissions).
+- Validator (`requirements/validate.ts`): no name/pitch/roles, no MVP, oversized MVP, MVP feature without a story, role without a story, story without a feature. MVP effort estimate from complexity (2/5/10 days per feature).
+- Scoped module agents (`src/server/ai/module-draft.ts` + `src/core/modules/agents.ts`): one generic draft → validate → retry loop. The server only accepts the agent's own module ops (others are rejected as OUT_OF_SCOPE and sent back to the model). Used by both `/api/projects/:id/ai/draft` and the guest `/api/ai/draft` (body `module`).
+- Offline mock agent (`src/server/ai/mock-modules.ts`): turns an app idea into a full requirements draft (shop, blog, booking, tasks, courses, or a generic app) and understands simple edits.
+- One chat per module: messages carry `module`, history and "superseded" only apply within a module.
+- Requirements view (`src/components/editor/modules/requirements-view.tsx`) built from the existing fields, buttons and card styles; draft previews highlight added/changed/removed items; viewers are read-only. "Draft the database from these requirements" hands the requirements to the database agent.
+- Side panel for non-database modules: Issues (module validator, with "Fix with AI"), Comments, History. Canvas-only toolbar buttons are hidden outside the database. The open module is kept in the URL (`?m=requirements`).
+- Database tags: a Requirements section in the table inspector (feature/role chips + "Suggest", from `database/tags.ts`). It only appears once requirements exist, so the database editor looks the same as before.
+
+**Checked by hand (production build, mock AI):** idea → draft → preview → apply on /try, database tab unchanged, tag suggestion, no console errors.
+
+**Checks:** lint, typecheck, 35 files / 448 unit tests, build: all passed.
+
+## Phase 3: Backend module
+
+**Built**
+- Backend section: stack (Next.js / Express / NestJS / Django), auth (session, JWT, OAuth + providers), endpoints (method, path, summary, resource, request/response fields mapped to columns, sign-in, roles, tables), permission matrix (role × resource × CRUD), background jobs (cron / event / manual) and env vars.
+- 14 typed ops (`src/core/modules/backend/ops.ts`), including `generateCrud`, which expands to list/get/create/update/delete endpoints through one deterministic generator (`backend/crud.ts`) shared by the AI, the UI and the validator's fixes. Paths are normalized ("{id}" → ":id"), route clashes rejected, cron and env var names validated.
+- Validator (`backend/validate.ts`): deleted tables/columns/roles, public writes, repeated params, tables without endpoints, missing permissions, bad cron, env vars the chosen auth needs. Most issues have a one-click fix.
+- OpenAPI 3.1 export (JSON + YAML, deterministic) in a new Code tab (`components/editor/code/module-code-panel.tsx`, reused by later modules).
+- Backend agent (prompt with read-only requirements + database context) and an offline mock (CRUD for every table, "only admins can delete X", nightly jobs, auth/stack switches, env vars).
+- Backend view (`modules/backend-view.tsx`).
+
+**Checks:** lint, typecheck, 36 files / 461 unit tests, build: all passed. Checked by hand in the production build (mock CRUD draft → apply → OpenAPI tab).
+
+## UX cleanup + collapsible AI chat (after Phase 3)
+
+**Editor shell**
+- AI chat collapsed by default to a ✨ button on the left edge (tooltip "Ask AI", Ctrl/⌘ K). It slides in (200 ms, off with reduced motion) and pushes the content from 1280px up, or opens as an overlay drawer below that. Esc, the ✨ button or the close button in the chat header close it. The chat stays mounted, so the conversation and the typed message survive closing. Focus moves into the chat on open and back to ✨ on close.
+- It opens by itself only on a module's first visit in a session while that module is empty, or when an AI request is sent from elsewhere (Fix with AI, Draft the database, Let AI design it, the Ask AI bar).
+- The open / closed state of the chat and the side panel is remembered in local storage (`archly:panels`, per browser). Automatic opens are not remembered.
+- With the chat closed: a dot on ✨ when a draft is ready, and a draft bar in the main area (Apply / Preview / Discard, then Apply / Discard / Close while previewing), so reviewing never needs the chat. A compact "Ask AI to change…" input sits at the bottom of the main area and sends to the same chat.
+- The top bar's chat toggle was removed (the ✨ button replaces it).
+- The stepper always shows all six steps (Requirements, Database, Backend, Frontend, Design, Export), with a check when done, the current step highlighted, and an amber count of open issues. Steps not built yet are visible but disabled. The double scrollbars on the stepper and the side-panel tabs are gone.
+- Placeholders are lighter (60% muted) and are hints, not sample data.
+
+**Module pages (shared parts in `modules/doc-parts.tsx`)**
+- Same frame on every module page: a title, a one-line summary, one primary action, a max content width, and 8/12/16/24 spacing. Sections share one header style, rows sit in one card separated by thin dividers, and body text is 14px.
+- Empty module: one small centred block with an icon, one line, one button and "or add manually". Empty section: one muted line with a link to fix it.
+- Rows (features, roles, stories, endpoints, jobs) are collapsed to a one-line summary and expand to edit. "+ Add …" opens an inline form (Esc cancels).
+- Requirements: primary "Draft the database" (empty state: "Describe your app", which opens the chat).
+- Backend: primary "Generate endpoints" opens a small dialog (tables + actions, "Let AI design it"). Stack and auth live in a collapsed Settings row. The Permissions section shows a one-line hint with a link when there are no roles. The job form has no prefilled cron. The Issues panel's "No endpoints" issue links to the primary action instead of repeating it.
+- Chat suggestions: at most 3, never the page's primary action, and only while the chat is empty.
+
+**Checks:** lint, typecheck, 37 files / 466 unit tests (new: `tests/unit/lib/panels.test.ts`) and build all passed. Visual check at 1366/1440/1920 in light and dark is deferred to the final browser pass (browser check rule).
+
+## Testing rule (from Phase 1 on)
+At the user's request, Playwright e2e tests are no longer run or edited during the build. After each phase: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Broken or missing e2e coverage is listed below.
+
+## E2E to do later
+- Re-run the existing suite (`tests/e2e/editor.spec.ts`, `tests/e2e/projects.spec.ts`): its last run hit the store crash fixed above and has not been rerun since.
+- Add: Requirements module journey (open the Requirements tab, send an idea, preview, apply, edit a feature, undo) and table tag chips in the inspector.
+- Update: `projects.spec.ts` / `editor.spec.ts` if they count side-panel tabs or toolbar buttons (canvas tools are now hidden outside the Database module).
+- Update: both specs expect the AI chat to be open on load and some use the top bar "Toggle AI chat" button. The chat is now collapsed by default: open it with the ✨ "Ask AI" button (or Ctrl/⌘ K) first. Module pages now use collapsed rows, "+ Add …" buttons and a "Generate endpoints" dialog.
+- Add: collapsible chat journey (Ctrl/⌘ K, Esc, focus return, remembered state, overlay drawer below 1280px, badge + draft bar with the chat closed, Ask AI bar).

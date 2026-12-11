@@ -6,6 +6,8 @@ import { findTemplate } from "@/core/templates";
 import { pageUser } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { listProjects } from "@/server/projects/service";
+import { pageWorkspace } from "@/server/workspaces/current";
+import { listWorkspaces } from "@/server/workspaces/service";
 
 export const metadata: Metadata = { title: "Projects" };
 
@@ -17,10 +19,19 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     const back = templateId ? `/projects?template=${templateId}` : "/projects";
     redirect(`/login?next=${encodeURIComponent(back)}`);
   }
-  const projects = await listProjects(await getDb(), user.id);
+  const db = await getDb();
+  const { workspace, role } = await pageWorkspace(db, user);
+  const [projects, workspaces] = await Promise.all([listProjects(db, user.id, workspace.id), listWorkspaces(db, user)]);
   return (
     <AuthShell center={false}>
-      <ProjectsDashboard initial={projects} userName={user.name || user.email} initialTemplate={templateId} />
+      <ProjectsDashboard
+        initial={projects}
+        userName={user.name || user.email}
+        initialTemplate={templateId}
+        workspaces={workspaces}
+        currentWorkspace={workspace.id}
+        role={role}
+      />
     </AuthShell>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import { AlertTriangle, Check, Eye, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
-import { describeOp, opTone } from "@/core/ops/describe";
+import { describeSpecOp, specOpTone } from "@/core/ops/spec";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useChat } from "@/stores/chat";
 import type { ChatDraft } from "@/stores/chat";
+import { useUi } from "@/stores/ui";
 
 const toneIcon = {
   add: <Plus className="size-3 text-added" aria-hidden />,
@@ -32,6 +33,7 @@ export function DraftCard({ messageId, draft }: { messageId: string; draft: Chat
   const excluded = useChat((s) => (s.reviewing === messageId ? s.excluded : NONE));
   const pending = draft.status === "pending";
   const selected = draft.ops.length - excluded.length;
+  const where = useUi((s) => (s.module === "database" ? " on canvas" : ""));
 
   return (
     <div
@@ -47,7 +49,7 @@ export function DraftCard({ messageId, draft }: { messageId: string; draft: Chat
         </span>
         <span className="flex items-center gap-1 text-muted-foreground">
           {draft.status === "applied" && <Check className="size-3 text-added" aria-hidden />}
-          {reviewing ? "Previewing on canvas" : statusLabel[draft.status]}
+          {reviewing ? `Previewing${where}` : statusLabel[draft.status]}
           {draft.attempts > 1 && (
             <span
               title="The first attempt failed validation and was corrected automatically"
@@ -70,12 +72,12 @@ export function DraftCard({ messageId, draft }: { messageId: string; draft: Chat
                   className="mt-0.5 size-3 accent-[var(--primary)]"
                   checked={!off}
                   onChange={() => toggleOp(i)}
-                  aria-label={`Include: ${describeOp(op)}`}
+                  aria-label={`Include: ${describeSpecOp(op)}`}
                 />
               ) : (
-                <span className="mt-0.5">{toneIcon[opTone(op)]}</span>
+                <span className="mt-0.5">{toneIcon[specOpTone(op)]}</span>
               )}
-              <span className={cn("break-words", off && "line-through")}>{describeOp(op)}</span>
+              <span className={cn("break-words", off && "line-through")}>{describeSpecOp(op)}</span>
             </li>
           );
         })}
@@ -99,7 +101,7 @@ export function DraftCard({ messageId, draft }: { messageId: string; draft: Chat
           </Button>
           {!reviewing && (
             <Button size="sm" variant="outline" onClick={() => startReview(messageId)}>
-              <Eye /> Preview on canvas
+              <Eye /> Preview{where}
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={() => discard(messageId)}>
