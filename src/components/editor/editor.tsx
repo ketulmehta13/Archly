@@ -25,7 +25,7 @@ import { ImportDialog } from "./io/import-dialog";
 import { GithubDialog } from "./github/github-dialog";
 import { SeedDialog } from "./io/seed-dialog";
 import { applyTemplate, TemplatesDialog } from "./io/templates-dialog";
-import { hasModuleCode } from "./code/module-code-panel";
+import { hasModuleCode } from "./code/has-code";
 import { BackendView } from "./modules/backend-view";
 import { FrontendView } from "./modules/frontend-view";
 import { DesignView } from "./modules/design-view";
@@ -212,7 +212,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
         <div className="flex h-dvh flex-col">
           <TopBar ready={hydrated} />
           <div className="relative flex min-h-0 flex-1">
-            <main className="relative flex min-w-0 flex-1 flex-col" aria-busy={!hydrated}>
+            <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col outline-none" aria-busy={!hydrated}>
               {hydrated ? (
                 exportOpen ? (
                   <ExportView />

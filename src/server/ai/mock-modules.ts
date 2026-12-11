@@ -438,11 +438,14 @@ function designDraft(spec: Spec, request: string): MockDraft {
   let m: RegExpExecArray | null;
   const font = FONTS.find((f) => lower.includes(f.toLowerCase()));
 
-  if ((m = /\b(primary|brand|secondary|accent)\s+colou?r\s+(?:to\s+)?(\w+)|\bmake\s+(?:it|the\s+(?:primary|brand)\s+colou?r)\s+(\w+)/.exec(lower))) {
-    const word = m[2] ?? m[3]!;
+  const colorHex = (word: string | undefined) => (word && /^#[0-9a-f]{6}$/.test(word) ? word : word ? NAMED_COLORS[word] : undefined);
+  // Only a real colour counts ("make it feel calm" is a mood, handled by the preset match below).
+  if (
+    (m = /\b(primary|brand|secondary|accent)\s+colou?r\s+(?:to\s+)?(#[0-9a-f]{6}|\w+)|\bmake\s+(?:it|the\s+(?:primary|brand)\s+colou?r)\s+(#[0-9a-f]{6}|\w+)/.exec(lower)) &&
+    colorHex(m[2] ?? m[3])
+  ) {
     const token = (m[1] === "brand" || !m[1] ? "primary" : m[1]) as "primary" | "secondary" | "accent";
-    const hex = /^#[0-9a-f]{6}$/.test(word) ? word : NAMED_COLORS[word];
-    if (hex) ops.push({ op: "setColor", token, value: hex }, { op: "fixContrast" });
+    ops.push({ op: "setColor", token, value: colorHex(m[2] ?? m[3])! }, { op: "fixContrast" });
   } else if (/\bfix\b.*\bcontrast\b|\bcontrast\b.*\bfix\b|\baccessib/.test(lower)) {
     ops.push({ op: "fixContrast" });
   } else if (font) {

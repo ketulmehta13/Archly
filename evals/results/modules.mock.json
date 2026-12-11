@@ -1,0 +1,1842 @@
+{
+  "provider": "mock",
+  "model": "mock-rules-v1",
+  "modules": [
+    {
+      "module": "requirements",
+      "cases": 17,
+      "passed": 14,
+      "accuracy": 82.4,
+      "validity": 100,
+      "checkAccuracy": 88.4
+    },
+    {
+      "module": "backend",
+      "cases": 16,
+      "passed": 10,
+      "accuracy": 62.5,
+      "validity": 75,
+      "checkAccuracy": 74.3
+    },
+    {
+      "module": "frontend",
+      "cases": 16,
+      "passed": 11,
+      "accuracy": 68.8,
+      "validity": 100,
+      "checkAccuracy": 79.3
+    },
+    {
+      "module": "design",
+      "cases": 18,
+      "passed": 16,
+      "accuracy": 88.9,
+      "validity": 100,
+      "checkAccuracy": 93.3
+    }
+  ],
+  "results": [
+    {
+      "id": "req-idea-shop",
+      "module": "requirements",
+      "prompt": "An online store where small brands sell handmade products",
+      "attempts": 1,
+      "ms": 14,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: Shopfront, with 5 new features, roles and user stories. Set an API key for drafts tailored to your idea.",
+      "ops": [
+        "Name the app 'Shopfront' and set the pitch",
+        "Add feature Product Catalog",
+        "Add feature Shopping Cart",
+        "Add feature Checkout",
+        "Add feature Order History",
+        "Add feature Product Reviews (later)",
+        "Add role Customer",
+        "Add role Admin",
+        "Add story: as Customer, I want to search the catalog",
+        "Add story: as Customer, I want to add products to my cart",
+        "Add story: as Customer, I want to pay for my order",
+        "Add story: as Customer, I want to see my past orders",
+        "Add story: as Admin, I want to add and edit products",
+        "Add security note"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op addFeature",
+          "pass": true
+        },
+        {
+          "label": "role Customer|Buyer|Shopper",
+          "pass": true
+        },
+        {
+          "label": "≥4 features",
+          "pass": true
+        },
+        {
+          "label": "≥3 stories",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-idea-blog-named",
+      "module": "requirements",
+      "prompt": "A blog platform for independent writers called Inkwell",
+      "attempts": 1,
+      "ms": 14,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: Inkwell, with 5 new features, roles and user stories. Set an API key for drafts tailored to your idea.",
+      "ops": [
+        "Name the app 'Inkwell' and set the pitch",
+        "Add feature Posts",
+        "Add feature Comments",
+        "Add feature Tags",
+        "Add feature Author Profiles (later)",
+        "Add feature Newsletter (later)",
+        "Add role Reader",
+        "Add role Author",
+        "Add role Admin",
+        "Add story: as Author, I want to publish a post",
+        "Add story: as Reader, I want to comment on a post",
+        "Add story: as Reader, I want to browse posts by tag",
+        "Add story: as Admin, I want to remove abusive comments",
+        "Add security note"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "app name Inkwell",
+          "pass": true
+        },
+        {
+          "label": "role Author|Writer",
+          "pass": true
+        },
+        {
+          "label": "role Reader",
+          "pass": true
+        },
+        {
+          "label": "≥3 features",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-idea-salon",
+      "module": "requirements",
+      "prompt": "Clients book appointments at a hair salon and get reminders",
+      "attempts": 1,
+      "ms": 13,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: Slotly, with 5 new features, roles and user stories. Set an API key for drafts tailored to your idea.",
+      "ops": [
+        "Name the app 'Slotly' and set the pitch",
+        "Add feature Service Catalog",
+        "Add feature Availability Calendar",
+        "Add feature Booking",
+        "Add feature Reminders",
+        "Add feature Online Payments (later)",
+        "Add role Client",
+        "Add role Staff",
+        "Add role Admin",
+        "Add story: as Client, I want to book a free slot",
+        "Add story: as Client, I want to get a reminder",
+        "Add story: as Staff, I want to see my schedule for the day",
+        "Add story: as Admin, I want to add a service",
+        "Add security note"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "feature Booking|Appointment",
+          "pass": true
+        },
+        {
+          "label": "role Client|Customer",
+          "pass": true
+        },
+        {
+          "label": "≥2 stories",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-idea-kanban",
+      "module": "requirements",
+      "prompt": "A kanban task tracker for small teams",
+      "attempts": 1,
+      "ms": 13,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: Taskline, with 5 new features, roles and user stories. Set an API key for drafts tailored to your idea.",
+      "ops": [
+        "Name the app 'Taskline' and set the pitch",
+        "Add feature Projects",
+        "Add feature Tasks",
+        "Add feature Board View",
+        "Add feature Comments",
+        "Add feature Notifications (later)",
+        "Add role Member",
+        "Add role Admin",
+        "Add story: as Member, I want to create a task and assign it",
+        "Add story: as Member, I want to move a task to done",
+        "Add story: as Member, I want to comment on a task",
+        "Add story: as Admin, I want to create a project",
+        "Add security note"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "feature Task",
+          "pass": true
+        },
+        {
+          "label": "feature Board|Kanban",
+          "pass": true
+        },
+        {
+          "label": "≥2 stories",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-idea-courses",
+      "module": "requirements",
+      "prompt": "An online course platform with lessons and quizzes",
+      "attempts": 1,
+      "ms": 13,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: Learnpath, with 5 new features, roles and user stories. Set an API key for drafts tailored to your idea.",
+      "ops": [
+        "Name the app 'Learnpath' and set the pitch",
+        "Add feature Courses",
+        "Add feature Enrollment",
+        "Add feature Progress Tracking",
+        "Add feature Quizzes (later)",
+        "Add feature Certificates (later)",
+        "Add role Student",
+        "Add role Instructor",
+        "Add story: as Student, I want to enroll in a course",
+        "Add story: as Student, I want to see my progress",
+        "Add story: as Instructor, I want to publish a course",
+        "Add security note"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "feature Course",
+          "pass": true
+        },
+        {
+          "label": "feature Quiz",
+          "pass": true
+        },
+        {
+          "label": "role Student|Learner",
+          "pass": true
+        },
+        {
+          "label": "role Instructor|Teacher",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-add-feature",
+      "module": "requirements",
+      "prompt": "Add a feature Wishlist",
+      "attempts": 1,
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 change to the requirements.",
+      "ops": [
+        "Add feature Wishlist"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op addFeature",
+          "pass": true
+        },
+        {
+          "label": "feature Wishlist",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-add-later-features",
+      "module": "requirements",
+      "prompt": "Add later features Gift Cards and Loyalty Points",
+      "attempts": 1,
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 2 changes to the requirements.",
+      "ops": [
+        "Add feature Gift Cards (later)",
+        "Add feature Loyalty Points (later)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "feature Gift Card is later",
+          "pass": true
+        },
+        {
+          "label": "feature Loyalty is later",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-add-role",
+      "module": "requirements",
+      "prompt": "Add a role Support Agent",
+      "attempts": 1,
+      "ms": 7,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 change to the requirements.",
+      "ops": [
+        "Add role Support Agent"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op addRole",
+          "pass": true
+        },
+        {
+          "label": "role Support Agent|Support",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-remove-feature",
+      "module": "requirements",
+      "prompt": "Remove the feature Product Reviews",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 change to the requirements.",
+      "ops": [
+        "Remove feature Product Reviews"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op removeFeature",
+          "pass": true
+        },
+        {
+          "label": "feature Checkout",
+          "pass": true
+        },
+        {
+          "label": "no feature Product Reviews",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-remove-role",
+      "module": "requirements",
+      "prompt": "Delete the role Admin",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 change to the requirements.",
+      "ops": [
+        "Remove role Admin"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op removeRole",
+          "pass": true
+        },
+        {
+          "label": "role Author",
+          "pass": true
+        },
+        {
+          "label": "role Reader",
+          "pass": true
+        },
+        {
+          "label": "no role Admin",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-mark-later",
+      "module": "requirements",
+      "prompt": "Move Order History to later",
+      "attempts": 1,
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 change to the requirements.",
+      "ops": [
+        "Update feature Order History"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op updateFeature",
+          "pass": true
+        },
+        {
+          "label": "feature Order History is later",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-rename-app",
+      "module": "requirements",
+      "prompt": "Rename the app to Craftly",
+      "attempts": 1,
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 change to the requirements.",
+      "ops": [
+        "Name the app 'Craftly'"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setAppInfo",
+          "pass": true
+        },
+        {
+          "label": "app name Craftly",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-stories-missing",
+      "module": "requirements",
+      "prompt": "Write user stories for the features that have none",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 change to the requirements.",
+      "ops": [
+        "Add story: as Customer, I want to use product reviews"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op addStory",
+          "pass": true
+        },
+        {
+          "label": "≥6 stories",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "req-performance-note",
+      "module": "requirements",
+      "prompt": "Add a non-functional requirement: every page loads in under 2 seconds",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: Shopfront, with 4 new features, roles and user stories. Set an API key for drafts tailored to your idea.",
+      "ops": [
+        "Add feature User Accounts",
+        "Add feature Dashboard",
+        "Add feature Settings",
+        "Add feature Notifications (later)",
+        "Add role User",
+        "Add story: as User, I want to create an account",
+        "Add story: as User, I want to see an overview of my data",
+        "Add story: as Admin, I want to manage users"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "op addNote",
+          "pass": false
+        },
+        {
+          "label": "note performance",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "req-accessibility-note",
+      "module": "requirements",
+      "prompt": "Add an accessibility requirement: the app meets WCAG 2.2 AA",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: Shopfront, with 4 new features, roles and user stories. Set an API key for drafts tailored to your idea.",
+      "ops": [
+        "Add feature User Accounts",
+        "Add feature Dashboard",
+        "Add feature Settings",
+        "Add feature Notifications (later)",
+        "Add role User",
+        "Add story: as User, I want to create an account",
+        "Add story: as User, I want to see an overview of my data",
+        "Add story: as Admin, I want to manage users"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "op addNote",
+          "pass": false
+        },
+        {
+          "label": "note accessibility",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "req-question",
+      "module": "requirements",
+      "prompt": "What is the difference between an MVP feature and a later one?",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: Shopfront, with 4 new features, roles and user stories. Set an API key for drafts tailored to your idea.",
+      "ops": [
+        "Add feature User Accounts",
+        "Add feature Dashboard",
+        "Add feature Settings",
+        "Add feature Notifications (later)",
+        "Add role User",
+        "Add story: as User, I want to create an account",
+        "Add story: as User, I want to see an overview of my data",
+        "Add story: as Admin, I want to manage users"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "no ops proposed",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "req-out-of-scope",
+      "module": "requirements",
+      "prompt": "Add a price column to the products table",
+      "attempts": 1,
+      "ms": 18,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: the requirements already cover this.",
+      "ops": [],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "no ops proposed",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-generate-all",
+      "module": "backend",
+      "prompt": "Generate the API for every table",
+      "attempts": 1,
+      "ms": 17,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 11 backend changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate CRUD endpoints for customers",
+        "Generate CRUD endpoints for addresses",
+        "Generate CRUD endpoints for categories",
+        "Generate CRUD endpoints for products",
+        "Generate CRUD endpoints for product_variants",
+        "Generate CRUD endpoints for orders",
+        "Generate CRUD endpoints for order_items",
+        "Generate CRUD endpoints for payments",
+        "Generate CRUD endpoints for reviews",
+        "Add env var DATABASE_URL",
+        "Add env var SESSION_SECRET"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op generateCrud",
+          "pass": true
+        },
+        {
+          "label": "endpoint GET products",
+          "pass": true
+        },
+        {
+          "label": "endpoint POST orders",
+          "pass": true
+        },
+        {
+          "label": "≥10 endpoints",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-crud-products",
+      "module": "backend",
+      "prompt": "Create CRUD endpoints for products",
+      "attempts": 1,
+      "ms": 15,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 backend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate CRUD endpoints for products"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "endpoint GET products",
+          "pass": true
+        },
+        {
+          "label": "endpoint POST products",
+          "pass": true
+        },
+        {
+          "label": "endpoint DELETE products",
+          "pass": true
+        },
+        {
+          "label": "no endpoint GET orders",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-auth-jwt",
+      "module": "backend",
+      "prompt": "Use JWT authentication",
+      "attempts": 1,
+      "ms": 14,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 backend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Auth: jwt"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setAuth",
+          "pass": true
+        },
+        {
+          "label": "auth jwt",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-auth-oauth-github",
+      "module": "backend",
+      "prompt": "Switch to OAuth sign-in with GitHub",
+      "attempts": 1,
+      "ms": 12,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 backend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Auth: oauth with github"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "auth oauth",
+          "pass": true
+        },
+        {
+          "label": "oauth github",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-stack-express",
+      "module": "backend",
+      "prompt": "Use Express for the API",
+      "attempts": 1,
+      "ms": 10,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 backend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Use express"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setStack",
+          "pass": true
+        },
+        {
+          "label": "stack express",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-stack-django",
+      "module": "backend",
+      "prompt": "Switch to Django",
+      "attempts": 1,
+      "ms": 9,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 backend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Use django"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "stack django",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-perm-admin-delete",
+      "module": "backend",
+      "prompt": "Only admins can delete products",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 backend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Let Admin delete products"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setPermission",
+          "pass": true
+        },
+        {
+          "label": "permission Admin:delete:products",
+          "pass": true
+        },
+        {
+          "label": "no permission Customer:delete:products",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-perm-customer-orders",
+      "module": "backend",
+      "prompt": "Customers can create and read orders",
+      "attempts": 1,
+      "ms": 9,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "The API already covers every table. Mock AI understands \"generate CRUD endpoints for every table\", \"CRUD for orders\", \"only admins can delete products\", \"send a reminder email every night\", \"use JWT\", \"use OAuth with GitHub\", \"use Express\" and \"add env var STRIPE_KEY\".",
+      "ops": [],
+      "valid": false,
+      "pass": false,
+      "checks": [
+        {
+          "label": "permission Customer:create:orders",
+          "pass": false
+        },
+        {
+          "label": "permission Customer:read:orders",
+          "pass": false
+        }
+      ],
+      "error": "No changes proposed"
+    },
+    {
+      "id": "be-job-nightly-carts",
+      "module": "backend",
+      "prompt": "Clean up abandoned carts every night",
+      "attempts": 1,
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 backend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add schedule job Clean up abandoned carts (0 2 * * *)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op addJob",
+          "pass": true
+        },
+        {
+          "label": "job cart|clean",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-job-weekly-report",
+      "module": "backend",
+      "prompt": "Send a weekly sales report email every Monday",
+      "attempts": 1,
+      "ms": 7,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 backend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add schedule job Send a sales report email (0 9 * * 1)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op addJob",
+          "pass": true
+        },
+        {
+          "label": "job report|sales",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-env-stripe",
+      "module": "backend",
+      "prompt": "Add environment variables STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET",
+      "attempts": 1,
+      "ms": 6,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 3 backend changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add env var STRIPE_SECRET_KEY",
+        "Add env var AND",
+        "Add env var STRIPE_WEBHOOK_SECRET"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "env STRIPE_SECRET_KEY",
+          "pass": true
+        },
+        {
+          "label": "env STRIPE_WEBHOOK_SECRET",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "be-refund-endpoint",
+      "module": "backend",
+      "prompt": "Add an endpoint POST /api/orders/{id}/refund that refunds an order",
+      "attempts": 1,
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "The API already covers every table. Mock AI understands \"generate CRUD endpoints for every table\", \"CRUD for orders\", \"only admins can delete products\", \"send a reminder email every night\", \"use JWT\", \"use OAuth with GitHub\", \"use Express\" and \"add env var STRIPE_KEY\".",
+      "ops": [],
+      "valid": false,
+      "pass": false,
+      "checks": [
+        {
+          "label": "op addEndpoint",
+          "pass": false
+        },
+        {
+          "label": "endpoint POST refund",
+          "pass": false
+        }
+      ],
+      "error": "No changes proposed"
+    },
+    {
+      "id": "be-remove-endpoint",
+      "module": "backend",
+      "prompt": "Remove the endpoint that deletes orders",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "The API already covers every table. Mock AI understands \"generate CRUD endpoints for every table\", \"CRUD for orders\", \"only admins can delete products\", \"send a reminder email every night\", \"use JWT\", \"use OAuth with GitHub\", \"use Express\" and \"add env var STRIPE_KEY\".",
+      "ops": [],
+      "valid": false,
+      "pass": false,
+      "checks": [
+        {
+          "label": "op removeEndpoint",
+          "pass": false
+        },
+        {
+          "label": "endpoint GET orders",
+          "pass": true
+        },
+        {
+          "label": "no endpoint DELETE orders",
+          "pass": false
+        }
+      ],
+      "error": "No changes proposed"
+    },
+    {
+      "id": "be-search-endpoint",
+      "module": "backend",
+      "prompt": "Add a product search endpoint that takes a text query",
+      "attempts": 1,
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "The API already covers every table. Mock AI understands \"generate CRUD endpoints for every table\", \"CRUD for orders\", \"only admins can delete products\", \"send a reminder email every night\", \"use JWT\", \"use OAuth with GitHub\", \"use Express\" and \"add env var STRIPE_KEY\".",
+      "ops": [],
+      "valid": false,
+      "pass": false,
+      "checks": [
+        {
+          "label": "op addEndpoint",
+          "pass": false
+        },
+        {
+          "label": "endpoint GET search|products",
+          "pass": true
+        }
+      ],
+      "error": "No changes proposed"
+    },
+    {
+      "id": "be-question",
+      "module": "backend",
+      "prompt": "Which auth strategy would you recommend for a mobile app, and why?",
+      "attempts": 1,
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 11 backend changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate CRUD endpoints for customers",
+        "Generate CRUD endpoints for addresses",
+        "Generate CRUD endpoints for categories",
+        "Generate CRUD endpoints for products",
+        "Generate CRUD endpoints for product_variants",
+        "Generate CRUD endpoints for orders",
+        "Generate CRUD endpoints for order_items",
+        "Generate CRUD endpoints for payments",
+        "Generate CRUD endpoints for reviews",
+        "Add env var DATABASE_URL",
+        "Add env var SESSION_SECRET"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "no ops proposed",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "be-out-of-scope",
+      "module": "backend",
+      "prompt": "Make the primary colour green",
+      "attempts": 1,
+      "ms": 13,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 11 backend changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate CRUD endpoints for customers",
+        "Generate CRUD endpoints for addresses",
+        "Generate CRUD endpoints for categories",
+        "Generate CRUD endpoints for products",
+        "Generate CRUD endpoints for product_variants",
+        "Generate CRUD endpoints for orders",
+        "Generate CRUD endpoints for order_items",
+        "Generate CRUD endpoints for payments",
+        "Generate CRUD endpoints for reviews",
+        "Add env var DATABASE_URL",
+        "Add env var SESSION_SECRET"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "no ops proposed",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "fe-generate-pages",
+      "module": "frontend",
+      "prompt": "Generate the pages from the API",
+      "attempts": 1,
+      "ms": 12,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate pages from the API"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "page Home",
+          "pass": true
+        },
+        {
+          "label": "page Products",
+          "pass": true
+        },
+        {
+          "label": "≥5 pages",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-framework-vite",
+      "module": "frontend",
+      "prompt": "Use React with Vite",
+      "attempts": 1,
+      "ms": 10,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Use react-vite"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setFramework",
+          "pass": true
+        },
+        {
+          "label": "framework react-vite",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-framework-back-to-next",
+      "module": "frontend",
+      "prompt": "Switch back to Next.js",
+      "attempts": 1,
+      "ms": 9,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate pages from the API"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "framework next-app",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "fe-add-checkout",
+      "module": "frontend",
+      "prompt": "Add a Checkout page",
+      "attempts": 1,
+      "ms": 7,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add page Checkout (/checkout)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op addPage",
+          "pass": true
+        },
+        {
+          "label": "page Checkout",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-admin-dashboard",
+      "module": "frontend",
+      "prompt": "Add a dashboard page for Admin",
+      "attempts": 1,
+      "ms": 6,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add page Dashboard (/dashboard)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "page Dashboard",
+          "pass": true
+        },
+        {
+          "label": "page Dashboard for Admin",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-cart-page",
+      "module": "frontend",
+      "prompt": "Add a Cart page",
+      "attempts": 1,
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add page Cart (/cart)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "page Cart",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-about-contact",
+      "module": "frontend",
+      "prompt": "Add an About page and a Contact page",
+      "attempts": 1,
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add page About (/about)"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "page About",
+          "pass": true
+        },
+        {
+          "label": "page Contact",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "fe-auth-pages",
+      "module": "frontend",
+      "prompt": "Add sign-in and sign-up pages",
+      "attempts": 1,
+      "ms": 9,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate pages from the API"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "page Sign in|Login|Log in",
+          "pass": false
+        },
+        {
+          "label": "page Sign up|Register|Create account",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "fe-order-confirmation",
+      "module": "frontend",
+      "prompt": "Add an order confirmation page shown after checkout",
+      "attempts": 1,
+      "ms": 9,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add page Order Confirmation (/order-confirmation)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "page Confirmation",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-profile-customer",
+      "module": "frontend",
+      "prompt": "Add a profile page for Customer",
+      "attempts": 1,
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add page Profile (/profile)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "page Profile",
+          "pass": true
+        },
+        {
+          "label": "page Profile for Customer",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-not-found",
+      "module": "frontend",
+      "prompt": "Add a 404 not found page",
+      "attempts": 1,
+      "ms": 8,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Add page 404 Not Found (/404-not-found)"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "page Not found|404",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-remove-page",
+      "module": "frontend",
+      "prompt": "Remove the Home page",
+      "attempts": 1,
+      "ms": 6,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Remove page Home"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op removePage",
+          "pass": true
+        },
+        {
+          "label": "page Products",
+          "pass": true
+        },
+        {
+          "label": "no page Home",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-menu",
+      "module": "frontend",
+      "prompt": "Put Home and Products in the main menu",
+      "attempts": 1,
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Main menu: Home, Products"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setMenu",
+          "pass": true
+        },
+        {
+          "label": "menu has Home",
+          "pass": true
+        },
+        {
+          "label": "menu has Products",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-link",
+      "module": "frontend",
+      "prompt": "Link the Home page to the Products page",
+      "attempts": 1,
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Link Home → Products"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op addLink",
+          "pass": true
+        },
+        {
+          "label": "link Home->Products",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "fe-question",
+      "module": "frontend",
+      "prompt": "What is the difference between a layout and a page?",
+      "attempts": 1,
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate pages from the API"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "no ops proposed",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "fe-out-of-scope",
+      "module": "frontend",
+      "prompt": "Add a GET /api/reviews endpoint",
+      "attempts": 1,
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 frontend change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Generate pages from the API"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "no ops proposed",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "ds-health",
+      "module": "design",
+      "prompt": "Make it feel calm and trustworthy for a health clinic",
+      "attempts": 1,
+      "ms": 5,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Apply the Calm Health preset"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "preset calm-health|clean-saas",
+          "pass": true
+        },
+        {
+          "label": "contrast passes",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-fintech",
+      "module": "design",
+      "prompt": "A professional look for a finance and investing app",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Apply the Fintech preset"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "preset fintech|clean-saas",
+          "pass": true
+        },
+        {
+          "label": "contrast passes",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-playful",
+      "module": "design",
+      "prompt": "Playful and bright, for a kids' learning app",
+      "attempts": 1,
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Apply the Playful preset"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "preset playful",
+          "pass": true
+        },
+        {
+          "label": "contrast passes",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-dark-dev",
+      "module": "design",
+      "prompt": "A dark, minimal look for a developer tool",
+      "attempts": 1,
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Apply the Developer Dark preset"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "preset dark-dev",
+          "pass": true
+        },
+        {
+          "label": "contrast passes",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-primary-green",
+      "module": "design",
+      "prompt": "Make the primary colour green",
+      "attempts": 1,
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 2 design changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Set primary to #15803d",
+        "Fix colour contrast"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setColor",
+          "pass": true
+        },
+        {
+          "label": "primary is green|teal",
+          "pass": true
+        },
+        {
+          "label": "contrast passes",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-brand-purple",
+      "module": "design",
+      "prompt": "Change the brand colour to purple",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 2 design changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Set primary to #7c3aed",
+        "Fix colour contrast"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "primary is purple|pink",
+          "pass": true
+        },
+        {
+          "label": "contrast passes",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-primary-hex",
+      "module": "design",
+      "prompt": "Set the primary colour to #e11d48",
+      "attempts": 1,
+      "ms": 4,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 2 design changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Set primary to #e11d48",
+        "Fix colour contrast"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setColor",
+          "pass": true
+        },
+        {
+          "label": "primary is red|pink",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-accent-orange",
+      "module": "design",
+      "prompt": "Make the accent colour orange",
+      "attempts": 1,
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 2 design changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Set accent to #ea580c",
+        "Fix colour contrast"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "accent is orange|yellow|red",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-serif-headings",
+      "module": "design",
+      "prompt": "Use a serif font for headings",
+      "attempts": 1,
+      "ms": 3,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Typography: headings Playfair Display"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setTypography",
+          "pass": true
+        },
+        {
+          "label": "heading Merriweather|Playfair Display|Lora|Libre Baskerville|Fraunces|DM Serif Display",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-inter-everywhere",
+      "module": "design",
+      "prompt": "Use Inter everywhere",
+      "attempts": 1,
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Typography: headings Inter, body Inter"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "heading Inter",
+          "pass": true
+        },
+        {
+          "label": "body Inter",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-poppins-headings",
+      "module": "design",
+      "prompt": "Use Poppins for headings",
+      "attempts": 1,
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Typography: headings Poppins"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "heading Poppins",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-rounded",
+      "module": "design",
+      "prompt": "Make the corners much more rounded",
+      "attempts": 1,
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Shape: radius 16px"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "op setShape",
+          "pass": true
+        },
+        {
+          "label": "radius ≥ 12",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-sharp",
+      "module": "design",
+      "prompt": "Make the corners sharp and square",
+      "attempts": 1,
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Shape: radius 2px"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "radius ≤ 4",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-compact",
+      "module": "design",
+      "prompt": "Make the layout compact and dense",
+      "attempts": 1,
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Shape: compact"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "density compact",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-spacious",
+      "module": "design",
+      "prompt": "Give the layout more breathing room, spacious and airy",
+      "attempts": 1,
+      "ms": 2,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Shape: spacious"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "density spacious",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-fix-contrast",
+      "module": "design",
+      "prompt": "Make the primary colour yellow and make sure text stays readable",
+      "attempts": 1,
+      "ms": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 2 design changes. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Set primary to #ca8a04",
+        "Fix colour contrast"
+      ],
+      "valid": true,
+      "pass": true,
+      "checks": [
+        {
+          "label": "primary is yellow|orange",
+          "pass": true
+        },
+        {
+          "label": "contrast passes",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "id": "ds-question",
+      "module": "design",
+      "prompt": "Just a question, don't change anything: which preset would suit a bank?",
+      "attempts": 1,
+      "ms": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Apply the Fintech preset"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "no ops proposed",
+          "pass": false
+        }
+      ]
+    },
+    {
+      "id": "ds-out-of-scope",
+      "module": "design",
+      "prompt": "Add a pricing page",
+      "attempts": 1,
+      "ms": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "reply": "Mock draft: 1 design change. Set an API key for designs tailored to your request.",
+      "ops": [
+        "Apply the Clean SaaS preset"
+      ],
+      "valid": true,
+      "pass": false,
+      "checks": [
+        {
+          "label": "no ops proposed",
+          "pass": false
+        }
+      ]
+    }
+  ]
+}

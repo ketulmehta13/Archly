@@ -19,7 +19,9 @@ export function AuthShell({ children, actions, center = true }: { children: Reac
           <ThemeToggle />
         </div>
       </header>
-      <main className={cn("flex flex-1 flex-col px-6 py-10", center && "items-center justify-center")}>{children}</main>
+      <main id="main" tabIndex={-1} className={cn("flex flex-1 flex-col px-6 py-10 outline-none", center && "items-center justify-center")}>
+        {children}
+      </main>
     </div>
   );
 }

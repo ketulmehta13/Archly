@@ -116,7 +116,7 @@ export function SharedView({ token, role, project, comments: initial, viewer }: 
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <main className="relative min-h-[50dvh] flex-1 overflow-auto bg-muted/30">
+        <main id="main" tabIndex={-1} className="relative min-h-[50dvh] flex-1 overflow-auto bg-muted/30 outline-none">
           <div
             role="img"
             aria-label={`Diagram of ${project.name}`}

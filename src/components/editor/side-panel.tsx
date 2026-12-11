@@ -1,19 +1,32 @@
 "use client";
 
 import { PanelRightClose } from "lucide-react";
+import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import type { RightTab } from "@/stores/ui";
 import { selectHasUnsavedChanges, useWorkspace } from "@/stores/workspace";
-import { CodePanel } from "./code/code-panel";
-import { hasModuleCode, ModuleCodePanel } from "./code/module-code-panel";
+import { hasModuleCode } from "./code/has-code";
 import { CommentsPanel, useCommentCount } from "./comments/comments-panel";
 import { HistoryPanel } from "./history/history-panel";
 import { InspectorPanel } from "./inspector/inspector-panel";
 import { HealthPanel } from "./health/health-panel";
 import { useHealth } from "./health/use-health";
 import { LintPanel, useLint } from "./lint/lint-panel";
+
+// The Code tab (Monaco plus every generator) loads when it is first opened, not with the editor.
+function CodeLoading() {
+  return (
+    <div role="status" className="flex flex-1 items-center justify-center p-6 text-[13px] text-muted-foreground">
+      Loading code…
+    </div>
+  );
+}
+const CodePanel = dynamic(() => import("./code/code-panel").then((m) => m.CodePanel), { loading: CodeLoading });
+const ModuleCodePanel = dynamic(() => import("./code/module-code-panel").then((m) => m.ModuleCodePanel), {
+  loading: CodeLoading,
+});
 
 const TABS: { id: RightTab; label: string }[] = [
   { id: "inspect", label: "Inspect" },

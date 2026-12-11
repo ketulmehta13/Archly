@@ -95,11 +95,14 @@ export function SchemaCanvas() {
     if (needFull) {
       lastLayout.current = layoutRequest;
       let cancelled = false;
-      void autoLayout(schema, opts).then((p) => {
-        if (cancelled) return;
-        pendingFit.current = true;
-        setPositions(p);
-      });
+      void autoLayout(schema, opts)
+        // If the layout engine can't load (offline), fall back to simple columns rather than an empty canvas.
+        .catch(() => placeMissing(schema, {}))
+        .then((p) => {
+          if (cancelled) return;
+          pendingFit.current = true;
+          setPositions(p);
+        });
       return () => {
         cancelled = true;
       };

@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/ketulmehta13/Archly/actions/workflows/ci.yml/badge.svg)](https://github.com/ketulmehta13/Archly/actions/workflows/ci.yml)
 
-Archly turns an app idea into a full blueprint (requirements, database, backend, frontend, design), with every AI change reviewed before it lands. The database designer (formerly DraftDB) is the first module and is live today; the other modules are on the roadmap.
+Archly turns an app idea into a full blueprint: **requirements, database, backend, frontend and design**, with every AI change reviewed before it lands. A consistency engine checks that the five parts fit together, and the blueprint exports as a spec document, OpenAPI, SQL / Prisma, theme files and a starter repository.
 
-Formerly DraftDB.
+Formerly DraftDB: the database designer was the first module.
 
-The database module is an AI schema designer: describe a change in plain English, review the AI's draft on an ERD canvas, and ship it as a real migration: SQL, Prisma or a GitHub pull request.
+Each module has its own scoped AI agent. Describe a change in plain English, review the draft as a diff, and apply it as one undoable step. The database module shows drafts on an ERD canvas and ships them as real migrations: SQL, Prisma or a GitHub pull request.
 
 **[Try the live demo →](https://archly-ai.vercel.app/try?template=saas)** No account needed.
 
@@ -19,6 +19,18 @@ Designing a schema with an LLM usually means pasting DDL into a chat and getting
 Archly keeps the schema as structured data and has the AI propose **small, typed edits (ops)** against it. Each op is validated by the same engine as a manual edit, previewed as a diff on the canvas, and applied only when you approve it. The result is always a valid schema with a version history, a precise migration and nothing silently rewritten.
 
 ## Features
+
+**The blueprint**
+
+- **Requirements.** App name and pitch, features with an MVP / later split and a size, roles, user stories and non-functional notes, drafted from a one-line idea.
+- **Database.** The AI schema designer described below: ERD canvas, migrations, safety check, linter, seed data, imports.
+- **Backend.** Stack, auth strategy (session, JWT, OAuth providers), CRUD endpoints generated from the tables, a role × resource permission matrix, jobs and environment variables, exported as OpenAPI 3.1.
+- **Frontend.** Pages (generated from the API or added by hand), components, data needs per page, layouts, the main menu and a sitemap of links.
+- **Design studio.** Eight presets, light and dark colour tokens with live WCAG contrast checks and one-click fixes, typography, radius, density and shadows, with a live preview and Tailwind / CSS / shadcn / token exports.
+- **Consistency engine and health score.** Deterministic cross-module checks (an MVP feature with no table, no API or no screen; a role that can't do anything; plus the database linter) with fix prompts, rolled into a 0–100 health score per module and overall.
+- **Export.** A Markdown spec document, the starter repository as a zip, OpenAPI, SQL / Prisma, theme files, and GitHub issues from the features.
+
+**The database module**
 
 - **AI drafting with review.** Plain-English requests become validated ops. Invalid drafts are sent back to the model with the exact errors, and a draft is shown as a green/red/amber diff before anything changes. You can apply part of a draft, and every apply is one undoable step.
 - **Scoped edits.** Select a table and the AI may only change that table; this is enforced on the server.
@@ -34,15 +46,27 @@ Archly keeps the schema as structured data and has the AI propose **small, typed
 - **GitHub PRs.** Open a pull request with a timestamped migration and the regenerated `schema.prisma`.
 - **Templates, accounts and projects.** Five starter schemas, server-side projects with versions, autosave and conflict detection, and an account-free `/try` editor.
 
-## Roadmap
+**Running it as a product**
 
-- **Requirements:** features, roles and user stories drafted from an app idea, with an MVP / later split.
-- **Backend:** stack, auth, a permission matrix, endpoints and jobs, exported as OpenAPI.
-- **Frontend:** pages, components, data needs and navigation on a sitemap canvas.
-- **Design studio:** theme tokens and presets for your app, with a live preview and theme export.
-- **Consistency engine:** deterministic checks that the modules fit together, and a spec health score.
-- **Export:** a spec document, OpenAPI, SQL / Prisma, theme files and a starter repository.
-- **Admin panel:** users, plans, AI settings, prompts, moderation, content and audit logs.
+- **Customer journey.** Sign-up (with a plan from the pricing table) → email verification → onboarding → Free plan → limits with an Upgrade prompt → upgrade request → account settings (profile, security, plan and usage, members, help).
+- **Plans and limits.** Plans live in the database (Free / Pro / Team) and are edited in the admin console. Projects per workspace, monthly AI requests, members, GitHub export and the starter download are enforced on the server (HTTP 402 with `plan_limit`).
+- **Workspaces and members.** Personal and team workspaces, roles (owner, editor, viewer), email invitations with 7-day links, ownership transfer.
+- **Admin console** (`/admin`). Overview KPIs and sign-ups; users (verify, plan, admin, suspend); upgrade requests; support tickets; AI log, usage and per-module prompt instructions; site content (banner, landing copy, hidden templates and presets) and feature switches; plans; share-link moderation; audit log; system status.
+- **Support.** Customers open requests from Settings → Help and follow the conversation; admins reply from the console and the customer gets an email.
+
+## Modules and the spec
+
+A project is one **spec** with a section per module. Every module edits its own section with typed ops, validated by that module's rules, and every module's AI agent may only propose ops for its own section (the server rejects the rest as out of scope), while reading the other sections as context.
+
+| Module | Ops (examples) | Generated |
+| --- | --- | --- |
+| Requirements | `setAppInfo`, `addFeature`, `addRole`, `addStory`, `addNote` | Spec document sections, GitHub issues |
+| Database | `addTable`, `addColumn`, `addRelation`, `renameColumn`, `changeEnum` | SQL, Prisma, Mongoose, migrations, seed data |
+| Backend | `setStack`, `setAuth`, `generateCrud`, `setPermission`, `addJob`, `addEnvVar` | OpenAPI (YAML / JSON), the starter's `.env.example` |
+| Frontend | `generatePages`, `addPage`, `setMenu`, `addLink`, `setFramework` | Route tree, `navigation.ts` |
+| Design | `applyPreset`, `setColor`, `setTypography`, `setShape`, `fixContrast` | Tailwind v4 theme, CSS variables, shadcn theme, tokens JSON |
+
+The modules are steps in the editor's stepper (Requirements → Database → Backend → Frontend → Design → Export). Each step works on its own, and the consistency engine (`src/core/spec/consistency.ts`) checks how they fit together.
 
 ## Screenshots
 
@@ -70,46 +94,52 @@ The GIF is about 4 MB; lower `fps` or `scale` if it grows past 5 MB.
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI["Editor UI<br/>React Flow canvas, chat, code, lint"]
-    Store["Zustand stores<br/>workspace · chat · ui"]
-    Core1["core (shared)<br/>applyOps · validate · codegen · lint · seed"]
+    UI["Editor UI<br/>module stepper · ERD canvas · module views<br/>Ask Archly chat · Health · Code · Export"]
+    Store["Zustand stores<br/>workspace (spec) · chat · ui"]
+    Core1["src/core (shared, pure)<br/>spec ops · validate · codegen · consistency"]
     UI --> Store --> Core1
   end
 
   subgraph "Next.js server (App Router route handlers)"
-    API["/api/* routes<br/>auth · same-origin · rate limits · zod"]
-    AI["server/ai<br/>prompt → provider → validate → retry"]
-    Proj["server/projects<br/>ownership · revisions · versions · shares"]
-    Core2["core (shared)<br/>the same pure engine"]
-    Intro["server/introspect<br/>read-only Postgres catalog"]
-    GH["server/github<br/>branch · commit · PR"]
-    API --> AI & Proj & Intro & GH
+    API["/api/* routes<br/>session · same-origin · rate limits · zod"]
+    AI["server/ai<br/>database drafter + module agents<br/>prompt → provider → validate → retry"]
+    Proj["server/projects + workspaces<br/>access · revisions · versions · shares"]
+    SaaS["server/account · billing · support<br/>journey · plans and limits · tickets"]
+    Admin["server/admin<br/>settings and switches · AI log · audit"]
+    Core2["src/core<br/>the same pure engine"]
+    Intro["server/introspect · github<br/>read-only Postgres · PRs and issues"]
+    API --> AI & Proj & SaaS & Admin & Intro
     AI --> Core2
     Proj --> Core2
+    Admin -. "switches, prompts" .-> AI
   end
 
   Store -- "fetch (JSON)" --> API
-  AI -- "API key stays here" --> LLM[("Anthropic / Gemini<br/>or offline mock")]
-  Proj --> DB[("MongoDB<br/>or JSON file in dev")]
-  Intro --> PG[("Your PostgreSQL<br/>read-only")]
-  GH --> GitHub[("api.github.com")]
+  AI -- "keys stay here" --> LLM[("Anthropic / Gemini<br/>or offline mock")]
+  Proj & SaaS & Admin --> DB[("MongoDB<br/>or JSON file in dev")]
+  SaaS --> Mail[("Resend email<br/>off in dev")]
+  SaaS -. "interface only" .-> Pay[("Razorpay")]
+  Intro --> Ext[("Your PostgreSQL · api.github.com")]
 ```
 
-The core idea is that **`src/core` is a pure, framework-free engine** that runs unchanged in the browser and on the server. Manual edits, AI drafts, templates, imports and restores are all expressed as the same `Op` list and go through `applyOps`, so there is one validator and one source of truth.
+The core idea is that **`src/core` is a pure, framework-free engine** that runs unchanged in the browser and on the server. Manual edits, AI drafts, templates, imports and restores are all expressed as the same typed ops and go through the same apply function (`applyOps` for the schema, `applySpecOps` for the whole spec), so there is one validator and one source of truth per module.
 
 | Path | What lives there |
 | --- | --- |
-| `src/core/schema` | Schema types, zod schemas, dialect rules, validation |
-| `src/core/ops` | Op definitions, `applyOps`, draft checking, scope rules, change descriptions |
-| `src/core/codegen` | SQL / Prisma / Mongoose generators and the migration diff |
-| `src/core/import` | SQL and Prisma parsers (tokenised, never executed) |
+| `src/core/spec` | The spec (all five sections), migration of older projects, cross-module consistency and health score |
+| `src/core/modules/*` | Per module: zod schema, ops, validation, generators and the agent's prompt (requirements, backend, frontend, design) |
+| `src/core/schema`, `src/core/ops` | Database schema types, dialect rules, validation; op definitions, `applyOps`, `applySpecOps`, scope rules |
+| `src/core/codegen`, `src/core/safety`, `src/core/import` | SQL / Prisma / Mongoose and migrations, the migration safety check, SQL and Prisma parsers |
+| `src/core/export` | Spec document and starter repository |
 | `src/core/lint`, `query`, `seed`, `templates` | Linter, SQL checker for Ask, seed generator, starter schemas |
-| `src/server/ai` | Prompt building, Anthropic / Gemini / mock providers, retry loop, usage logging |
-| `src/server/{auth,db,projects}` | Sessions, storage adapters (MongoDB / file / memory), project service |
-| `src/server/github.ts`, `src/server/introspect` | GitHub PR client, live Postgres introspection |
+| `src/core/plans.ts`, `site.ts`, `onboarding.ts` | Plan definitions, public site settings and feature switches, onboarding answers |
+| `src/server/ai` | Prompts, Anthropic / Gemini / mock providers, retry loops, daily budget, usage logging |
+| `src/server/{auth,db,projects,workspaces}` | Sessions, storage adapters (MongoDB / file / memory), projects, workspaces and members |
+| `src/server/{account,billing,support,admin}`, `src/server/email.ts` | Sign-up journey, plans and limits, tickets, the admin console's services, email |
+| `src/server/github.ts`, `src/server/introspect` | GitHub PRs and issues, live Postgres introspection |
 | `src/app` | Pages and API route handlers |
 | `src/components`, `src/stores`, `src/lib` | UI, client state, client helpers |
-| `evals`, `tests/unit`, `tests/e2e` | AI eval set, Vitest unit tests, Playwright end-to-end tests |
+| `evals`, `tests/unit`, `tests/e2e` | AI eval sets, Vitest unit tests, Playwright end-to-end tests |
 
 ## How AI editing works
 
@@ -163,6 +193,7 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `MONGODB_URI` | production | MongoDB connection string. When unset in development, data goes to `./.data/draftdb.json` (file name kept from before the rename). The database name comes from the URI and was not renamed, and neither were the collections, so existing projects keep loading |
+| `MONGODB_DB` | no | Database name (else the name in the URI, else `draftdb`) |
 | `AUTH_SECRET` | production | 32+ character secret that signs session cookies (`openssl rand -base64 48`) |
 | `AI_PROVIDER` | no | `anthropic` or `gemini`; defaults to whichever key is set |
 | `ANTHROPIC_API_KEY` | for AI | Anthropic key (server only) |
@@ -173,6 +204,9 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 | `APP_BASE_URL` | no | Public URL, accepted as a same-origin host behind proxies |
 | `LIVE_IMPORT_ALLOW_PRIVATE` | no | `1` lets live database import reach private / loopback hosts in production (always allowed in development) |
 | `ARCHLY_STORE` | no | `memory` keeps data in memory only (tests, e2e). The older name `DRAFTDB_STORE` still works |
+| `RESEND_API_KEY`, `EMAIL_FROM` | for email | Verification, password reset, invitations and support replies. Without them email is off and development shows the links on screen |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | no | Read already; online checkout is not wired yet, so admins approve upgrade requests by hand |
+| `SUPPORT_EMAIL` | no | Inbox that gets a copy of new support requests |
 
 ## Scripts
 
@@ -183,15 +217,20 @@ For production, set `MONGODB_URI`, `AUTH_SECRET` and an AI key, then `npm run bu
 | `npm test` | Unit tests (Vitest) |
 | `npm run check` | Lint + typecheck + unit tests |
 | `npm run e2e` | Production build, then Playwright end-to-end tests (`npm run e2e:only` skips the build) |
-| `npm run eval` | AI drafting eval (see below) |
+| `npm run eval` | Every AI eval: database drafting and the module agents (see below) |
+| `npm run eval:modules` | Only the module-agent eval |
+| `npm run make-admin -- you@example.com` | Give an account the admin console (`--remove` takes it away) |
+| `npm run check-login -- you@example.com` | Show which store the app uses and whether that account can sign in |
+| `npm run reset-password -- you@example.com` | Set a new password from the terminal (hidden input) |
 | `npm run mcp:build` | Bundle the MCP server into `packages/mcp/dist/cli.js` |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
 
 ## Testing
 
-- **Unit tests** (`tests/unit`, 380+): the op engine, validation, codegen and migrations, the migration safety check, the MCP server (through an in-memory MCP client), importers (including SQL → import → SQL round trips for every template), linter, seed integrity, the Ask SQL checker, the AI retry loop with fake providers, and every API route against an in-memory database (auth, ownership, rate limits, sharing, GitHub and Postgres introspection with fakes).
-- **End-to-end tests** (`tests/e2e`, Playwright): landing → editor, AI draft → apply → undo, lint and Ask, and register → project from a template → AI edit persisted across reload → share link opened by a signed-out visitor. They run against a production build with the in-memory store and the mock AI, both locally and in CI.
-- **CI** (`.github/workflows/ci.yml`): lint, typecheck, unit tests and build, then the Playwright job.
+- **Unit tests** (`tests/unit`, 580+): the op engines of every module, validation, codegen and migrations, the migration safety check, consistency and health, exports, the MCP server (through an in-memory MCP client), importers (including SQL → import → SQL round trips for every template), linter, seed integrity, the Ask SQL checker, the AI retry loops with fake providers, and every API route against an in-memory database: auth, ownership, rate limits, sharing, GitHub and Postgres introspection with fakes, plans and limits, the sign-up journey, members and invitations, the admin console, feature switches, the AI log, support tickets and suspension.
+- **End-to-end tests** (`tests/e2e`, Playwright): landing → editor, AI draft → apply → undo, lint and Ask, and register → project from a template → AI edit persisted across reload → share link opened by a signed-out visitor. They run against a production build with the in-memory store and the mock AI. The CI job is paused while the new module and SaaS journeys are tested by hand (see `docs/progress.md`, "E2E to do later").
+- **CI** (`.github/workflows/ci.yml`): lint, typecheck, unit tests and build.
+- On Windows, run Vitest from PowerShell or cmd; in Git Bash it can load two copies of vitest and report "failed to find the runner".
 
 ## AI eval
 
@@ -236,6 +275,21 @@ Cost is estimated at paid-tier list prices from `evals/pricing.json` (about 2,20
 - **Shape errors, not logic errors, caused the retries.** First attempts were rejected for a flattened column type (`"kind"` on the column instead of inside `"type"`) and an N-N `addRelation` without `from`/`to`. Validation caught both and the retry fixed them, costing latency rather than accuracy. An N-N example in the op reference and retry feedback that repeats the expected JSON shape of the failing op removed them: first-attempt validity went from 94.3% to 100%.
 - **Measure before tuning.** The first runs did not record why an attempt was rejected, and one failure was a free-tier rate limit rather than the model. Recording the retry feedback and drafted ops per case, and backing off past the per-minute quota, came before any prompt change.
 - **The fixes generalised:** the 10 held-out cases, written before any real-model results and never used while tuning, all passed on the first attempt.
+
+### Module agents
+
+`evals/modules.json` holds **67 cases for the four module agents** (17 requirements, 16 backend, 16 frontend, 18 design): drafting requirements from an idea, adding / removing / re-prioritising features and roles, stories and non-functional notes; CRUD generation, auth and stack changes, permissions, jobs, env vars and custom endpoints; generating pages, adding pages for a role, menu and links, framework changes; presets from a mood, colours (named and hex) with contrast kept passing, fonts, radius and density. Every module also has a question and a request that belongs to another module, which must come back with **no ops**.
+
+Cases start from a template's database with earlier sections filled in by the deterministic offline agents (`setup`), so every provider sees the same state. Expectations are checked on the resulting spec (names match loosely: "Checkout flow" satisfies "Checkout"; colours by hue family), and `npm run eval:modules` writes `evals/results/modules.<provider>.md` and `.json`. The same `EVAL_PROVIDERS`, `EVAL_FILTER`, `EVAL_CONCURRENCY` and `EVAL_MIN_ACCURACY` variables apply.
+
+Results on 2026-12-11:
+
+| Run | Cases | Requirements | Backend | Frontend | Design | Overall accuracy |
+| --- | --- | --- | --- | --- | --- | --- |
+| Offline mock (rule-based floor) | 67 | 82.4% | 62.5% | 68.8% | 88.9% | 76.1% |
+| Claude / Gemini | not run yet (needs an API key) | | | | | |
+
+The mock misses by design: it never declines a question or an out-of-scope request, and it understands only a few phrasings. Real models are expected to clear those, so the mock row is a floor, not a target.
 
 ## Migration safety check
 
@@ -379,13 +433,28 @@ The **Lint** tab reviews the schema as you edit (`src/core/lint/`, pure and test
 
 ## Status
 
-- [x] Phase 1: schema model, `applyOps` engine, validation, tests
-- [x] Phase 2: ERD canvas + manual editing
-- [x] Phase 3: AI ops + validation + retry
-- [x] Phase 4: draft review mode + versions
-- [x] Phase 5: code view, import/export, migration diff
-- [x] Phase 6: auth + projects
-- [x] Phase 7: templates
-- [x] Phase 8: landing page
-- [x] Phase 9: linter, ask-the-schema, seed data, share links with comments, GitHub PRs, live Postgres import
+DraftDB (the database designer):
+
+- [x] Schema model, `applyOps` engine, validation, tests
+- [x] ERD canvas + manual editing
+- [x] AI ops + validation + retry
+- [x] Draft review mode + versions
+- [x] Code view, import/export, migration diff
+- [x] Auth + projects
+- [x] Templates
+- [x] Landing page
+- [x] Linter, ask-the-schema, seed data, share links with comments, GitHub PRs, live Postgres import
 - [x] Quality: eval set, Playwright e2e, token usage logging, scoped chat
+
+Archly (the full blueprint, phase log in [`docs/progress.md`](docs/progress.md)):
+
+- [x] Phase 0: rename DraftDB → Archly
+- [x] Phase 1: the spec model, migration, op dispatcher, module stepper, workspaces
+- [x] Phase 2: Requirements module
+- [x] Phase 3: Backend module
+- [x] Phase 4: Frontend module
+- [x] Phase 5: Design studio
+- [x] Phase 6: consistency engine, health score, Export
+- [x] Phase 7: plans in the database, limits, sign-up journey, settings, members and invitations, admin part 1
+- [x] Phase 8: admin part 2: feature switches, AI log and prompt manager, site content, support tickets, moderation, suspension, system
+- [x] Phase 9: module-agent evals (67 cases), performance (layout engine and code panels load on demand), accessibility (skip link, landmarks), this README

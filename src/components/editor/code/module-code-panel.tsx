@@ -43,7 +43,6 @@ export const MODULE_CODE: Partial<Record<ModuleId, CodeView[]>> = {
   ],
 };
 
-export const hasModuleCode = (m: ModuleId) => !!MODULE_CODE[m]?.length;
 
 /** Read-only viewer for a module's generated files, styled like the database Code tab. */
 export function ModuleCodePanel() {
