@@ -14,7 +14,9 @@ import { draftLabel, toHistory } from "@/lib/chat-history";
 import type { ChatMessage } from "@/lib/chat-history";
 import type { Positions } from "@/lib/graph";
 import type { VersionSource } from "@/lib/versions";
+import { hasModuleAgent } from "@/core/modules/agents";
 import { draftWithRetry } from "@/server/ai/draft";
+import { draftModule } from "@/server/ai/module-draft";
 import type { AiProvider } from "@/server/ai/types";
 import type {
   ChatMessageRecord,
@@ -520,21 +522,26 @@ export async function draftForProject(
   provider: AiProvider,
   signal?: AbortSignal,
   focus?: string,
+  module: ModuleId = "database",
 ): Promise<{ user: ChatMessage; assistant: ChatMessage }> {
   const project = await ownedProject(db, user.id, id);
+  if (!hasModuleAgent(module)) throw new HttpError(400, `The ${module} module has no AI agent.`);
   if (focus && !project.currentSchema.tables.some((t) => t.name === focus))
     throw new HttpError(400, `Table '${focus}' is not in the schema.`);
-  const recent = await db.messages.find({ projectId: project.id }, { sort: { field: "createdAt", dir: -1 }, limit: 30 });
+  // Each module has its own conversation; old messages without a module are database chat.
+  const sameModule = (m: ChatMessageRecord) => (m.module ?? "database") === module;
+  const recent = (
+    await db.messages.find({ projectId: project.id }, { sort: { field: "createdAt", dir: -1 }, limit: 60 })
+  )
+    .filter(sameModule)
+    .slice(0, 30);
   recent.reverse();
+  const history = toHistory(recent.map(toMessageDTO));
 
-  const result = await draftWithRetry({
-    provider,
-    schema: project.currentSchema,
-    request: message,
-    history: toHistory(recent.map(toMessageDTO)),
-    focus,
-    signal,
-  });
+  const result =
+    module === "database"
+      ? await draftWithRetry({ provider, schema: project.currentSchema, request: message, history, focus, signal })
+      : await draftModule({ provider, module, spec: projectSpec(project), request: message, history, signal });
 
   const now = Date.now();
   const userMsg: ChatMessageRecord = {
@@ -543,6 +550,7 @@ export async function draftForProject(
     role: "user",
     content: message,
     createdAt: now,
+    ...(module !== "database" ? { module } : {}),
   };
   const assistant: ChatMessageRecord = {
     id: newId("msg"),
@@ -551,6 +559,7 @@ export async function draftForProject(
     content: result.reply ?? "",
     createdAt: now + 1,
     provider: provider.name,
+    ...(module !== "database" ? { module } : {}),
   };
   if (!result.ok)
     assistant.error = {

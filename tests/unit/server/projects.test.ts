@@ -247,6 +247,40 @@ describe("versions, drafts, undo/redo", () => {
     expect(msgs.data.messages[1].draft.status).toBe("applied");
   });
 
+  it("drafts requirements with the scoped agent, per-module chat, and applies them as a requirements version", async () => {
+    const { cookie, id } = await setup();
+    const dbDraft = await call(draft.POST, "POST", { cookie, params: { id }, body: { message: "add phone to users" } });
+    expect(dbDraft.data.assistant.draft.status).toBe("pending");
+
+    const d = await call(draft.POST, "POST", {
+      cookie,
+      params: { id },
+      body: { message: "a booking app for a yoga studio", module: "requirements" },
+    });
+    expect(d.status).toBe(200);
+    expect(d.data.assistant.module).toBe("requirements");
+    const ops = d.data.assistant.draft.ops as { op: string }[];
+    expect(ops.every((o) => !["addTable", "addColumn", "dropTable"].includes(o.op))).toBe(true);
+
+    // The database draft is still pending: drafts only supersede drafts of the same module.
+    const msgs = await call(messages.GET, "GET", { cookie, params: { id } });
+    expect(msgs.data.messages[1].draft.status).toBe("pending");
+
+    const applied = await call(apply.POST, "POST", { cookie, params: { id }, body: { ops, messageId: d.data.assistant.id } });
+    expect(applied.status).toBe(200);
+    expect(applied.data.version.module).toBe("requirements");
+    expect(applied.data.project.spec.requirements.appName).toBe("Slotly");
+    // Persisted: a fresh read migrates and returns the same spec.
+    const fresh = await call(project.GET, "GET", { cookie, params: { id } });
+    expect(fresh.data.project.spec.requirements.features.length).toBeGreaterThan(2);
+  });
+
+  it("refuses AI drafts for a module without an agent", async () => {
+    const { cookie, id } = await setup();
+    const r = await call(draft.POST, "POST", { cookie, params: { id }, body: { message: "x", module: "design" } });
+    expect(r.status).toBe(400);
+  });
+
   it("rejects ops that don't apply", async () => {
     const { cookie, id } = await setup();
     const r = await call(apply.POST, "POST", {

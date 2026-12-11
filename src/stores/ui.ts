@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { ModuleId } from "@/core/modules/common";
 import type { Selection } from "./workspace";
 
-export type RightTab = "inspect" | "code" | "lint" | "comments" | "history";
+export type RightTab = "inspect" | "code" | "lint" | "issues" | "comments" | "history";
 
 /** Ephemeral UI state that is not part of the schema or history. */
 interface UiState {

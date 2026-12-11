@@ -3,6 +3,14 @@ import { defaultContext, MODULE_IDS, MODULE_LABEL } from "../modules/common";
 import type { ModuleContext, ModuleId } from "../modules/common";
 import { applyDatabaseSection, DATABASE_OP_KINDS, databaseOpSchema, isSchemaOp } from "../modules/database/ops";
 import type { DatabaseOp, SectionResult } from "../modules/database/ops";
+import {
+  applyRequirementsSection,
+  describeRequirementsOp,
+  REQUIREMENTS_OP_KINDS,
+  requirementsOpSchema,
+  requirementsOpTone,
+} from "../modules/requirements/ops";
+import type { RequirementsOp } from "../modules/requirements/ops";
 import type { Spec } from "../spec/types";
 import { describeOp, opTone } from "./describe";
 import type { OpError, OpWarning } from "./issues";
@@ -35,6 +43,14 @@ export type OpTone = "add" | "remove" | "change";
 
 /** Registered module reducers. A module without an entry accepts no ops yet. */
 const MODULE_DEFS: Partial<Record<ModuleId, ModuleDef>> = {
+  requirements: {
+    id: "requirements",
+    kinds: REQUIREMENTS_OP_KINDS,
+    schema: requirementsOpSchema,
+    apply: (spec, ops, indexOf, ctx) => applyRequirementsSection(spec, ops as RequirementsOp[], indexOf, ctx),
+    describe: describeRequirementsOp,
+    tone: requirementsOpTone,
+  },
   database: {
     id: "database",
     kinds: DATABASE_OP_KINDS,
@@ -56,7 +72,7 @@ const MODULE_DEFS: Partial<Record<ModuleId, ModuleDef>> = {
 export const APPLY_ORDER: readonly ModuleId[] = MODULE_IDS;
 
 /** Every op the spec understands. */
-export type SpecOp = DatabaseOp;
+export type SpecOp = RequirementsOp | DatabaseOp;
 
 export const specOpSchema = z.union(
   Object.values(MODULE_DEFS).map((d) => d.schema) as unknown as [z.ZodType<SpecOp>, ...z.ZodType<SpecOp>[]],

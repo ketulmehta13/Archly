@@ -89,6 +89,8 @@ export function TopBar() {
   const setInspectorOpen = useUi((s) => s.setInspectorOpen);
   const chatOpen = useUi((s) => s.chatOpen);
   const setChatOpen = useUi((s) => s.setChatOpen);
+  // Canvas tools only make sense on the database canvas.
+  const onCanvas = useUi((s) => s.module === "database");
   const ws = useWorkspace.getState;
 
   const addTable = () => {
@@ -143,13 +145,17 @@ export function TopBar() {
         ))}
       </Select>
 
-      <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-      <ToolButton label="Add table" onClick={addTable}>
-        <TableProperties />
-      </ToolButton>
-      <ToolButton label="Add enum" onClick={addEnum}>
-        <ListPlus />
-      </ToolButton>
+      {onCanvas && (
+        <>
+          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+          <ToolButton label="Add table" onClick={addTable}>
+            <TableProperties />
+          </ToolButton>
+          <ToolButton label="Add enum" onClick={addEnum}>
+            <ListPlus />
+          </ToolButton>
+        </>
+      )}
       <div className="mx-1 h-5 w-px bg-border" aria-hidden />
       <ToolButton label="Undo" shortcut={["Ctrl", "Z"]} onClick={() => ws().undo()} disabled={!canUndo}>
         <Undo2 />
@@ -157,20 +163,24 @@ export function TopBar() {
       <ToolButton label="Redo" shortcut={["Ctrl", "Shift", "Z"]} onClick={() => ws().redo()} disabled={!canRedo}>
         <Redo2 />
       </ToolButton>
-      <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-      <ToolButton label="Auto-layout" onClick={() => ws().requestLayout()}>
-        <LayoutDashboard />
-      </ToolButton>
-      <ToolButton label="Fit to view" onClick={() => void rf.fitView({ padding: "48px", duration: 300 })}>
-        <Maximize />
-      </ToolButton>
-      <ToolButton
-        label="Show many-to-many as direct links"
-        pressed={collapse}
-        onClick={() => ws().toggleCollapseJunctions()}
-      >
-        <Shuffle />
-      </ToolButton>
+      {onCanvas && (
+        <>
+          <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+          <ToolButton label="Auto-layout" onClick={() => ws().requestLayout()}>
+            <LayoutDashboard />
+          </ToolButton>
+          <ToolButton label="Fit to view" onClick={() => void rf.fitView({ padding: "48px", duration: 300 })}>
+            <Maximize />
+          </ToolButton>
+          <ToolButton
+            label="Show many-to-many as direct links"
+            pressed={collapse}
+            onClick={() => ws().toggleCollapseJunctions()}
+          >
+            <Shuffle />
+          </ToolButton>
+        </>
+      )}
 
       <div className="ml-auto flex items-center gap-1">
         <AccountArea />

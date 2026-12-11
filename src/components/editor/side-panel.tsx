@@ -8,6 +8,7 @@ import { CodePanel } from "./code/code-panel";
 import { CommentsPanel, useCommentCount } from "./comments/comments-panel";
 import { HistoryPanel } from "./history/history-panel";
 import { InspectorPanel } from "./inspector/inspector-panel";
+import { IssuesPanel, useModuleIssues } from "./issues/issues-panel";
 import { LintPanel, useLint } from "./lint/lint-panel";
 
 const TABS: { id: RightTab; label: string }[] = [
@@ -18,16 +19,28 @@ const TABS: { id: RightTab; label: string }[] = [
   { id: "history", label: "History" },
 ];
 
+/** Side panel tabs of the other modules: the module's own review, comments and history. */
+const MODULE_TABS: { id: RightTab; label: string }[] = [
+  { id: "issues", label: "Issues" },
+  { id: "comments", label: "Comments" },
+  { id: "history", label: "History" },
+];
+
 /** Right-hand panel: inspector, generated code and version history as tabs. */
 export function SidePanel() {
-  const tab = useUi((s) => s.rightTab);
+  const module = useUi((s) => s.module);
+  const chosen = useUi((s) => s.rightTab);
   const setTab = useUi((s) => s.setRightTab);
   const unsaved = useWorkspace(selectHasUnsavedChanges);
   const warnings = useLint().filter((i) => i.severity === "warning").length;
   const projectId = useWorkspace((s) => s.projectId);
   const comments = useCommentCount();
+  const moduleIssues = useModuleIssues(module).filter((i) => i.severity !== "info").length;
   // Comments live on the server: the tab only exists for saved projects.
-  const tabs = projectId ? TABS : TABS.filter((t) => t.id !== "comments");
+  const all = module === "database" ? TABS : MODULE_TABS;
+  const tabs = projectId ? all : all.filter((t) => t.id !== "comments");
+  // A tab of another module (e.g. Inspect while on Requirements) falls back to the first tab.
+  const tab = tabs.some((t) => t.id === chosen) ? chosen : tabs[0]!.id;
 
   return (
     <div className="flex h-full flex-col">
@@ -55,6 +68,14 @@ export function SidePanel() {
                 {warnings}
               </span>
             )}
+            {t.id === "issues" && moduleIssues > 0 && (
+              <span
+                className="rounded-full bg-modified/15 px-1.5 text-[10px] font-semibold text-modified"
+                aria-label={`${moduleIssues} warnings`}
+              >
+                {moduleIssues}
+              </span>
+            )}
             {t.id === "comments" && comments > 0 && (
               <span className="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">{comments}</span>
             )}
@@ -68,6 +89,7 @@ export function SidePanel() {
         {tab === "inspect" && <InspectorPanel />}
         {tab === "code" && <CodePanel />}
         {tab === "lint" && <LintPanel />}
+        {tab === "issues" && <IssuesPanel />}
         {tab === "comments" && <CommentsPanel />}
         {tab === "history" && <HistoryPanel />}
       </div>

@@ -43,8 +43,27 @@ Running log of the DraftDB → Archly work on the `archly` branch.
 
 **Checks:** `npm run check` (lint, typecheck, 33 files / 427 unit tests) passed; `npm run build` passed.
 
+## Phase 2: Requirements module
+
+**Built**
+- Requirements section: app name + pitch, features (MVP/later, small/medium/large), roles, user stories (role, "I want to", "so that", feature) and non-functional notes.
+- 12 typed ops through the one dispatcher (`src/core/modules/requirements/ops.ts`). Features and roles are referenced by name, stories and notes by id. Removing a role or feature cleans every reference to it (stories, table tags, and later endpoint/page roles and permissions).
+- Validator (`requirements/validate.ts`): no name/pitch/roles, no MVP, oversized MVP, MVP feature without a story, role without a story, story without a feature. MVP effort estimate from complexity (2/5/10 days per feature).
+- Scoped module agents (`src/server/ai/module-draft.ts` + `src/core/modules/agents.ts`): one generic draft → validate → retry loop. The server only accepts the agent's own module ops (others are rejected as OUT_OF_SCOPE and sent back to the model). Used by both `/api/projects/:id/ai/draft` and the guest `/api/ai/draft` (body `module`).
+- Offline mock agent (`src/server/ai/mock-modules.ts`): turns an app idea into a full requirements draft (shop, blog, booking, tasks, courses, or a generic app) and understands simple edits.
+- One chat per module: messages carry `module`, history and "superseded" only apply within a module.
+- Requirements view (`src/components/editor/modules/requirements-view.tsx`) built from the existing fields, buttons and card styles; draft previews highlight added/changed/removed items; viewers are read-only. "Draft the database from these requirements" hands the requirements to the database agent.
+- Side panel for non-database modules: Issues (module validator, with "Fix with AI"), Comments, History. Canvas-only toolbar buttons are hidden outside the database. The open module is kept in the URL (`?m=requirements`).
+- Database tags: a Requirements section in the table inspector (feature/role chips + "Suggest", from `database/tags.ts`). It only appears once requirements exist, so the database editor looks the same as before.
+
+**Checked by hand (production build, mock AI):** idea → draft → preview → apply on /try, database tab unchanged, tag suggestion, no console errors.
+
+**Checks:** lint, typecheck, 35 files / 448 unit tests, build: all passed.
+
 ## Testing rule (from Phase 1 on)
 At the user's request, Playwright e2e tests are no longer run or edited during the build. After each phase: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Broken or missing e2e coverage is listed below.
 
 ## E2E to do later
 - Re-run the existing suite (`tests/e2e/editor.spec.ts`, `tests/e2e/projects.spec.ts`): its last run hit the store crash fixed above and has not been rerun since.
+- Add: Requirements module journey (open the Requirements tab, send an idea, preview, apply, edit a feature, undo) and table tag chips in the inspector.
+- Update: `projects.spec.ts` / `editor.spec.ts` if they count side-panel tabs or toolbar buttons (canvas tools are now hidden outside the Database module).

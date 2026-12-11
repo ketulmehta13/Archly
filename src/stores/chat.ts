@@ -11,6 +11,8 @@ import { applyDraftRemote } from "@/lib/project-actions";
 import { api } from "@/lib/project-api";
 import { flush } from "@/lib/project-sync";
 import { runOps } from "@/lib/run-ops";
+import type { ModuleId } from "@/core/modules/common";
+import { useUi } from "./ui";
 import { useWorkspace } from "./workspace";
 
 export { toHistory } from "@/lib/chat-history";
@@ -42,6 +44,10 @@ interface ChatState {
 }
 
 const MAX_MESSAGES = 60;
+
+/** Each module has its own conversation; untagged (older) messages are database chat. */
+export const inModule = (module: ModuleId) => (m: ChatMessage) => (m.module ?? "database") === module;
+const tag = (module: ModuleId) => (module === "database" ? {} : { module });
 
 /** The draft ops the user kept ticked. */
 export function selectedOps(draft: ChatDraft, excluded: number[]): SpecOp[] {
@@ -82,7 +88,7 @@ export const useChat = create<ChatState>()(
           messages: [
             // A new draft supersedes any older one still awaiting review.
             ...s.messages.map((m) =>
-              reply.draft && m.draft?.status === "pending"
+              reply.draft && m.draft?.status === "pending" && inModule(reply.module ?? "database")(m)
                 ? { ...m, draft: { ...m.draft, status: "superseded" as const } }
                 : m,
             ),
@@ -106,8 +112,9 @@ export const useChat = create<ChatState>()(
         send: async (text, focus) => {
           const message = text.trim();
           if (!message || get().sending) return;
-          const history = toHistory(get().messages);
-          const user: ChatMessage = { id: newId(), role: "user", content: message, createdAt: Date.now() };
+          const module = useUi.getState().module;
+          const history = toHistory(get().messages.filter(inModule(module)));
+          const user: ChatMessage = { id: newId(), role: "user", content: message, createdAt: Date.now(), ...tag(module) };
           set((s) => ({ messages: [...s.messages, user].slice(-MAX_MESSAGES), sending: true }));
 
           let reply: ChatMessage;
@@ -115,7 +122,7 @@ export const useChat = create<ChatState>()(
           if (projectId) {
             try {
               await flush(); // the server drafts against the saved working copy
-              const r = await api.draft(projectId, message, focus);
+              const r = await api.draft(projectId, message, focus, module);
               reply = r.notice ? { ...r.assistant, notice: r.notice } : r.assistant;
               set((s) => ({ messages: s.messages.map((m) => (m.id === user.id ? r.user : m)) }));
             } catch (e) {
@@ -124,6 +131,7 @@ export const useChat = create<ChatState>()(
                 role: "assistant",
                 content: "",
                 createdAt: Date.now(),
+                ...tag(module),
                 error: { message: e instanceof Error ? e.message : "Something went wrong." },
               };
             }
@@ -134,7 +142,13 @@ export const useChat = create<ChatState>()(
             const res = await fetch("/api/ai/draft", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ schema: useWorkspace.getState().schema, message, history, focus }),
+              body: JSON.stringify({
+                schema: useWorkspace.getState().schema,
+                message,
+                history,
+                focus,
+                ...(module === "database" ? {} : { module, spec: useWorkspace.getState().extras }),
+              }),
             });
             const data = (await res.json().catch(() => ({}))) as DraftResponse;
             const ops = specOpsSchema.safeParse(data.ops ?? []);
@@ -145,6 +159,7 @@ export const useChat = create<ChatState>()(
                 content: data.reply ?? "",
                 createdAt: Date.now(),
                 provider: data.provider,
+                ...tag(module),
                 ...(data.notice ? { notice: data.notice } : {}),
                 draft: ops.data.length
                   ? { ops: ops.data, warnings: data.warnings ?? [], status: "pending", attempts: data.attempts ?? 1 }
@@ -157,6 +172,7 @@ export const useChat = create<ChatState>()(
                 content: data.reply ?? "",
                 createdAt: Date.now(),
                 provider: data.provider,
+                ...tag(module),
                 ...(data.notice ? { notice: data.notice } : {}),
                 error: { message: data.error ?? `Request failed (${res.status}).`, errors: data.errors },
               };
@@ -167,6 +183,7 @@ export const useChat = create<ChatState>()(
               role: "assistant",
               content: "",
               createdAt: Date.now(),
+              ...tag(module),
               error: { message: "Couldn't reach the server. Check your connection and try again." },
             };
           }

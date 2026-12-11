@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
-import { MODULE_LABEL } from "@/core/modules/common";
+import { useEffect, useMemo } from "react";
+import { MODULE_IDS, MODULE_LABEL } from "@/core/modules/common";
+import type { ModuleId } from "@/core/modules/common";
 import { enabledModules } from "@/core/ops/spec";
 import { moduleProgress } from "@/core/spec/progress";
 import type { ModuleStatus } from "@/core/spec/progress";
@@ -34,6 +35,18 @@ export function ModuleBar() {
   const schema = useWorkspace((s) => s.schema);
   const extras = useWorkspace((s) => s.extras);
   const progress = useMemo(() => moduleProgress(joinSpec(schema, extras)), [schema, extras]);
+
+  // The open module lives in the URL (?m=requirements) so it can be linked and survives reloads.
+  useEffect(() => {
+    const m = new URLSearchParams(window.location.search).get("m");
+    if (m && (MODULE_IDS as readonly string[]).includes(m) && modules.includes(m as ModuleId)) setModule(m as ModuleId);
+  }, []); // read the URL once, on mount
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (module === "database") url.searchParams.delete("m");
+    else url.searchParams.set("m", module);
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [module]);
 
   if (modules.length < 2) return null;
 

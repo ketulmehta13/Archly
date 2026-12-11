@@ -1,25 +1,19 @@
 "use client";
 
 import { AlertCircle, ArrowUp, Crosshair, Loader2, Sparkles, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/fields";
 import { Tooltip } from "@/components/ui/overlays";
+import { CHAT_COPY } from "@/lib/module-copy";
 import { cn } from "@/lib/utils";
-import { useChat } from "@/stores/chat";
+import { inModule, useChat } from "@/stores/chat";
 import type { ChatMessage } from "@/stores/chat";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi } from "@/stores/ui";
 import { AskPanel } from "./ask-panel";
 import { BudgetNotice } from "./budget-notice";
 import { DraftCard } from "./draft-card";
-
-const SUGGESTIONS = [
-  "Build a blog with posts, comments and tags",
-  "Add phone and avatar_url to users",
-  "Users have many addresses",
-  "Add soft delete to every table",
-];
 
 function Message({ m }: { m: ChatMessage }) {
   if (m.role === "user")
@@ -53,20 +47,27 @@ function Message({ m }: { m: ChatMessage }) {
 }
 
 export function ChatPanel() {
-  const messages = useChat((s) => s.messages);
+  const allMessages = useChat((s) => s.messages);
+  const module = useUi((s) => s.module);
+  const messages = useMemo(() => allMessages.filter(inModule(module)), [allMessages, module]);
+  const copy = CHAT_COPY[module];
+  const isDatabase = module === "database";
   const sending = useChat((s) => s.sending);
   const send = useChat((s) => s.send);
   const clear = useChat((s) => s.clear);
-  const mode = useUi((s) => s.chatMode);
+  const chatMode = useUi((s) => s.chatMode);
+  // "Ask SQL" only exists for the database.
+  const mode = isDatabase ? chatMode : "draft";
   const setMode = useUi((s) => s.setChatMode);
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastReply = messages.findLast((m) => m.role === "assistant");
   const mock = lastReply?.provider === "mock";
-  const selectedTable = useWorkspace((s) =>
+  const selectedTableName = useWorkspace((s) =>
     s.selection?.kind === "table" ? s.schema.tables.find((t) => t.id === s.selection?.id)?.name : undefined,
   );
+  const selectedTable = isDatabase ? selectedTableName : undefined;
   // Selecting a table scopes the chat to it, unless the user widened the scope for that table.
   const [unscoped, setUnscoped] = useState<string | null>(null);
   const focus = selectedTable && unscoped !== selectedTable ? selectedTable : undefined;
@@ -96,7 +97,9 @@ export function ChatPanel() {
               ["draft", "Draft changes"],
               ["ask", "Ask SQL"],
             ] as const
-          ).map(([id, label]) => (
+          )
+            .filter(([id]) => isDatabase || id === "draft")
+            .map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -142,12 +145,9 @@ export function ChatPanel() {
           >
             {messages.length === 0 && (
               <div className="text-sm text-muted-foreground">
-                <p>
-                  Describe what you need in plain English. The AI proposes changes; nothing touches your schema until
-                  you apply them.
-                </p>
+                <p>{copy.intro}</p>
                 <div className="mt-4 flex flex-col gap-2">
-                  {SUGGESTIONS.map((s) => (
+                  {copy.suggestions.map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -210,7 +210,7 @@ export function ChatPanel() {
             <div className="relative">
               <textarea
                 ref={inputRef}
-                aria-label="Describe a schema change"
+                aria-label={copy.inputLabel}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
@@ -222,9 +222,7 @@ export function ChatPanel() {
                 maxLength={2000}
                 rows={3}
                 placeholder={
-                  focus
-                    ? `e.g. Add a status column to ${focus}`
-                    : "e.g. Add a reviews table linked to products and users"
+                  focus ? `e.g. Add a status column to ${focus}` : copy.placeholder
                 }
                 className={cn(
                   "w-full resize-none rounded-lg border border-input bg-background px-3 py-2 pr-11 text-sm outline-none",

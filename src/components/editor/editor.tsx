@@ -25,6 +25,7 @@ import { GithubDialog } from "./github/github-dialog";
 import { SeedDialog } from "./io/seed-dialog";
 import { applyTemplate, TemplatesDialog } from "./io/templates-dialog";
 import { ModuleBar } from "./module-bar";
+import { RequirementsView } from "./modules/requirements-view";
 import { SidePanel } from "./side-panel";
 import { TopBar } from "./top-bar";
 
@@ -89,7 +90,11 @@ function useShortcuts() {
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         ws.redo();
-      } else if ((e.key === "Delete" || e.key === "Backspace") && ws.selection) {
+      } else if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        ws.selection &&
+        useUi.getState().module === "database"
+      ) {
         e.preventDefault();
         useUi.getState().requestDelete(ws.selection.kind === "enum" ? ws.selection : { kind: "table", id: ws.selection.id });
       } else if (e.key === "Escape") {
@@ -114,6 +119,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const chatOpen = useUi((s) => s.chatOpen);
   const rightTab = useUi((s) => s.rightTab);
+  const module = useUi((s) => s.module);
   const dark = useIsDark();
   useShortcuts();
 
@@ -175,7 +181,11 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
             )}
             <main className="relative min-w-0 flex-1 bg-canvas" aria-busy={!hydrated}>
               {hydrated ? (
-                <SchemaCanvas />
+                module === "requirements" ? (
+                  <RequirementsView />
+                ) : (
+                  <SchemaCanvas />
+                )
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                   Loading your draft…
@@ -187,7 +197,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
                 aria-label="Side panel"
                 className={cn(
                   "shrink-0 border-l bg-card transition-[width] duration-150",
-                  rightTab === "code" ? "w-[min(560px,45vw)]" : "w-[340px]",
+                  rightTab === "code" && module === "database" ? "w-[min(560px,45vw)]" : "w-[340px]",
                   "max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-10 max-lg:shadow-xl",
                 )}
               >
