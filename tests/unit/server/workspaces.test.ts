@@ -25,6 +25,7 @@ import {
   resolveWorkspace,
 } from "@/server/workspaces/service";
 import { starterSchema } from "@/lib/starter";
+import { buildTemplate } from "@/core/templates";
 
 let db: Db;
 const user = (id: string, name: string): UserRecord => ({
@@ -121,6 +122,19 @@ describe("workspaces", () => {
     await createProject(db, ana, { name: "Client", workspaceId: team.id });
     expect((await listProjects(db, ana.id, personal.id)).map((p) => p.name)).toEqual(["Mine"]);
     expect((await listProjects(db, ana.id, team.id)).map((p) => p.name)).toEqual(["Client"]);
+  });
+
+  it("lists projects with their health score, module statuses and pitch for the dashboard", async () => {
+    const personal = await ensurePersonalWorkspace(db, ana);
+    await createProject(db, ana, { name: "Empty", workspaceId: personal.id });
+    await createProject(db, ana, { name: "Shop", workspaceId: personal.id, schema: buildTemplate("ecommerce", "postgres") });
+    const [shop, empty] = await listProjects(db, ana.id, personal.id);
+    expect(empty!.name).toBe("Empty");
+    expect(empty!.modules).toEqual(["empty", "empty", "empty", "empty", "empty"]);
+    expect(empty!.pitch).toBe("");
+    expect(shop!.modules[1]).not.toBe("empty");
+    expect(shop!.health).toBeGreaterThan(empty!.health);
+    expect(shop!.health).toBeLessThanOrEqual(100);
   });
 
   it("falls back to the personal workspace for a workspace you don't belong to", async () => {

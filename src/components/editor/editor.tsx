@@ -129,6 +129,23 @@ function useLeaveForeignReview() {
   }, [module]);
 }
 
+/**
+ * "New project from an idea" opens the editor with `?idea=…`: the idea goes to
+ * the Requirements agent once. The parameter is dropped from the URL first, so
+ * a reload (or a second effect run) never sends it again.
+ */
+function sendIdeaFromUrl(fresh: boolean) {
+  const url = new URL(window.location.href);
+  const idea = url.searchParams.get("idea")?.trim().slice(0, 2000);
+  if (!url.searchParams.has("idea")) return;
+  url.searchParams.delete("idea");
+  window.history.replaceState(window.history.state, "", url);
+  if (!idea || !fresh || useWorkspace.getState().role === "viewer") return;
+  useUi.getState().setModule("requirements");
+  useUi.getState().openChat();
+  void useChat.getState().send(idea);
+}
+
 export interface InitialProject {
   project: ProjectDTO;
   versions: VersionDTO[];
@@ -164,6 +181,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
       pausePersistence(false);
       startSync(project);
       setHydrated(true);
+      sendIdeaFromUrl(messages.length === 0);
       return () => stopSync();
     }
     // Leaving a server project: drop it (without touching saved local data), then load the local workspace.

@@ -22,17 +22,17 @@ export default function TemplatesPage() {
       }
     >
       <div className="mx-auto w-full max-w-5xl">
-        <h1 className="text-3xl font-semibold tracking-tight">Schema templates</h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">
+        <h1 className="text-2xl font-semibold tracking-tight">Templates</h1>
+        <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
           Production-shaped starting points with keys, indexes and sensible delete rules already in place. Open one in the
           editor, then reshape it by hand or by asking the AI.
         </p>
 
-        <ul className="mt-8 grid gap-5 md:grid-cols-2">
+        <ul className="mt-6 grid gap-3 md:grid-cols-2">
           {TEMPLATES.map((t) => {
             const stats = templateStats(t.id);
             return (
-              <li key={t.id} className="flex flex-col rounded-xl border bg-card p-5">
+              <li key={t.id} className="surface flex flex-col p-5 transition-shadow duration-150 hover:shadow-float">
                 <div className="flex items-center gap-3">
                   <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10">
                     <TemplateIcon id={t.id} className="size-5 text-primary" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Code2, Wand2 } from "lucide-react";
+import { Check, Code2, Download, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/fields";
@@ -69,8 +69,8 @@ function useCommitOnRelease(onCommit: (value: string) => void) {
 
 function SectionTitle({ children, action }: { children: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-3 flex min-h-8 items-center gap-2">
-      <h2 className="text-sm font-semibold">{children}</h2>
+    <div className="mb-2 flex min-h-8 items-center gap-2 px-0.5">
+      <h2 className="text-[13px] font-semibold">{children}</h2>
       <div className="ml-auto">{action}</div>
     </div>
   );
@@ -164,7 +164,7 @@ function PresetCard({ id, active, readOnly }: { id: string; active: boolean; rea
       onClick={() => run({ op: "applyPreset", preset: p.id }, `Apply ${p.name}`)}
       title={p.description}
       className={cn(
-        "group relative rounded-lg bg-card p-2 text-left ring-1 ring-border transition-shadow hover:ring-primary/50 disabled:cursor-default",
+        "group relative rounded-lg bg-card p-2 text-left shadow-surface ring-1 ring-border transition-shadow duration-150 hover:ring-primary/50 disabled:cursor-default",
         active && "ring-2 ring-primary",
       )}
     >
@@ -199,7 +199,7 @@ function ContrastTable({ design, mode, readOnly }: { design: Design; mode: Color
       >
         {`Contrast (${mode})`}
       </SectionTitle>
-      <ul className="divide-y rounded-lg border bg-card">
+      <ul className="surface divide-y overflow-hidden">
         {checks.map((c) => {
           const pass = c.ratio >= c.min;
           const g = grade(c.ratio);
@@ -254,15 +254,20 @@ export function DesignView() {
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 pt-6 pb-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold">Design</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <h1 className="text-xl font-semibold tracking-tight">Design</h1>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
             {preset ? preset.name : "Custom"} · {t.heading === t.body ? t.heading : `${t.heading} + ${t.body}`} ·{" "}
             {failing ? `${failing} contrast issue${failing === 1 ? "" : "s"}` : "Passes WCAG AA"}
           </p>
         </div>
-        <Button onClick={() => useUi.getState().setRightTab("code")}>
-          <Code2 /> Export theme
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button variant="outline" size="sm" className="h-8" onClick={() => useUi.getState().setRightTab("code")}>
+            <Code2 /> Theme code
+          </Button>
+          <Button onClick={() => useUi.getState().openExport()}>
+            <Download /> Export theme
+          </Button>
+        </div>
       </header>
 
       <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto px-6 pb-6 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:overflow-hidden">
@@ -278,7 +283,7 @@ export function DesignView() {
 
           <section>
             <SectionTitle action={<ModeSwitch mode={mode} onChange={setMode} />}>Colours</SectionTitle>
-            <ul className="rounded-lg border bg-card px-3 py-1.5">
+            <ul className="surface px-3 py-1.5">
               {COLOR_TOKENS.map((token) => (
                 <ColorRow key={`${mode}-${token}-${d.colors[mode][token]}`} token={token} value={d.colors[mode][token]} mode={mode} readOnly={readOnly} />
               ))}
@@ -289,7 +294,7 @@ export function DesignView() {
 
           <section>
             <SectionTitle>Typography</SectionTitle>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="surface grid grid-cols-2 gap-3 p-4">
               <Field label="Headings">
                 <Select value={t.heading} disabled={readOnly} onChange={(e) => run({ op: "setTypography", heading: e.target.value as Design["typography"]["heading"] }, "Change heading font")}>
                   {FONTS.map((f) => (
@@ -332,7 +337,7 @@ export function DesignView() {
 
           <section>
             <SectionTitle>Shape</SectionTitle>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="surface grid grid-cols-2 gap-3 p-4">
               <div className="col-span-2">
                 <RadiusSlider key={d.radius} radius={d.radius} readOnly={readOnly} />
               </div>
@@ -373,7 +378,7 @@ export function DesignView() {
             title={`Preview of the app design in ${mode} mode`}
             sandbox=""
             srcDoc={html}
-            className="min-h-0 w-full flex-1 rounded-lg border bg-white"
+            className="min-h-0 w-full flex-1 rounded-lg border bg-white shadow-surface"
           />
         </section>
       </div>

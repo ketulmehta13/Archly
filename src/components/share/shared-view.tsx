@@ -86,7 +86,7 @@ export function SharedView({ token, role, project, comments: initial, viewer }: 
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-card/80 px-4 backdrop-blur">
         <Link href="/" aria-label="Archly home">
           <Logo />
         </Link>

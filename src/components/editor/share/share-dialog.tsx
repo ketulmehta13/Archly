@@ -156,15 +156,15 @@ export function ShareButton() {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <Button variant="outline" size="sm" className="h-8">
-          <Share2 /> Share
+        <Button variant="outline" size="sm" className="h-8" aria-label="Share">
+          <Share2 /> <span className="hidden xl:inline">Share</span>
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(94vw,560px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-5 text-card-foreground shadow-xl">
           <Dialog.Title className="flex items-center gap-2 text-base font-semibold">
-            <Link2 className="size-4 text-primary" aria-hidden /> Share this schema
+            <Link2 className="size-4 text-primary" aria-hidden /> Share this project
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted-foreground">
             Send a read-only link, or one that lets reviewers comment on tables.
