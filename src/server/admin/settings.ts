@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { MODULE_IDS } from "@/core/modules/common";
-import { DEFAULT_SETTINGS, FLAG_IDS, FLAGS, MAX_PROMPT_CHARS } from "@/core/site";
+import { DEFAULT_SETTINGS, FLAG_IDS, MAX_PROMPT_CHARS } from "@/core/site";
 import type { FlagId, SiteSettings } from "@/core/site";
 import { resolveProviderConfig } from "@/server/ai/config";
 import { dailyCap } from "@/server/ai/budget";
@@ -245,7 +245,6 @@ export async function systemInfo(db: Db, store: string, env: Record<string, stri
   };
 }
 
-export { FLAGS };
 
 /** Settings for a page render: the built-in defaults if the database can't be reached (e.g. at build time). */
 export async function pageSettings(): Promise<SiteSettings> {

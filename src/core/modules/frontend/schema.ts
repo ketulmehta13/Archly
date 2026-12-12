@@ -24,19 +24,19 @@ export const DATA_WHEN_LABEL: Record<DataWhen, string> = {
 
 const name = z.string().min(1).max(120);
 
-export const componentSchema = z.strictObject({
+const componentSchema = z.strictObject({
   id: idString,
   name: z.string().min(1).max(80),
   /** Parent component id, or null for a top-level component of the page. */
   parentId: idString.nullable(),
 });
 
-export const dataNeedSchema = z.strictObject({
+const dataNeedSchema = z.strictObject({
   endpointId: idString,
   when: z.enum(DATA_WHEN),
 });
 
-export const pageSchema = z.strictObject({
+const pageSchema = z.strictObject({
   id: idString,
   name,
   /** URL path, e.g. "/orders/[id]". */
@@ -49,13 +49,13 @@ export const pageSchema = z.strictObject({
   data: z.array(dataNeedSchema).max(50),
 });
 
-export const layoutSchema = z.strictObject({
+const layoutSchema = z.strictObject({
   id: idString,
   name,
   description: z.string().max(500),
 });
 
-export const navLinkSchema = z.strictObject({
+const navLinkSchema = z.strictObject({
   id: idString,
   from: idString,
   to: idString,
@@ -76,8 +76,6 @@ export const frontendSchema = z.strictObject({
 export type UiComponent = z.infer<typeof componentSchema>;
 export type DataNeed = z.infer<typeof dataNeedSchema>;
 export type Page = z.infer<typeof pageSchema>;
-export type Layout = z.infer<typeof layoutSchema>;
-export type NavLink = z.infer<typeof navLinkSchema>;
 export type Frontend = z.infer<typeof frontendSchema>;
 
 export function emptyFrontend(): Frontend {

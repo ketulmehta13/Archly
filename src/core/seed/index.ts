@@ -10,8 +10,8 @@ import type { Column, Id, Relation, Schema, Table } from "@/core/schema/types";
  * top to bottom.
  */
 
-export type SeedValue = string | number | boolean | null | Record<string, unknown>;
-export interface SeedTable {
+type SeedValue = string | number | boolean | null | Record<string, unknown>;
+interface SeedTable {
   table: string;
   columns: string[];
   rows: SeedValue[][];

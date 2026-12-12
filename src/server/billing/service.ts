@@ -22,7 +22,7 @@ import type { Checkout } from "./payments";
 const pid = (prefix: string) => `${prefix}_${randomBytes(12).toString("base64url")}`;
 
 const toRecord = (p: PlanDef, now: number): PlanRecord => ({ ...p, createdAt: now, updatedAt: now });
-export const toPlanDef = (p: PlanRecord): PlanDef => ({
+const toPlanDef = (p: PlanRecord): PlanDef => ({
   id: p.id,
   name: p.name,
   tagline: p.tagline,
@@ -53,7 +53,7 @@ export async function workspacePlan(db: Db, workspace: Pick<WorkspaceRecord, "pl
   return findPlan(await listPlans(db), workspace.plan);
 }
 
-export class PlanLimitError extends HttpError {
+class PlanLimitError extends HttpError {
   constructor(message: string, limit: keyof PlanLimits, plan: PlanId) {
     super(402, message, { code: "plan_limit", limit, plan });
     this.name = "PlanLimitError";
@@ -95,7 +95,7 @@ export async function assertMemberQuota(db: Db, workspace: WorkspaceRecord, addi
 }
 
 /** Throws unless the workspace's plan includes the feature. */
-export async function assertFeature(db: Db, workspace: WorkspaceRecord, feature: "starterExport" | "githubIssues") {
+async function assertFeature(db: Db, workspace: WorkspaceRecord, feature: "starterExport" | "githubIssues") {
   const plan = await workspacePlan(db, workspace);
   if (plan.limits[feature]) return;
   const what = feature === "starterExport" ? "The starter project export" : "Creating GitHub issues";

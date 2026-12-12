@@ -46,7 +46,7 @@ export interface Column {
   comment?: string;
 }
 
-export type ScalarColumnType =
+type ScalarColumnType =
   | { kind: "uuid" }
   | { kind: "string"; length: number }
   | { kind: "text" }

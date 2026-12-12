@@ -49,7 +49,7 @@ export interface ApplyOptions {
   newId?: IdGen;
 }
 
-export type OpStatus =
+type OpStatus =
   /** Applied and consistent. */
   | "applied"
   /** Rejected by structural validation; not applied. */

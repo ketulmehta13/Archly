@@ -92,7 +92,7 @@ function timestamp(ctx: Ctx): ColumnTypeInput {
 }
 
 /** Infers a sensible column from its name. `existing` columns are nullable unless defaulted. */
-export function inferColumn(ctx: Ctx, name: string, existing: boolean): ColumnSpec {
+function inferColumn(ctx: Ctx, name: string, existing: boolean): ColumnSpec {
   const n = name;
   let spec: ColumnSpec;
   if (n.endsWith("_id")) spec = { name: n, type: { kind: "uuid" } };

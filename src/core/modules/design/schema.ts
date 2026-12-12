@@ -31,7 +31,6 @@ export const SHADOWS = ["none", "subtle", "medium", "strong"] as const;
 export type ShadowStyle = (typeof SHADOWS)[number];
 
 export const COMPONENT_STYLES = ["flat", "soft", "outlined"] as const;
-export type ComponentStyle = (typeof COMPONENT_STYLES)[number];
 
 /** Google Fonts offered in the studio (a curated list keeps previews fast and names valid). */
 export const FONTS = [
@@ -76,7 +75,7 @@ export const hexColor = z
   .regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour like #4f46e5.")
   .transform((s) => s.toLowerCase());
 
-export const colorTokensSchema = z.strictObject({
+const colorTokensSchema = z.strictObject({
   primary: hexColor,
   secondary: hexColor,
   accent: hexColor,
@@ -89,7 +88,7 @@ export const colorTokensSchema = z.strictObject({
   danger: hexColor,
 });
 
-export const typographySchema = z.strictObject({
+const typographySchema = z.strictObject({
   heading: z.enum(FONTS),
   body: z.enum(FONTS),
   /** Base body size in px. */
@@ -110,7 +109,6 @@ export const designSchema = z.strictObject({
 });
 
 export type ColorTokens = z.infer<typeof colorTokensSchema>;
-export type Typography = z.infer<typeof typographySchema>;
 export type Design = z.infer<typeof designSchema>;
 
 /** The starting design (the "Clean SaaS" values) before any preset is picked. */

@@ -151,7 +151,7 @@ export type TokenKind = "reset" | "verify";
  * the secret is stored, as the id: a leaked database cannot be used to reset
  * passwords. Consuming a token deletes every token of that kind for the user.
  */
-export interface TokenRecord {
+interface TokenRecord {
   id: string;
   userId: string;
   kind: TokenKind;
@@ -160,7 +160,7 @@ export interface TokenRecord {
 }
 
 /** A named counter, e.g. AI requests per UTC day for the global budget. */
-export interface CounterRecord {
+interface CounterRecord {
   id: string;
   createdAt: number;
   count: number;
@@ -181,7 +181,7 @@ export interface PlanRecord {
 }
 
 /** Monthly usage per user; id is "<userId>:<YYYY-MM>". */
-export interface UsageRecord {
+interface UsageRecord {
   id: string;
   userId: string;
   month: string;
@@ -285,7 +285,7 @@ export interface AiLogRecord {
 
 export type TicketStatus = "open" | "answered" | "closed";
 
-export interface TicketMessage {
+interface TicketMessage {
   from: "user" | "admin";
   authorName: string;
   body: string;

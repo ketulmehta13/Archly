@@ -15,7 +15,7 @@ import { addMember, requireWorkspace, roleIn } from "./service";
  * for 7 days; open invites count toward the plan's member limit.
  */
 
-export const INVITE_TTL_MS = 7 * 24 * 60 * 60_000;
+const INVITE_TTL_MS = 7 * 24 * 60 * 60_000;
 const digest = (secret: string) => createHash("sha256").update(secret).digest("base64url");
 const iid = () => `inv_${randomBytes(12).toString("base64url")}`;
 

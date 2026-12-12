@@ -15,7 +15,7 @@ const KEYWORDS = new Set(
 );
 
 /** Replaces string literals and comments with spaces so they can't confuse the scan. */
-export function stripSql(sql: string): string {
+function stripSql(sql: string): string {
   return sql
     .replace(/--[^\n]*/g, " ")
     .replace(/\/\*[\s\S]*?\*\//g, " ")

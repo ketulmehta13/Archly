@@ -5,7 +5,7 @@ import type { SpecOp } from "@/core/ops/spec";
 
 /** Chat message shape shared by the client store and the server (project chat). */
 
-export type DraftStatus = "pending" | "applied" | "discarded" | "superseded";
+type DraftStatus = "pending" | "applied" | "discarded" | "superseded";
 
 export interface ChatDraft {
   ops: SpecOp[];

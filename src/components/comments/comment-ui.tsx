@@ -8,7 +8,7 @@ import type { CommentDTO } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
 
 /** "users" or "users.email" for a comment target, or null when it no longer exists. */
-export function targetLabel(schema: Schema, target: string | null): string | null {
+function targetLabel(schema: Schema, target: string | null): string | null {
   if (!target) return null;
   for (const t of schema.tables) {
     if (t.id === target) return t.name;
@@ -34,7 +34,7 @@ const timeAgo = (ms: number) => {
   return new Date(ms).toISOString().slice(0, 10);
 };
 
-export function CommentItem({
+function CommentItem({
   comment,
   schema,
   onDelete,

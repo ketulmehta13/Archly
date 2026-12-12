@@ -49,7 +49,7 @@ export const BACKEND_EXAMPLE = `Example. Request: "customers place orders; only 
  {"op":"addJob","name":"Send receipt","trigger":"event","schedule":"order.paid","description":"Email the customer a receipt.","tables":["orders"]},
  {"op":"addEnvVar","name":"SMTP_URL","description":"Mail server for receipts.","secret":true}]}`;
 
-export function backendToText(spec: Spec): string {
+function backendToText(spec: Spec): string {
   const b = spec.backend;
   const roleName = (id: string) => spec.requirements.roles.find((r) => r.id === id)?.name ?? "?";
   const tableName = (id: string) => spec.database.tables.find((t) => t.id === id)?.name ?? "(deleted)";

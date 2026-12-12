@@ -30,7 +30,7 @@ function objectSchema(fields: Field[], forceList = false): JsonSchema {
 }
 
 /** "/api/orders/:id" → "/api/orders/{id}" */
-export const openApiPath = (path: string) => path.replace(/:([a-zA-Z_][a-zA-Z0-9_]*)/g, "{$1}");
+const openApiPath = (path: string) => path.replace(/:([a-zA-Z_][a-zA-Z0-9_]*)/g, "{$1}");
 
 const operationId = (e: Endpoint) =>
   `${e.method.toLowerCase()}${e.path

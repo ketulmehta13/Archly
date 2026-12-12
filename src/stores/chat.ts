@@ -15,8 +15,7 @@ import type { ModuleId } from "@/core/modules/common";
 import { useUi } from "./ui";
 import { useWorkspace } from "./workspace";
 
-export { toHistory } from "@/lib/chat-history";
-export type { ChatDraft, ChatMessage, DraftStatus } from "@/lib/chat-history";
+export type { ChatDraft, ChatMessage } from "@/lib/chat-history";
 
 /**
  * AI chat state. Drafts returned by the server are validated but never applied

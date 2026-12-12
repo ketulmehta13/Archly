@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 
-export interface CodeView {
+interface CodeView {
   id: string;
   label: string;
   language: string;
@@ -26,7 +26,7 @@ export interface CodeView {
 }
 
 /** Generated files per module (the database has its own CodePanel). */
-export const MODULE_CODE: Partial<Record<ModuleId, CodeView[]>> = {
+const MODULE_CODE: Partial<Record<ModuleId, CodeView[]>> = {
   backend: [
     { id: "openapi-yaml", label: "OpenAPI YAML", language: "yaml", filename: "openapi.yaml", code: openApiYaml },
     { id: "openapi-json", label: "OpenAPI JSON", language: "json", filename: "openapi.json", code: openApiJson },

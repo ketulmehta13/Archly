@@ -2,7 +2,6 @@ import { z } from "zod";
 import { backendSchema, emptyBackend } from "../modules/backend/schema";
 import type { Backend } from "../modules/backend/schema";
 import { idString } from "../modules/common";
-import type { ModuleId } from "../modules/common";
 import { defaultDesign, designSchema } from "../modules/design/schema";
 import type { Design } from "../modules/design/schema";
 import { emptyFrontend, frontendSchema } from "../modules/frontend/schema";
@@ -72,12 +71,3 @@ export function splitSpec(spec: Spec): { schema: Schema; extras: SpecExtras } {
   return { schema: database, extras };
 }
 
-/** Which module a section key belongs to (tableTags is part of the database module). */
-export const SECTION_MODULE: Record<keyof Omit<Spec, "specVersion">, ModuleId> = {
-  requirements: "requirements",
-  database: "database",
-  tableTags: "database",
-  backend: "backend",
-  frontend: "frontend",
-  design: "design",
-};

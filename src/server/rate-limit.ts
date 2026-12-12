@@ -5,7 +5,7 @@
  * (Mongo/Redis) to enforce it globally.
  */
 
-export interface RateLimitResult {
+interface RateLimitResult {
   ok: boolean;
   remaining: number;
   /** Milliseconds until the next request would be allowed (0 when ok). */

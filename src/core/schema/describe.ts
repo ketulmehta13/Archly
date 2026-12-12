@@ -8,7 +8,7 @@ import type { Column, DefaultValue, Schema, Table } from "./types";
  * schema" answers from. Kept deterministic so prompts are cache-friendly.
  */
 
-export function describeDefault(d: DefaultValue): string {
+function describeDefault(d: DefaultValue): string {
   switch (d.kind) {
     case "literal":
       return typeof d.value === "string" ? `'${d.value}'` : String(d.value);

@@ -472,7 +472,7 @@ function designDraft(spec: Spec, request: string): MockDraft {
   };
 }
 
-export const MOCK_MODULE_HELP: Partial<Record<ModuleId, string>> = {
+const MOCK_MODULE_HELP: Partial<Record<ModuleId, string>> = {
   design:
     'Mock AI understands a feel ("calm and trustworthy, for a health app", "playful", "dark, minimal, developer tool"), "make the primary colour green", "use Poppins", "serif headings", "rounded corners", "compact" and "fix contrast".',
   frontend:

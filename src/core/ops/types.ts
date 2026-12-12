@@ -17,12 +17,12 @@ const nameInput = z.string().min(1).max(128);
 const commentInput = z.string().max(1000);
 
 /** Like ColumnType, but enums are referenced by name. */
-export const columnTypeInputSchema = z.union([
+const columnTypeInputSchema = z.union([
   scalarColumnTypeSchema,
   z.strictObject({ kind: z.literal("enum"), enum: nameInput }),
 ]);
 
-export const columnSpecSchema = z.strictObject({
+const columnSpecSchema = z.strictObject({
   name: nameInput,
   type: columnTypeInputSchema,
   nullable: z.boolean().optional(),
@@ -33,38 +33,38 @@ export const columnSpecSchema = z.strictObject({
 
 const columnList = z.array(nameInput).min(1).max(32);
 
-export const addTableOp = z.strictObject({
+const addTableOp = z.strictObject({
   op: z.literal("addTable"),
   name: nameInput,
   columns: z.array(columnSpecSchema).min(1).max(200),
   primaryKey: columnList.optional(),
   comment: commentInput.optional(),
 });
-export const dropTableOp = z.strictObject({ op: z.literal("dropTable"), table: nameInput });
-export const renameTableOp = z.strictObject({
+const dropTableOp = z.strictObject({ op: z.literal("dropTable"), table: nameInput });
+const renameTableOp = z.strictObject({
   op: z.literal("renameTable"),
   table: nameInput,
   to: nameInput,
 });
 
-export const addColumnOp = z.strictObject({
+const addColumnOp = z.strictObject({
   op: z.literal("addColumn"),
   table: nameInput,
   column: columnSpecSchema,
   after: nameInput.optional(),
 });
-export const dropColumnOp = z.strictObject({
+const dropColumnOp = z.strictObject({
   op: z.literal("dropColumn"),
   table: nameInput,
   column: nameInput,
 });
-export const renameColumnOp = z.strictObject({
+const renameColumnOp = z.strictObject({
   op: z.literal("renameColumn"),
   table: nameInput,
   column: nameInput,
   to: nameInput,
 });
-export const changeColumnOp = z.strictObject({
+const changeColumnOp = z.strictObject({
   op: z.literal("changeColumn"),
   table: nameInput,
   column: nameInput,
@@ -85,9 +85,9 @@ export const changeColumnOp = z.strictObject({
     }),
 });
 
-export const cardinalitySchema = z.enum(["1-1", "1-N", "N-N"]);
+const cardinalitySchema = z.enum(["1-1", "1-N", "N-N"]);
 
-export const addRelationOp = z.strictObject({
+const addRelationOp = z.strictObject({
   op: z.literal("addRelation"),
   /** Constraint name; generated (fk_<table>_<cols>) when omitted. */
   name: nameInput.optional(),
@@ -110,16 +110,16 @@ export const addRelationOp = z.strictObject({
   cardinality: cardinalitySchema.optional(),
   through: nameInput.optional(),
 });
-export const dropRelationOp = z.strictObject({ op: z.literal("dropRelation"), name: nameInput });
+const dropRelationOp = z.strictObject({ op: z.literal("dropRelation"), name: nameInput });
 
-export const addIndexOp = z.strictObject({
+const addIndexOp = z.strictObject({
   op: z.literal("addIndex"),
   table: nameInput,
   columns: columnList,
   unique: z.boolean().optional(),
   name: nameInput.optional(),
 });
-export const dropIndexOp = z.strictObject({
+const dropIndexOp = z.strictObject({
   op: z.literal("dropIndex"),
   table: nameInput,
   name: nameInput,
@@ -127,12 +127,12 @@ export const dropIndexOp = z.strictObject({
 
 const enumValues = z.array(z.string().min(1).max(128)).max(500);
 
-export const addEnumOp = z.strictObject({
+const addEnumOp = z.strictObject({
   op: z.literal("addEnum"),
   name: nameInput,
   values: enumValues.min(1),
 });
-export const changeEnumOp = z.strictObject({
+const changeEnumOp = z.strictObject({
   op: z.literal("changeEnum"),
   enum: nameInput,
   renameTo: nameInput.optional(),
@@ -143,7 +143,7 @@ export const changeEnumOp = z.strictObject({
     .max(500)
     .optional(),
 });
-export const dropEnumOp = z.strictObject({ op: z.literal("dropEnum"), enum: nameInput });
+const dropEnumOp = z.strictObject({ op: z.literal("dropEnum"), enum: nameInput });
 
 export const opSchema = z.discriminatedUnion("op", [
   addTableOp,
@@ -176,7 +176,6 @@ export type ColumnSpec = z.infer<typeof columnSpecSchema>;
 export type Op = z.infer<typeof opSchema>;
 export type OpKind = Op["op"];
 export type OpOf<K extends OpKind> = Extract<Op, { op: K }>;
-export type AiDraftResponse = z.infer<typeof aiDraftResponseSchema>;
 
 export const OP_KINDS: OpKind[] = [
   "addTable",

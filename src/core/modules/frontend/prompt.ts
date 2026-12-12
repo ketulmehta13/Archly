@@ -38,7 +38,7 @@ export const FRONTEND_EXAMPLE = `Example. Request: "customers browse products an
  {"op":"addLink","from":"Products","to":"Product details"},
  {"op":"addLink","from":"Product details","to":"Checkout","label":"Buy now"}]}`;
 
-export function frontendToText(spec: Spec): string {
+function frontendToText(spec: Spec): string {
   const f = spec.frontend;
   const roleName = (id: string) => spec.requirements.roles.find((r) => r.id === id)?.name ?? "(deleted role)";
   const endpoint = (id: string) => {

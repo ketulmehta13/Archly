@@ -12,7 +12,7 @@ import { useWorkspace } from "@/stores/workspace";
 /** Stable empty selection: a fresh [] per render would loop the store subscription. */
 const NONE: number[] = [];
 
-export function ToneCounts({ draft, excluded }: { draft: ChatDraft; excluded: number[] }) {
+function ToneCounts({ draft, excluded }: { draft: ChatDraft; excluded: number[] }) {
   const counts = { add: 0, change: 0, remove: 0 };
   for (const op of selectedOps(draft, excluded)) counts[specOpTone(op)]++;
   const parts = [

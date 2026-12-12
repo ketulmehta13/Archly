@@ -15,7 +15,7 @@ import type { ModuleContext } from "../common";
  * survive renames; tags of dropped tables are removed with the table.
  */
 
-export const tagTableOp = z.strictObject({
+const tagTableOp = z.strictObject({
   op: z.literal("tagTable"),
   table: nameInput,
   /** Feature names (or ids). Replaces the table's feature tags. */
@@ -32,7 +32,7 @@ export const databaseOpSchema = z.union([opSchema, tagTableOp]);
 export const isSchemaOp = (op: { op: string }): op is Op => op.op !== "tagTable";
 
 /** Re-points an issue produced for a sub-batch at the op's index in the full batch. */
-export function reindex<T extends OpError | OpWarning>(issue: T, indexOf: (i: number) => number): T {
+function reindex<T extends OpError | OpWarning>(issue: T, indexOf: (i: number) => number): T {
   if (issue.opIndex < 0) return issue;
   const index = indexOf(issue.opIndex);
   return { ...issue, opIndex: index, path: issue.path.replace(/^ops\[\d+\]/, `ops[${index}]`) };
@@ -108,7 +108,7 @@ export function applyDatabaseSection(
 }
 
 /** Drops tags for tables that no longer exist. */
-export function pruneTags(tags: Record<string, TableTags>, schema: Spec["database"]): Record<string, TableTags> {
+function pruneTags(tags: Record<string, TableTags>, schema: Spec["database"]): Record<string, TableTags> {
   const ids = new Set(schema.tables.map((t) => t.id));
   if (Object.keys(tags).every((k) => ids.has(k))) return tags;
   return Object.fromEntries(Object.entries(tags).filter(([k]) => ids.has(k)));

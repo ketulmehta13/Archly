@@ -19,7 +19,7 @@ export type NoteCategory = (typeof NOTE_CATEGORIES)[number];
 const name = z.string().min(1).max(120);
 const text = z.string().max(2000);
 
-export const featureSchema = z.strictObject({
+const featureSchema = z.strictObject({
   id: idString,
   name,
   description: text,
@@ -27,13 +27,13 @@ export const featureSchema = z.strictObject({
   complexity: z.enum(COMPLEXITIES),
 });
 
-export const roleSchema = z.strictObject({
+const roleSchema = z.strictObject({
   id: idString,
   name,
   description: text,
 });
 
-export const storySchema = z.strictObject({
+const storySchema = z.strictObject({
   id: idString,
   roleId: idString,
   want: z.string().min(1).max(500),
@@ -41,7 +41,7 @@ export const storySchema = z.strictObject({
   featureId: idString.nullable(),
 });
 
-export const noteSchema = z.strictObject({
+const noteSchema = z.strictObject({
   id: idString,
   category: z.enum(NOTE_CATEGORIES),
   text: z.string().min(1).max(1000),
@@ -59,7 +59,6 @@ export const requirementsSchema = z.strictObject({
 export type Feature = z.infer<typeof featureSchema>;
 export type Role = z.infer<typeof roleSchema>;
 export type Story = z.infer<typeof storySchema>;
-export type Note = z.infer<typeof noteSchema>;
 export type Requirements = z.infer<typeof requirementsSchema>;
 
 export function emptyRequirements(): Requirements {

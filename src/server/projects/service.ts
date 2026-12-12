@@ -172,11 +172,11 @@ export const toMessageDTO = (m: ChatMessageRecord): ChatMessage => ({
   ...(m.module ? { module: m.module } : {}),
 });
 
-export const MAX_PROJECTS_PER_WORKSPACE = 200;
+const MAX_PROJECTS_PER_WORKSPACE = 200;
 const CONFLICT =
   "This project was changed elsewhere (another tab or device). Reload to get the latest version.";
 
-export function assertValidSchema(schema: Schema) {
+function assertValidSchema(schema: Schema) {
   const issues = validateSchema(schema);
   if (issues.length)
     throw new HttpError(

@@ -11,7 +11,7 @@ import { DraftBar } from "../review/draft-bar";
 import { ChatPanel } from "./chat-panel";
 
 /** The open module has an AI draft waiting for review. */
-export function usePendingDraft(): boolean {
+function usePendingDraft(): boolean {
   const module = useUi((s) => s.module);
   return useChat((s) => s.messages.some((m) => m.draft?.status === "pending" && inModule(module)(m)));
 }

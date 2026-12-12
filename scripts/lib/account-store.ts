@@ -8,7 +8,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { describeMongo, mongoDbName } from "../../src/server/db/mongo-target.ts";
 
-export interface StoredUser {
+interface StoredUser {
   id: string;
   email: string;
   name?: string;

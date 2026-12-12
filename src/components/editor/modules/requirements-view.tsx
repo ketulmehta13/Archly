@@ -59,7 +59,7 @@ const NOTE_LABEL: Record<NoteCategory, string> = {
 const run = (op: RequirementsOp, label: string) => runOps([op], label);
 
 /** Builds the request that asks the database agent for a schema covering the requirements. */
-export function databaseRequest(r: Requirements): string {
+function databaseRequest(r: Requirements): string {
   const text = requirementsToText({
     ...r,
     stories: r.stories.slice(0, 15),

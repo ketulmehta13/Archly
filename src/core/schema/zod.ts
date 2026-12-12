@@ -29,7 +29,7 @@ export const scalarColumnTypeSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("binary") }),
 ]);
 
-export const columnTypeSchema = z.union([
+const columnTypeSchema = z.union([
   scalarColumnTypeSchema,
   z.strictObject({ kind: z.literal("enum"), enumId: id }),
 ]);
@@ -49,7 +49,7 @@ export const dialectSchema = z.enum(DIALECTS);
 
 const comment = z.string().max(1000);
 
-export const columnSchema = z.strictObject({
+const columnSchema = z.strictObject({
   id,
   name,
   type: columnTypeSchema,
@@ -59,14 +59,14 @@ export const columnSchema = z.strictObject({
   comment: comment.optional(),
 });
 
-export const indexSchema = z.strictObject({
+const indexSchema = z.strictObject({
   id,
   name,
   columns: z.array(id).min(1),
   unique: z.boolean(),
 });
 
-export const tableSchema = z.strictObject({
+const tableSchema = z.strictObject({
   id,
   name,
   comment: comment.optional(),
@@ -75,7 +75,7 @@ export const tableSchema = z.strictObject({
   indexes: z.array(indexSchema),
 });
 
-export const enumSchema = z.strictObject({
+const enumSchema = z.strictObject({
   id,
   name,
   values: z.array(z.string().min(1).max(63)).min(1),
@@ -83,7 +83,7 @@ export const enumSchema = z.strictObject({
 
 const relationEnd = z.strictObject({ tableId: id, columnIds: z.array(id).min(1) });
 
-export const relationSchema = z.strictObject({
+const relationSchema = z.strictObject({
   id,
   name,
   from: relationEnd,

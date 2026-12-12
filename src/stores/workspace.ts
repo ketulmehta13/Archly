@@ -33,7 +33,7 @@ export type Selection =
   | { kind: "enum"; id: Id }
   | null;
 
-export interface HistoryEntry {
+interface HistoryEntry {
   schema: Schema;
   extras: SpecExtras;
   label: string;

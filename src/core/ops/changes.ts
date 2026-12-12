@@ -9,7 +9,7 @@ import { deepEqual } from "../util";
  */
 
 export type ChangeKind = "added" | "removed" | "modified";
-export type ChangeMap = Record<Id, ChangeKind>;
+type ChangeMap = Record<Id, ChangeKind>;
 
 export interface SchemaChanges {
   tables: ChangeMap;

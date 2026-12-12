@@ -20,7 +20,7 @@ interface CommentsState {
 }
 
 /** Comments on the open project (owner view). Loaded on demand, refreshed by hand or every minute. */
-export const useComments = create<CommentsState>()((set, get) => ({
+const useComments = create<CommentsState>()((set, get) => ({
   projectId: null,
   items: [],
   loading: false,

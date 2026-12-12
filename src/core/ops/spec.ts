@@ -111,12 +111,12 @@ const MODULE_DEFS: Partial<Record<ModuleId, ModuleDef>> = {
   },
 };
 
-export const APPLY_ORDER: readonly ModuleId[] = MODULE_IDS;
+const APPLY_ORDER: readonly ModuleId[] = MODULE_IDS;
 
 /** Every op the spec understands. */
 export type SpecOp = RequirementsOp | DatabaseOp | BackendOp | FrontendOp | DesignOp;
 
-export const specOpSchema = z.union(
+const specOpSchema = z.union(
   Object.values(MODULE_DEFS).map((d) => d.schema) as unknown as [z.ZodType<SpecOp>, ...z.ZodType<SpecOp>[]],
 ) as unknown as z.ZodType<SpecOp>;
 export const specOpsSchema = z.array(specOpSchema).max(MAX_OPS_PER_BATCH);

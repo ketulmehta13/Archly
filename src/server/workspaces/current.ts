@@ -9,7 +9,7 @@ import { resolveWorkspace } from "./service";
  * id simply falls back to the user's personal workspace.
  */
 
-export const WORKSPACE_COOKIE = "archly_ws";
+const WORKSPACE_COOKIE = "archly_ws";
 const MAX_AGE = 365 * 24 * 60 * 60;
 
 export function workspaceCookie(id: string, env: Record<string, string | undefined> = process.env): string {

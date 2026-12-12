@@ -54,7 +54,7 @@ export interface SafetyOptions {
   largeTableRows?: number;
 }
 
-export const DEFAULT_LARGE_TABLE_ROWS = 1_000_000;
+const DEFAULT_LARGE_TABLE_ROWS = 1_000_000;
 
 /** Findings that depend on existing rows: on an empty table they are informational. */
 const DATA_DEPENDENT = new Set<FindingCode>([

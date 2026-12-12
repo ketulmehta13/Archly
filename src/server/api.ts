@@ -22,7 +22,7 @@ function safeHost(url: string | undefined | null) {
   }
 }
 
-export function assertSameOrigin(req: Request) {
+function assertSameOrigin(req: Request) {
   const origin = req.headers.get("origin");
   if (!origin) return; // non-browser clients; cookies are SameSite=Lax anyway
   const host = safeHost(origin);

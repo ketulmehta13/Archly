@@ -7,7 +7,6 @@ export { generateSql } from "./sql";
 export { generatePrisma } from "./prisma";
 export { generateMongoose } from "./mongoose";
 export { generateMigration } from "./migration";
-export type { Migration } from "./migration";
 
 export const EXPORT_FORMATS = ["sql", "prisma", "mongoose", "json"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
