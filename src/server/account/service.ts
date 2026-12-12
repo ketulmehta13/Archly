@@ -1,6 +1,8 @@
+import { renderEmail } from "@/core/emails";
 import { limitLabel } from "@/core/plans";
 import type { PlanDef, PlanId } from "@/core/plans";
 import { audit } from "@/server/admin/audit";
+import { getSettings } from "@/server/admin/settings";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { consumeToken, issueToken } from "@/server/auth/tokens";
 import { aiUsage, monthKey, userPlan } from "@/server/billing/service";
@@ -80,14 +82,9 @@ export async function sendVerification(
   if (isVerified(user)) return { alreadyVerified: true, sent: false };
   const token = await issueToken(db, user.id, "verify");
   const url = `${appBaseUrl(req, env)}/verify-email?token=${encodeURIComponent(token)}`;
-  const { sent } = await sendEmail(
-    {
-      to: user.email,
-      subject: "Confirm your email for Archly",
-      text: `Hi ${user.name},\n\nConfirm your email address to finish setting up your Archly account:\n\n${url}\n\nThe link works once and expires in 7 days. If you didn't sign up, you can ignore this email.`,
-    },
-    env,
-  );
+  const { emails } = await getSettings(db);
+  const { subject, body } = renderEmail("verification", emails, { name: user.name, link: url });
+  const { sent } = await sendEmail({ to: user.email, subject, text: body }, env);
   const devUrl = !emailEnabled(env) && env.NODE_ENV !== "production" ? url : undefined;
   return { alreadyVerified: false, sent, ...(devUrl ? { devUrl } : {}) };
 }

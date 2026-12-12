@@ -1,3 +1,4 @@
+import type { EmailKind, EmailTemplate } from "@/core/emails";
 import type { ModuleId } from "@/core/modules/common";
 import type { PlanDef, PlanId } from "@/core/plans";
 import type { AccountDTO } from "@/server/account/service";
@@ -197,8 +198,10 @@ export const api = {
   // admin
   adminSettings: () => request<{ settings: SiteSettings }>("GET", "/api/admin/settings"),
   adminUpdateSettings: (
-    patch: Partial<Pick<SiteSettings, "prompts" | "hiddenTemplates" | "hiddenPresets" | "banner" | "landing">> & {
+    patch: Partial<Pick<SiteSettings, "prompts" | "hiddenTemplates" | "hiddenPresets" | "banner" | "landing" | "faq">> & {
       flags?: Partial<SiteSettings["flags"]>;
+      ai?: { dailyPerPlan?: Partial<SiteSettings["ai"]["dailyPerPlan"]>; globalDailyCap?: number | null };
+      emails?: Partial<Record<EmailKind, EmailTemplate | null>>;
     },
   ) => request<{ settings: SiteSettings }>("PATCH", "/api/admin/settings", patch),
   adminAi: () => request<{ logs: AiLogRow[]; stats: AiStats }>("GET", "/api/admin/ai"),

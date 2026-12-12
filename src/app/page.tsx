@@ -21,12 +21,13 @@ import { EditorShot, ModuleFlow } from "@/components/landing/product-visuals";
 import { TemplateIcon } from "@/components/templates/template-icon";
 import { ThemeToggle } from "@/components/theme";
 import { buttonVariants } from "@/components/ui/button";
-import { DEFAULT_PLANS, priceLabel } from "@/core/plans";
+import { priceLabel } from "@/core/plans";
 import { TEMPLATES } from "@/core/templates";
 import { cn } from "@/lib/utils";
 import { pageSettings } from "@/server/admin/settings";
+import { pagePlans } from "@/server/billing/service";
 
-/** Admin edits to the headline, banner and template list show up within a minute. */
+/** Admin edits to the headline, banner, FAQ, plans and template list show up within a minute. */
 export const revalidate = 60;
 
 export const metadata: Metadata = {
@@ -86,40 +87,14 @@ const MODULES = [
   },
 ];
 
-const FAQ = [
-  {
-    q: "What does Archly produce?",
-    a: "A blueprint you can build from: requirements, a database schema with migrations, an API with permissions, pages and routes, and a design theme. The Export step turns it into a Next.js starter project, a spec document (Markdown or PDF), OpenAPI, SQL, Prisma and a list of GitHub issues.",
-  },
-  {
-    q: "Does the AI change my project on its own?",
-    a: "No. Every AI answer is a draft of small typed edits. They are validated, shown as highlights in the module, and only applied when you accept them. Undo and version history cover everything.",
-  },
-  {
-    q: "Does the starter project really build?",
-    a: "Yes. It is a Next.js App Router project with your pages, API route handlers, theme, Prisma schema and SQL. Run npm install and npm run build, then replace the in-memory store with your database.",
-  },
-  {
-    q: "Which databases and stacks are supported?",
-    a: "PostgreSQL and MySQL schemas, with SQL, Prisma and Mongoose output. The backend and frontend modules describe the app independently of the stack; the starter uses Next.js.",
-  },
-  {
-    q: "Can I work with my team?",
-    a: "Workspaces have owner, editor and viewer roles, and any project can be shared with a view or comment link.",
-  },
-  {
-    q: "How does billing work?",
-    a: "The Free plan needs no card. Paid plans are billed monthly in rupees; upgrade requests are handled from your account settings.",
-  },
-];
-
 export default async function Home() {
   const site = await pageSettings();
   const hidden = new Set(site.hiddenTemplates);
   const templates = TEMPLATES.filter((t) => !hidden.has(t.id));
   const { headline, subheadline } = site.landing;
   const nav = buttonVariants({ variant: "ghost", size: "sm", className: "h-8 text-muted-foreground hover:text-foreground" });
-  const plans = DEFAULT_PLANS.filter((p) => p.active);
+  const plans = await pagePlans();
+  const faq = site.faq;
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteBanner />
@@ -138,9 +113,11 @@ export default async function Home() {
             <a href="#pricing" className={nav}>
               Pricing
             </a>
-            <a href="#faq" className={nav}>
-              FAQ
-            </a>
+            {faq.length > 0 && (
+              <a href="#faq" className={nav}>
+                FAQ
+              </a>
+            )}
             <Link href="/templates" className={nav}>
               Templates
             </Link>
@@ -307,27 +284,29 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="faq" className="scroll-mt-16 border-t border-border/60 py-20">
-          <div className="mx-auto max-w-3xl px-6">
-            <SectionHead eyebrow="FAQ" title="Questions, answered" />
-            <div className="surface mt-10 divide-y">
-              {FAQ.map((f) => (
-                <details key={f.q} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-medium">
-                    {f.q}
-                    <span
-                      className="text-lg leading-none text-muted-foreground transition-transform duration-150 group-open:rotate-45"
-                      aria-hidden
-                    >
-                      +
-                    </span>
-                  </summary>
-                  <p className="mt-2 text-sm text-muted-foreground">{f.a}</p>
-                </details>
-              ))}
+        {faq.length > 0 && (
+          <section id="faq" className="scroll-mt-16 border-t border-border/60 py-20">
+            <div className="mx-auto max-w-3xl px-6">
+              <SectionHead eyebrow="FAQ" title="Questions, answered" />
+              <div className="surface mt-10 divide-y">
+                {faq.map((f, i) => (
+                  <details key={i} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-medium">
+                      {f.q}
+                      <span
+                        className="text-lg leading-none text-muted-foreground transition-transform duration-150 group-open:rotate-45"
+                        aria-hidden
+                      >
+                        +
+                      </span>
+                    </summary>
+                    <p className="mt-2 text-sm whitespace-pre-line text-muted-foreground">{f.a}</p>
+                  </details>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section className="px-6 pb-20">
           <div className="surface mx-auto flex max-w-5xl flex-col items-center justify-between gap-5 px-8 py-8 sm:flex-row">

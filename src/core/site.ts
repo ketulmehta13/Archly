@@ -45,14 +45,63 @@ interface SiteBanner {
   active: boolean;
 }
 
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+/** The landing page FAQ until an admin edits it. */
+export const DEFAULT_FAQ: FaqItem[] = [
+  {
+    q: "What does Archly produce?",
+    a: "A blueprint you can build from: requirements, a database schema with migrations, an API with permissions, pages and routes, and a design theme. The Export step turns it into a Next.js starter project, a spec document (Markdown or PDF), OpenAPI, SQL, Prisma and a list of GitHub issues.",
+  },
+  {
+    q: "Does the AI change my project on its own?",
+    a: "No. Every AI answer is a draft of small typed edits. They are validated, shown as highlights in the module, and only applied when you accept them. Undo and version history cover everything.",
+  },
+  {
+    q: "Does the starter project really build?",
+    a: "Yes. It is a Next.js App Router project with your pages, API route handlers, theme, Prisma schema and SQL. Run npm install and npm run build, then replace the in-memory store with your database.",
+  },
+  {
+    q: "Which databases and stacks are supported?",
+    a: "PostgreSQL and MySQL schemas, with SQL, Prisma and Mongoose output. The backend and frontend modules describe the app independently of the stack; the starter uses Next.js.",
+  },
+  {
+    q: "Can I work with my team?",
+    a: "Workspaces have owner, editor and viewer roles, and any project can be shared with a view or comment link.",
+  },
+  {
+    q: "How does billing work?",
+    a: "The Free plan needs no card. Paid plans are billed monthly in rupees; upgrade requests are handled from your account settings.",
+  },
+];
+
+export const MAX_FAQ_ITEMS = 20;
+
+/** AI limits set in the admin: requests per user per UTC day by plan, and all users together. `null` = no limit. */
+export interface AiLimits {
+  dailyPerPlan: Record<"free" | "pro" | "team", number | null>;
+  globalDailyCap: number | null;
+}
+
+export const DEFAULT_AI_LIMITS: AiLimits = { dailyPerPlan: { free: null, pro: null, team: null }, globalDailyCap: null };
+
 export interface SiteSettings {
   flags: Record<FlagId, boolean>;
-  /** Extra instructions for each module's AI agent (empty = none). */
+  /** Extra instructions for each module's AI agent (empty = none): the active prompt version's text. */
   prompts: Record<string, string>;
+  /** The id of the active prompt version per module (missing = none saved as a version yet). */
+  activePrompts: Record<string, string>;
   hiddenTemplates: string[];
   hiddenPresets: string[];
   banner: SiteBanner;
   landing: { headline: string; subheadline: string };
+  faq: FaqItem[];
+  ai: AiLimits;
+  /** Email template overrides by kind; missing kinds use the built-in text (src/core/emails.ts). */
+  emails: Record<string, { subject: string; body: string }>;
   updatedBy: string | null;
   updatedAt: number;
 }
@@ -63,6 +112,7 @@ export interface PublicSite {
   hiddenTemplates: string[];
   hiddenPresets: string[];
   landing: { headline: string; subheadline: string };
+  faq: FaqItem[];
   flags: Record<FlagId, boolean>;
 }
 
@@ -71,10 +121,14 @@ export const MAX_PROMPT_CHARS = 4000;
 export const DEFAULT_SETTINGS: SiteSettings = {
   flags: Object.fromEntries(FLAG_IDS.map((f) => [f, FLAGS[f].default])) as Record<FlagId, boolean>,
   prompts: {},
+  activePrompts: {},
   hiddenTemplates: [],
   hiddenPresets: [],
   banner: { text: "", href: "", tone: "info", active: false },
   landing: { headline: "", subheadline: "" },
+  faq: DEFAULT_FAQ,
+  ai: DEFAULT_AI_LIMITS,
+  emails: {},
   updatedBy: null,
   updatedAt: 0,
 };
@@ -84,6 +138,7 @@ export const toPublicSite = (s: SiteSettings): PublicSite => ({
   hiddenTemplates: s.hiddenTemplates,
   hiddenPresets: s.hiddenPresets,
   landing: s.landing,
+  faq: s.faq,
   flags: s.flags,
 });
 

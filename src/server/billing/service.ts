@@ -49,6 +49,22 @@ export async function listPlans(db: Db): Promise<PlanDef[]> {
   return stored.map(toPlanDef).sort((a, b) => order(a.id) - order(b.id));
 }
 
+/**
+ * The plans shown on public pages (pricing): the active ones from the plans
+ * table, or the built-in defaults if the database can't be reached (build time).
+ */
+export async function pagePlans(): Promise<PlanDef[]> {
+  try {
+    const { getDb } = await import("@/server/db");
+    // Read-only: a page render never seeds the table (listPlans does that on first admin/billing use).
+    const stored = (await (await getDb()).plans.find({})).map(toPlanDef);
+    const plans = DEFAULT_PLANS.map((def) => stored.find((p) => p.id === def.id) ?? def);
+    return plans.filter((p) => p.active);
+  } catch {
+    return DEFAULT_PLANS.filter((p) => p.active);
+  }
+}
+
 export async function workspacePlan(db: Db, workspace: Pick<WorkspaceRecord, "plan">): Promise<PlanDef> {
   return findPlan(await listPlans(db), workspace.plan);
 }
