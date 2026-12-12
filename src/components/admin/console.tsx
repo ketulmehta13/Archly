@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   Bot,
+  Building2,
   CreditCard,
   Gauge,
   Layers,
@@ -21,12 +22,14 @@ import { useIsDark } from "@/components/theme";
 import { cn } from "@/lib/utils";
 import { AuditSection, OverviewSection, PlansSection, UpgradesSection, UsersSection } from "./admin";
 import { AiSection, ContentSection, ModerationSection, SupportSection, SystemSection } from "./admin-ops";
+import { WorkspacesSection } from "./admin-workspaces";
 
 /** The admin console shell: a grouped sidebar and the selected section. */
 
 export const ADMIN_SECTIONS = [
   "overview",
   "users",
+  "workspaces",
   "upgrades",
   "support",
   "plans",
@@ -44,6 +47,7 @@ const NAV: { group: string; items: { id: AdminSection; label: string; icon: Reac
     items: [
       { id: "overview", label: "Overview", icon: <Gauge /> },
       { id: "users", label: "Users", icon: <Users /> },
+      { id: "workspaces", label: "Workspaces", icon: <Building2 /> },
       { id: "upgrades", label: "Upgrade requests", icon: <CreditCard /> },
       { id: "support", label: "Support", icon: <LifeBuoy /> },
     ],
@@ -107,6 +111,7 @@ export function AdminConsole({ section, me }: { section: AdminSection; me: { id:
       <div className="min-w-0">
         {section === "overview" && <OverviewSection go={go} />}
         {section === "users" && <UsersSection me={me.id} />}
+        {section === "workspaces" && <WorkspacesSection />}
         {section === "upgrades" && <UpgradesSection />}
         {section === "support" && <SupportSection />}
         {section === "plans" && <PlansSection />}

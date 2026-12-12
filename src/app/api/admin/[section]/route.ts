@@ -10,7 +10,15 @@ import { listTickets, replyAsAdmin, setTicketStatus } from "@/server/support/tic
 import { MODULE_IDS } from "@/core/modules/common";
 import { FLAG_IDS, MAX_FAQ_ITEMS, MAX_PROMPT_CHARS } from "@/core/site";
 import { EMAIL_KINDS } from "@/core/emails";
-import { adminSetPlan, decidePlanRequest, listPlans, updatePlan } from "@/server/billing/service";
+import {
+  adminSetPlan,
+  adminSetWorkspaceLimits,
+  adminSetWorkspaceStatus,
+  decidePlanRequest,
+  listPlans,
+  updatePlan,
+} from "@/server/billing/service";
+import { listWorkspaces, workspaceDetail } from "@/server/admin/workspaces";
 import { HttpError, json, readJson } from "@/server/http";
 
 /**
@@ -23,7 +31,8 @@ import { HttpError, json, readJson } from "@/server/http";
  *   POST  /api/admin/support { id, body }: reply
  *   POST  /api/admin/shares { id }: withdraw a public link
  *   PATCH /api/admin/plans  { id, name?, tagline?, priceMonthly?, limits?, features?, active?, highlighted? }
- *   PATCH /api/admin/workspaces { id, plan }
+ *   GET   /api/admin/workspaces[?id=]: the list, or one workspace with members, projects and limits
+ *   PATCH /api/admin/workspaces { id, plan?, status?, reason?, limits? (null resets) }
  *   POST  /api/admin/upgrades { id, approve, note? }
  */
 
@@ -40,6 +49,10 @@ export const GET = route<Params>(async (req, { section }) => {
       return json({ users: await listUsers(db) });
     case "plans":
       return json({ plans: await listPlans(db) });
+    case "workspaces": {
+      const id = params.get("id")?.slice(0, 64);
+      return json(id ? { detail: await workspaceDetail(db, id) } : { workspaces: await listWorkspaces(db) });
+    }
     case "upgrades": {
       const status = z.enum(UPGRADE_STATUSES).optional().catch(undefined).parse(params.get("status") ?? undefined);
       return json({ upgrades: await listUpgrades(db, status) });
@@ -127,7 +140,23 @@ const planPatch = z.strictObject({
   highlighted: z.boolean().optional(),
 });
 
-const workspacePatch = z.strictObject({ id: z.string().min(1).max(64), plan: z.enum(PLAN_IDS) });
+const workspacePatch = z.strictObject({
+  id: z.string().min(1).max(64),
+  plan: z.enum(PLAN_IDS).optional(),
+  status: z.enum(["active", "suspended"]).optional(),
+  reason: z.string().trim().max(300).optional(),
+  /** null resets to the plan's limits. */
+  limits: z
+    .strictObject({
+      projects: limit.optional(),
+      aiRequestsPerMonth: limit.optional(),
+      members: limit.optional(),
+      starterExport: z.boolean().optional(),
+      githubIssues: z.boolean().optional(),
+    })
+    .nullable()
+    .optional(),
+});
 
 export const PATCH = route<Params>(async (req, { section }) => {
   const { admin, db } = await requireAdmin(req);
@@ -142,9 +171,11 @@ export const PATCH = route<Params>(async (req, { section }) => {
       return json({ plan: await updatePlan(db, admin, id, patch) });
     }
     case "workspaces": {
-      const { id, plan } = await readJson(req, workspacePatch, 1_000);
-      await adminSetPlan(db, admin, id, plan);
-      return json({ ok: true });
+      const { id, plan, status, reason, limits } = await readJson(req, workspacePatch, 2_000);
+      if (plan) await adminSetPlan(db, admin, id, plan);
+      if (status) await adminSetWorkspaceStatus(db, admin, id, status, reason);
+      if (limits !== undefined) await adminSetWorkspaceLimits(db, admin, id, limits);
+      return json({ ok: true, detail: await workspaceDetail(db, id) });
     }
     case "settings": {
       const patch = await readJson(req, settingsPatch, 40_000);

@@ -8,6 +8,7 @@ import type { Checkout } from "@/server/billing/payments";
 import type { UpgradeDTO } from "@/server/billing/service";
 import type { AuditRecord, TicketRecord, TicketStatus } from "@/server/db/types";
 import type { AdminShareRow } from "@/server/admin/service";
+import type { AdminWorkspaceDetail, AdminWorkspaceRow } from "@/server/admin/workspaces";
 import type { AiLogRow, AiStats, SystemInfo } from "@/server/admin/settings";
 import type { PublicSite, SiteSettings, TicketCategory } from "@/core/site";
 import type { InviteDTO, InviteInfo, MemberDTO } from "@/server/workspaces/members";
@@ -23,6 +24,7 @@ import type { Version, VersionSource } from "./versions";
 /** Browser-side client for the project API (shapes mirror src/server/projects/service.ts). */
 
 export type { AccountDTO, AdminOverview, AdminUpgradeRow, AdminUserRow, AuditRecord, InviteDTO, InviteInfo, MemberDTO, UpgradeDTO };
+export type { AdminWorkspaceDetail, AdminWorkspaceRow };
 export type { AdminShareRow, AiLogRow, AiStats, PublicSite, SessionDTO, SiteSettings, SystemInfo, TicketRecord, TicketStatus };
 
 export interface BillingDTO {
@@ -231,6 +233,15 @@ export const api = {
     request<{ plan: PlanDef }>("PATCH", "/api/admin/plans", { id, ...patch }),
   adminSetWorkspacePlan: (id: string, plan: PlanId) =>
     request<{ ok: true }>("PATCH", "/api/admin/workspaces", { id, plan }),
+  adminWorkspaces: () => request<{ workspaces: AdminWorkspaceRow[] }>("GET", "/api/admin/workspaces"),
+  adminWorkspace: (id: string) => request<{ detail: AdminWorkspaceDetail }>("GET", `/api/admin/workspaces?id=${encodeURIComponent(id)}`),
+  adminUpdateWorkspace: (patch: {
+    id: string;
+    plan?: PlanId;
+    status?: "active" | "suspended";
+    reason?: string;
+    limits?: Partial<PlanDef["limits"]> | null;
+  }) => request<{ ok: true; detail: AdminWorkspaceDetail }>("PATCH", "/api/admin/workspaces", patch),
   adminUpgrades: (status?: UpgradeDTO["status"]) =>
     request<{ upgrades: AdminUpgradeRow[] }>("GET", `/api/admin/upgrades${status ? `?status=${status}` : ""}`),
   adminDecide: (id: string, approve: boolean, note?: string) =>
