@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { MODULE_IDS } from "@/core/modules/common";
 import { DEFAULT_SETTINGS, FLAG_IDS, MAX_PROMPT_CHARS } from "@/core/site";
-import type { FlagId, SiteSettings } from "@/core/site";
+import type { AiLimits, FlagId, SiteSettings } from "@/core/site";
+import { EMAIL_KINDS } from "@/core/emails";
+import type { EmailKind, EmailTemplate } from "@/core/emails";
 import { resolveProviderConfig } from "@/server/ai/config";
 import { dailyCap } from "@/server/ai/budget";
 import type { AiProvider, CompletionRequest } from "@/server/ai/types";
@@ -27,10 +29,17 @@ function merge(record: SettingsRecord | null): SiteSettings {
   return {
     flags,
     prompts: { ...(record.prompts ?? {}) },
+    activePrompts: { ...(record.activePrompts ?? {}) },
     hiddenTemplates: record.hiddenTemplates ?? [],
     hiddenPresets: record.hiddenPresets ?? [],
     banner: { ...DEFAULT_SETTINGS.banner, ...(record.banner ?? {}) },
     landing: { ...DEFAULT_SETTINGS.landing, ...(record.landing ?? {}) },
+    faq: record.faq ?? DEFAULT_SETTINGS.faq,
+    ai: {
+      dailyPerPlan: { ...DEFAULT_SETTINGS.ai.dailyPerPlan, ...(record.ai?.dailyPerPlan ?? {}) },
+      globalDailyCap: record.ai?.globalDailyCap ?? null,
+    },
+    emails: { ...(record.emails ?? {}) },
     updatedBy: record.updatedBy ?? null,
     updatedAt: record.updatedAt ?? 0,
   };
@@ -50,8 +59,11 @@ export async function getSettings(db: Db, now = Date.now()): Promise<SiteSetting
   }
 }
 
-export type SettingsPatch = Partial<Omit<SiteSettings, "updatedBy" | "updatedAt" | "flags">> & {
+export type SettingsPatch = Partial<Omit<SiteSettings, "updatedBy" | "updatedAt" | "flags" | "ai" | "emails">> & {
   flags?: Partial<Record<FlagId, boolean>>;
+  ai?: { dailyPerPlan?: Partial<AiLimits["dailyPerPlan"]>; globalDailyCap?: number | null };
+  /** null resets that email to the built-in text. */
+  emails?: Partial<Record<EmailKind, EmailTemplate | null>>;
 };
 
 export async function updateSettings(db: Db, admin: UserRecord, patch: SettingsPatch): Promise<SiteSettings> {
@@ -65,15 +77,36 @@ export async function updateSettings(db: Db, admin: UserRecord, patch: SettingsP
   const banner = patch.banner ?? current.banner;
   if (banner.href && !/^(\/(?!\/)|https:\/\/)/.test(banner.href))
     throw new HttpError(400, "The banner link must start with / or https://.");
+  const faq = (patch.faq ?? current.faq).map((f) => ({ q: f.q.trim(), a: f.a.trim() }));
+  if (faq.some((f) => !f.q || !f.a)) throw new HttpError(400, "Every FAQ entry needs a question and an answer.");
+  const emails = { ...current.emails };
+  for (const [kind, t] of Object.entries(patch.emails ?? {})) {
+    if (!(EMAIL_KINDS as readonly string[]).includes(kind)) throw new HttpError(400, `Unknown email "${kind}".`);
+    if (t === null || t === undefined) {
+      delete emails[kind];
+      continue;
+    }
+    if (!t.subject.trim() || !t.body.trim()) throw new HttpError(400, "An email needs a subject and a body.");
+    emails[kind] = { subject: t.subject.trim(), body: t.body.trim() };
+  }
   const now = Date.now();
   const next: SettingsRecord = {
     id: SETTINGS_ID,
     flags: { ...current.flags, ...(patch.flags ?? {}) },
     prompts,
+    activePrompts: patch.activePrompts ? { ...current.activePrompts, ...patch.activePrompts } : current.activePrompts,
     hiddenTemplates: patch.hiddenTemplates ?? current.hiddenTemplates,
     hiddenPresets: patch.hiddenPresets ?? current.hiddenPresets,
     banner,
     landing: patch.landing ?? current.landing,
+    faq,
+    ai: patch.ai
+      ? {
+          dailyPerPlan: { ...current.ai.dailyPerPlan, ...(patch.ai.dailyPerPlan ?? {}) },
+          globalDailyCap: patch.ai.globalDailyCap === undefined ? current.ai.globalDailyCap : patch.ai.globalDailyCap,
+        }
+      : current.ai,
+    emails,
     updatedBy: admin.id,
     updatedAt: now,
     createdAt: now,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ExternalLink, Loader2, RefreshCw, Send } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ExternalLink, Loader2, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -9,8 +9,8 @@ import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/fields
 import { Drawer } from "@/components/ui/overlays";
 import { DESIGN_PRESETS } from "@/core/modules/design/presets";
 import { MODULE_IDS, MODULE_LABEL } from "@/core/modules/common";
-import { FLAG_IDS, FLAGS, MAX_PROMPT_CHARS, TICKET_CATEGORY_LABEL } from "@/core/site";
-import type { SiteSettings, TicketCategory } from "@/core/site";
+import { DEFAULT_FAQ, FLAG_IDS, FLAGS, MAX_FAQ_ITEMS, MAX_PROMPT_CHARS, TICKET_CATEGORY_LABEL } from "@/core/site";
+import type { FaqItem, SiteSettings, TicketCategory } from "@/core/site";
 import { TEMPLATES } from "@/core/templates";
 import { api } from "@/lib/project-api";
 import type { AdminShareRow, AiLogRow, TicketRecord, TicketStatus } from "@/lib/project-api";
@@ -578,6 +578,101 @@ function BannerCard({ settings, busy, onSave }: { settings: SiteSettings; busy: 
   );
 }
 
+function FaqCard({ faq, busy, onSave }: { faq: FaqItem[]; busy: boolean; onSave: (faq: FaqItem[]) => void }) {
+  const [draft, setDraft] = useState(faq);
+  const [seen, setSeen] = useState(faq);
+  if (seen !== faq) {
+    setSeen(faq);
+    setDraft(faq);
+  }
+  const dirty = JSON.stringify(draft) !== JSON.stringify(faq);
+  const invalid = draft.some((f) => !f.q.trim() || !f.a.trim());
+  const set = (i: number, patch: Partial<FaqItem>) => setDraft((d) => d.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  const move = (i: number, by: -1 | 1) =>
+    setDraft((d) => {
+      const next = [...d];
+      const [item] = next.splice(i, 1);
+      next.splice(i + by, 0, item!);
+      return next;
+    });
+  return (
+    <Card
+      title="Landing FAQ"
+      description="The questions and answers at the bottom of the landing page, in this order. Remove them all to hide the section."
+      footer={
+        <>
+          {invalid && <span className="mr-auto text-xs text-destructive">Every entry needs a question and an answer.</span>}
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDraft(DEFAULT_FAQ)}>
+            Use built-in FAQ
+          </Button>
+          {dirty && (
+            <Button variant="ghost" size="sm" onClick={() => setDraft(faq)}>
+              Discard
+            </Button>
+          )}
+          <Button size="sm" disabled={!dirty || invalid || busy} onClick={() => onSave(draft.map((f) => ({ q: f.q.trim(), a: f.a.trim() })))}>
+            {busy && <Loader2 className="animate-spin" />} Save FAQ
+          </Button>
+        </>
+      }
+    >
+      <ol className="grid gap-3">
+        {draft.map((f, i) => (
+          <li key={i} className="rounded-lg border p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground tabular-nums">Question {i + 1}</span>
+              <span className="flex gap-1">
+                <Button variant="ghost" size="icon-sm" aria-label={`Move question ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                  <ArrowUp />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Move question ${i + 1} down`}
+                  disabled={i === draft.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  <ArrowDown />
+                </Button>
+                <Button variant="ghost" size="icon-sm" aria-label={`Remove question ${i + 1}`} onClick={() => setDraft((d) => d.filter((_, j) => j !== i))}>
+                  <Trash2 />
+                </Button>
+              </span>
+            </div>
+            <Label htmlFor={`faq-q-${i}`} className="sr-only">
+              Question {i + 1}
+            </Label>
+            <Input
+              id={`faq-q-${i}`}
+              className="mt-2 h-9 font-medium"
+              maxLength={200}
+              placeholder="Question"
+              value={f.q}
+              onChange={(e) => set(i, { q: e.target.value })}
+            />
+            <Label htmlFor={`faq-a-${i}`} className="sr-only">
+              Answer {i + 1}
+            </Label>
+            <Textarea
+              id={`faq-a-${i}`}
+              rows={3}
+              className="mt-2"
+              maxLength={1500}
+              placeholder="Answer"
+              value={f.a}
+              onChange={(e) => set(i, { a: e.target.value })}
+            />
+          </li>
+        ))}
+      </ol>
+      {draft.length === 0 && <p className="text-[13px] text-muted-foreground">No questions: the FAQ section is hidden on the landing page.</p>}
+      <Button variant="outline" size="sm" className="mt-3" disabled={draft.length >= MAX_FAQ_ITEMS} onClick={() => setDraft((d) => [...d, { q: "", a: "" }])}>
+        <Plus /> Add question
+      </Button>
+    </Card>
+  );
+}
+
 export function ContentSection() {
   const settings = useSettingsDraft();
   const templates = useMemo(() => TEMPLATES.map((t) => ({ id: t.id, name: t.name, detail: t.summary })), []);
@@ -585,7 +680,10 @@ export function ContentSection() {
   const s = settings.data;
   return (
     <>
-      <PageHeader title="Content and switches" description="Feature switches, the announcement banner, landing copy, and which templates and design presets are offered." />
+      <PageHeader
+        title="Content and switches"
+        description="Feature switches, the announcement banner, landing copy and FAQ, and which templates and design presets are offered. Landing page pricing comes from Plans."
+      />
       {settings.error ? (
         <ErrorBox error={settings.error} onRetry={settings.reload} />
       ) : !s ? (
@@ -621,6 +719,7 @@ export function ContentSection() {
             </ul>
           </Card>
           <BannerCard settings={s} busy={settings.busy === "content"} onSave={(c) => void settings.save("content", c, "Content saved")} />
+          <FaqCard faq={s.faq} busy={settings.busy === "faq"} onSave={(faq) => void settings.save("faq", { faq }, "FAQ saved")} />
           <VisibilityList
             title="Templates"
             description="Unticked templates disappear from the landing page, the gallery and New project."

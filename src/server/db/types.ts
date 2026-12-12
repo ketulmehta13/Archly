@@ -36,6 +36,73 @@ export interface UserRecord {
   onboardingPending?: boolean;
   onboarding?: { role?: string; goal?: string; teamSize?: string; plan?: PlanId };
   lastLoginAt?: number;
+  /** Sessions signed before this time (and without a stored session) are signed out: "log out other devices". */
+  sessionsRevokedBefore?: number;
+}
+
+/** A signed-in browser. The session cookie carries its id; revoking it signs that browser out. */
+export interface SessionRecord {
+  id: string;
+  userId: string;
+  userAgent: string;
+  /** Shortened client address (last part masked), for "where is this". */
+  ip: string;
+  lastSeenAt: number;
+  revokedAt: number | null;
+  createdAt: number;
+}
+
+/** Thumbs up / down on an AI draft, with an optional note, for the admin feedback queue. */
+export interface FeedbackRecord {
+  id: string;
+  userId: string;
+  userEmail: string;
+  projectId: string;
+  messageId: string;
+  module: string;
+  rating: "up" | "down";
+  note: string;
+  /** The user's request and the AI's reply, copied so the queue reads on its own. */
+  request: string;
+  reply: string;
+  status: "open" | "resolved";
+  resolvedBy?: string | null;
+  resolvedAt?: number | null;
+  createdAt: number;
+}
+
+export type SubmissionStatus = "pending" | "approved" | "rejected";
+
+/** A project a user offers as a public template; admins approve or reject it. */
+export interface TemplateSubmissionRecord {
+  id: string;
+  userId: string;
+  userEmail: string;
+  projectId: string;
+  name: string;
+  description: string;
+  dialect: Dialect;
+  /** Snapshot taken at submission: later edits to the project don't change the template. */
+  schema: Schema;
+  spec: SpecExtras;
+  status: SubmissionStatus;
+  decidedBy?: string | null;
+  decidedAt?: number | null;
+  decisionNote?: string;
+  createdAt: number;
+}
+
+/** One saved version of a module agent's extra instructions (prompt manager). */
+export interface PromptVersionRecord {
+  id: string;
+  module: string;
+  /** 1, 2, 3… per module. */
+  n: number;
+  text: string;
+  note: string;
+  authorId: string;
+  authorEmail: string;
+  createdAt: number;
 }
 
 export interface ProjectRecord {
@@ -131,6 +198,10 @@ export interface WorkspaceRecord {
   /** Subscription plan. Missing = free. */
   plan?: PlanId;
   planSince?: number;
+  /** Missing = active. A suspended workspace's projects can't be opened or changed. */
+  status?: "active" | "suspended";
+  /** Admin overrides of the plan's limits for this workspace only (missing key = the plan's value). */
+  limits?: Partial<PlanLimits>;
   createdAt: number;
   updatedAt: number;
 }
@@ -260,6 +331,14 @@ export interface SettingsRecord {
   hiddenPresets: string[];
   banner: { text: string; href: string; tone: "info" | "warning"; active: boolean };
   landing: { headline: string; subheadline: string };
+  /** Landing page FAQ (missing = the built-in one). */
+  faq?: { q: string; a: string }[];
+  /** AI limits: per-plan daily requests and a global daily cap (null = no limit). */
+  ai?: { dailyPerPlan: Partial<Record<PlanId, number | null>>; globalDailyCap: number | null };
+  /** Email template overrides by kind (missing = the built-in text). */
+  emails?: Record<string, { subject: string; body: string }>;
+  /** The prompt version currently active per module. */
+  activePrompts?: Record<string, string>;
   updatedBy: string | null;
   updatedAt: number;
   createdAt: number;
@@ -325,6 +404,10 @@ export interface Db {
   settings: Collection<SettingsRecord>;
   ailogs: Collection<AiLogRecord>;
   tickets: Collection<TicketRecord>;
+  sessions: Collection<SessionRecord>;
+  feedback: Collection<FeedbackRecord>;
+  submissions: Collection<TemplateSubmissionRecord>;
+  promptVersions: Collection<PromptVersionRecord>;
 }
 
 export class DuplicateKeyError extends Error {

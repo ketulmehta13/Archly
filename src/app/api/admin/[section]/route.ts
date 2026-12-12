@@ -8,7 +8,8 @@ import type { SettingsPatch } from "@/server/admin/settings";
 import { describeStore } from "@/server/db";
 import { listTickets, replyAsAdmin, setTicketStatus } from "@/server/support/tickets";
 import { MODULE_IDS } from "@/core/modules/common";
-import { FLAG_IDS, MAX_PROMPT_CHARS } from "@/core/site";
+import { FLAG_IDS, MAX_FAQ_ITEMS, MAX_PROMPT_CHARS } from "@/core/site";
+import { EMAIL_KINDS } from "@/core/emails";
 import { adminSetPlan, decidePlanRequest, listPlans, updatePlan } from "@/server/billing/service";
 import { HttpError, json, readJson } from "@/server/http";
 
@@ -88,6 +89,22 @@ const settingsPatch = z.strictObject({
     })
     .optional(),
   landing: z.strictObject({ headline: z.string().trim().max(120), subheadline: z.string().trim().max(300) }).optional(),
+  faq: z
+    .array(z.strictObject({ q: z.string().trim().min(1).max(200), a: z.string().trim().min(1).max(1500) }))
+    .max(MAX_FAQ_ITEMS)
+    .optional(),
+  ai: z
+    .strictObject({
+      dailyPerPlan: z.partialRecord(z.enum(PLAN_IDS), z.number().int().min(0).max(1_000_000).nullable()).optional(),
+      globalDailyCap: z.number().int().min(0).max(10_000_000).nullable().optional(),
+    })
+    .optional(),
+  emails: z
+    .partialRecord(
+      z.enum(EMAIL_KINDS),
+      z.strictObject({ subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000) }).nullable(),
+    )
+    .optional(),
 });
 
 const limit = z.number().int().min(0).max(1_000_000).nullable();

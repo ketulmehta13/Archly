@@ -97,6 +97,10 @@ const COLLECTIONS = [
   "settings",
   "ailogs",
   "tickets",
+  "sessions",
+  "feedback",
+  "submissions",
+  "promptVersions",
 ] as const;
 
 /** Creates an in-memory Db; with `file`, loads from and saves to that JSON file. */
@@ -151,5 +155,9 @@ export async function createMemoryDb(file?: string): Promise<Db> {
     settings: col("settings"),
     ailogs: col("ailogs"),
     tickets: col("tickets"),
+    sessions: col("sessions"),
+    feedback: col("feedback"),
+    submissions: col("submissions"),
+    promptVersions: col("promptVersions"),
   };
 }
