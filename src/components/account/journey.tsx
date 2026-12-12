@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { DEV_VERIFY_KEY } from "@/components/auth/auth-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   GOAL_LABEL,
@@ -98,6 +99,12 @@ export function VerifyNotice({ email, compact }: { email: string; compact?: bool
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ devUrl?: string; sent: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Right after sign-up in development (email off), show the link we were given.
+  useEffect(() => {
+    const devUrl = sessionStorage.getItem(DEV_VERIFY_KEY);
+    if (devUrl) setSent({ devUrl, sent: false });
+  }, []);
 
   const resend = async () => {
     setBusy(true);

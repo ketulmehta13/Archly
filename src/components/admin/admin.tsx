@@ -18,9 +18,9 @@ import { cn } from "@/lib/utils";
 /** The admin console kit (tables, cards, drawers) and the first sections: overview, users, upgrades, plans, audit log. */
 
 export const date = (ts: number | null | undefined) =>
-  ts ? new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
+  ts ? new Date(ts).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : "—";
 export const dateTime = (ts: number) =>
-  new Date(ts).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(ts).toLocaleString("en-US", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Loads once, and again on reload(). */
 export function useLoad<T>(load: () => Promise<T>) {
@@ -250,7 +250,7 @@ function SignupBars({ data }: { data: AdminOverview["signups"] }) {
   const max = Math.max(1, ...data.map((d) => d.count));
   const total = data.reduce((n, d) => n + d.count, 0);
   const active = hover !== null ? data[hover] : null;
-  const label = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const label = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short" });
   return (
     <section className="surface p-4">
       <div className="flex items-baseline justify-between gap-2">

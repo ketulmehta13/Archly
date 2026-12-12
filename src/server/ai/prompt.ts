@@ -47,10 +47,11 @@ Example. Request: "users can write posts". Response:
  {"op":"addIndex","table":"posts","columns":["user_id"]}]}${dialect === "mysql" ? "\n\nMySQL notes: timestamps must use withTimezone false; text/json/binary columns cannot be indexed, unique or have literal defaults." : ""}`;
 }
 
-/** The request turn: current schema plus the user's message. */
-function buildRequestTurn(schema: Schema, request: string, focus?: string): string {
+/** The request turn: current schema, the app's requirements when given, plus the user's message. */
+function buildRequestTurn(schema: Schema, request: string, focus?: string, brief?: string): string {
   const scope = focus ? `\n\n${scopeInstruction(focus)}` : "";
-  return `Current schema:\n${schemaToText(schema)}${scope}\n\nRequest: ${request}`;
+  const reqs = brief ? `\n\nApp requirements (approved):\n${brief}` : "";
+  return `Current schema:\n${schemaToText(schema)}${scope}${reqs}\n\nRequest: ${request}`;
 }
 
 /**
@@ -79,8 +80,14 @@ export function buildRetryTurn(problems: string, hints: string[] = []): string {
   return `Your previous response could not be applied:\n${problems}${shapes}\n\nReturn the corrected complete JSON object {"reply","ops"} for the original request. The current schema is unchanged.`;
 }
 
-export function buildMessages(schema: Schema, request: string, history: ChatTurn[], focus?: string): ChatTurn[] {
-  return [...history, { role: "user", content: buildRequestTurn(schema, request, focus) }];
+export function buildMessages(
+  schema: Schema,
+  request: string,
+  history: ChatTurn[],
+  focus?: string,
+  brief?: string,
+): ChatTurn[] {
+  return [...history, { role: "user", content: buildRequestTurn(schema, request, focus, brief) }];
 }
 
 let cachedJsonSchema: Record<string, unknown> | undefined;

@@ -72,7 +72,9 @@ async function save() {
   if (!id) return;
   await enqueue(async (rev) => {
     const s = useWorkspace.getState();
-    if (!changed(s) || useSync.getState().status === "conflict") return;
+    if (useSync.getState().status === "conflict") return;
+    // Edits undone back to what the server has: nothing to send, so it's saved.
+    if (!changed(s)) return setStatus("saved");
     const body: Parameters<typeof api.updateProject>[1] = { revision: rev };
     if (s.schema !== sent.schema) body.schema = s.schema;
     if (s.extras !== sent.extras) body.spec = s.extras;

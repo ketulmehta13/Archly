@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Requirements } from "@/core/modules/requirements/schema";
 import { checkDraft } from "@/core/ops/draft";
 import { emptySchema } from "@/core/schema/types";
 import type { Schema } from "@/core/schema/types";
@@ -14,6 +15,35 @@ function draft(schema: Schema, request: string) {
 }
 
 const tableNames = (s: Schema) => s.tables.map((t) => t.name).sort();
+
+describe("mock drafter from requirements", () => {
+  const requirements: Requirements = {
+    appName: "Slotly",
+    pitch: "",
+    features: [
+      { id: "fea_1", name: "Booking", description: "", priority: "mvp", complexity: "medium" },
+      { id: "fea_2", name: "Reminders", description: "", priority: "mvp", complexity: "small" },
+      { id: "fea_3", name: "Online Payments", description: "", priority: "later", complexity: "large" },
+    ],
+    roles: [{ id: "rol_1", name: "Client", description: "" }],
+    stories: [],
+    notes: [],
+  };
+
+  it("builds users plus one table per MVP feature, linked to users", () => {
+    const schema = emptySchema("postgres");
+    const out = mockDraft(schema, "Generate the database from the approved requirements", requirements);
+    const check = checkDraft(schema, out);
+    if (!check.ok) expect.fail(JSON.stringify(check.errors));
+    expect(tableNames(check.schema)).toEqual(["bookings", "reminders", "users"]);
+    expect(check.schema.relations).toHaveLength(2);
+  });
+
+  it("ignores the requirements when the request is about something else", () => {
+    const out = mockDraft(emptySchema("postgres"), "build a blog", requirements);
+    expect(out.reply).not.toContain("requirements");
+  });
+});
 
 describe("mock drafter", () => {
   it("builds a blog from an empty schema", () => {

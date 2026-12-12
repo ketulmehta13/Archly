@@ -152,7 +152,9 @@ export const useChat = create<ChatState>()(
                 message,
                 history,
                 focus,
-                ...(module === "database" ? {} : { module, spec: useWorkspace.getState().extras }),
+                // The database agent also gets the spec, for the requirements behind its tables.
+                ...(module === "database" ? {} : { module }),
+                spec: useWorkspace.getState().extras,
               }),
             });
             const data = (await res.json().catch(() => ({}))) as DraftResponse;

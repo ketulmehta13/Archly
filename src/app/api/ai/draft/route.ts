@@ -93,6 +93,7 @@ export async function POST(req: Request): Promise<Response> {
               focus: body.focus,
               signal,
               instructions: await promptFor(db, "database"),
+              ...(body.spec ? { requirements: migrateExtras(body.spec).value.requirements } : {}),
             });
     } catch (e) {
       if (e instanceof AiProviderError) {

@@ -197,6 +197,21 @@ were added, and existing hashes verify.
 - README: the five modules, the SaaS and admin features, a new architecture diagram and path table, new environment variables (`MONGODB_DB`, email, Razorpay, `SUPPORT_EMAIL`) and scripts, testing notes and the module eval. `.env.example` documents `SUPPORT_EMAIL`.
 - Tests: 47 files, 582 tests pass.
 
+## Final browser check (local JSON store, mock AI, email off; branch `cleanup`)
+- Checked: landing (1366, 1540 light/dark, 375 mobile), `/try` (375), sign-up → onboarding → plan → projects, email verification, dashboard new project from an idea, the full blueprint chain (requirements draft → accept → database from requirements → 25 CRUD endpoints → 16 pages → design preset → health 20 → 78 → Export page), undo/redo, every editor module, all 10 admin sections, every settings tab. No console errors after the fixes below.
+- Fixed:
+  - Onboarding showed the dev verification link only after "Send the link again"; the link from sign-up is now shown straight away (email off, development only).
+  - "Saving…" stuck after undo then redo back to the saved state.
+  - Hydration error on Settings (dates formatted in the server's locale, then the browser's), plus the script-tag warning it caused; dates and numbers now use a fixed locale in settings, dashboard and admin.
+  - `/favicon.ico` 404 on every page (now served from the app icon).
+  - "Draft the database" pasted the whole requirements list (with internal story ids) into the chat; it now sends a short request and the server passes the requirements (readable, no ids) to the AI. The offline mock builds users plus one table per MVP feature from them.
+  - Canvas empty state drawn over previewed draft tables.
+  - Review bars (module and canvas) hidden under the open AI drawer; they now centre in the free space.
+  - 1 px horizontal overflow (and a second scrollbar) in the editor from the hidden AI drawer; the editor main area now clips it.
+  - Editor top bar overlapped at phone width; labels collapse to icons below `lg`, breadcrumb workspace hides below `md`; minimap hidden below `md`.
+  - Duplicate Export button in the top bar (Export is the stepper's last step).
+- Tests: 47 files, 585 tests pass.
+
 ## Git rule (from Phase 4 on)
 - Work directly on `main` (the `archly` branch was merged into it). Commit after each phase and push to `main` only after lint, typecheck, unit tests and build pass locally, because every push deploys to Vercel.
 - The e2e job in `.github/workflows/ci.yml` is disabled (`if: false`, "re-enable after manual testing"). The lint/typecheck/test/build job still runs.

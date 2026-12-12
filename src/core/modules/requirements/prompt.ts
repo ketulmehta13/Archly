@@ -42,7 +42,11 @@ export const REQUIREMENTS_EXAMPLE = `Example. Request: "a booking app for a yoga
  {"op":"addNote","category":"accessibility","text":"Booking must work with a screen reader and keyboard only."}]}`;
 
 /** Requirements as compact text for prompts (ids included so the model can reference stories). */
-export function requirementsToText(r: Requirements): string {
+/**
+ * Requirements as prompt text. `withIds` keeps story and note ids, which the
+ * Requirements agent needs to edit them; other agents get readable text only.
+ */
+export function requirementsToText(r: Requirements, withIds = true): string {
   if (!r.appName && !r.pitch && r.features.length === 0 && r.roles.length === 0) return "(empty: nothing written yet)";
   const roleName = (id: string) => r.roles.find((x) => x.id === id)?.name ?? "?";
   const featureName = (id: string | null) => (id ? (r.features.find((x) => x.id === id)?.name ?? "?") : null);
@@ -58,13 +62,13 @@ export function requirementsToText(r: Requirements): string {
   for (const s of r.stories) {
     const f = featureName(s.featureId);
     lines.push(
-      `  - ${s.id}: As ${roleName(s.roleId)}, I want to ${s.want}${s.soThat ? ` so that ${s.soThat}` : ""}${f ? ` [${f}]` : ""}`,
+      `  - ${withIds ? `${s.id}: ` : ""}As ${roleName(s.roleId)}, I want to ${s.want}${s.soThat ? ` so that ${s.soThat}` : ""}${f ? ` [${f}]` : ""}`,
     );
   }
   if (!r.stories.length) lines.push("  (none)");
   if (r.notes.length) {
     lines.push("Notes:");
-    for (const n of r.notes) lines.push(`  - ${n.id} (${n.category}): ${n.text}`);
+    for (const n of r.notes) lines.push(`  - ${withIds ? `${n.id} ` : ""}(${n.category}): ${n.text}`);
   }
   return lines.join("\n");
 }

@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/fields";
 import type { RequirementsOp } from "@/core/modules/requirements/ops";
-import { requirementsToText } from "@/core/modules/requirements/prompt";
 import {
   COMPLEXITIES,
   NOTE_CATEGORIES,
@@ -59,17 +58,8 @@ const NOTE_LABEL: Record<NoteCategory, string> = {
 const run = (op: RequirementsOp, label: string) => runOps([op], label);
 
 /** Builds the request that asks the database agent for a schema covering the requirements. */
-function databaseRequest(r: Requirements): string {
-  const text = requirementsToText({
-    ...r,
-    stories: r.stories.slice(0, 15),
-    notes: [],
-  });
-  return `Design the database tables for these requirements (MVP features first).\n${text}`.slice(
-    0,
-    1990,
-  );
-}
+/** What the chat shows; the server sends the requirements themselves to the AI with it. */
+const DATABASE_REQUEST = "Generate the database from the approved requirements (MVP features first).";
 
 function RemovedRows({ names }: { names: string[] }) {
   return names.map((name, i) => (
@@ -101,7 +91,7 @@ export function RequirementsView() {
 
   const draftDatabase = () => {
     useUi.getState().setModule("database");
-    void useChat.getState().send(databaseRequest(r));
+    void useChat.getState().send(DATABASE_REQUEST);
   };
 
   if (empty && !previewing && !manual)

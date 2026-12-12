@@ -706,6 +706,8 @@ export async function draftForProject(
           focus,
           signal,
           instructions,
+          // The requirements travel with every database draft, not in the visible message.
+          requirements: projectSpec(project).requirements,
         })
       : await draftModule({
           provider,

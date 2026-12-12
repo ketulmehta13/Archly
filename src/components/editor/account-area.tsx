@@ -83,7 +83,7 @@ export function AccountArea() {
   if (!user)
     return (
       <Link href="/login?next=/try" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-8")}>
-        <LogIn /> Sign in to save
+        <LogIn /> <span className="max-lg:sr-only">Sign in to save</span>
       </Link>
     );
 

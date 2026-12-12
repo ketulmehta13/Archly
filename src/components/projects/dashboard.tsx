@@ -52,7 +52,8 @@ function relativeTime(ts: number): string {
   if (h < 24) return `${h} h ago`;
   const d = Math.round(h / 24);
   if (d < 30) return `${d} d ago`;
-  return new Date(ts).toLocaleDateString();
+  // A fixed locale so the server render and the browser agree (no hydration mismatch).
+  return new Date(ts).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 type Source = "idea" | "template" | "blank";

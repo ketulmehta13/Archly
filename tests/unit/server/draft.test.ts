@@ -42,6 +42,28 @@ describe("draftWithRetry", () => {
     expect(calls[0]!.messages.at(-1)!.content).toContain("Request: add phone to users");
   });
 
+  it("sends the requirements with the request, readable and without internal ids", async () => {
+    const { provider, calls } = scripted([valid]);
+    await draftWithRetry({
+      provider,
+      schema: starterSchema(),
+      request: "Generate the database from the approved requirements",
+      requirements: {
+        appName: "Slotly",
+        pitch: "",
+        features: [{ id: "fea_1", name: "Booking", description: "", priority: "mvp", complexity: "medium" }],
+        roles: [{ id: "rol_1", name: "Client", description: "" }],
+        stories: [{ id: "sto_55cbe492379c", roleId: "rol_1", want: "book a slot", soThat: "", featureId: "fea_1" }],
+        notes: [],
+      },
+    });
+    const turn = calls[0]!.messages.at(-1)!.content;
+    expect(turn).toContain("App requirements (approved):");
+    expect(turn).toContain("As Client, I want to book a slot [Booking]");
+    expect(turn).not.toContain("sto_55cbe492379c");
+    expect(calls[0]!.context.requirements?.features).toHaveLength(1);
+  });
+
   it("feeds validation errors back to the model and succeeds on retry", async () => {
     const { provider, calls } = scripted([unknownTable, valid]);
     const r = await draftWithRetry({ provider, schema: starterSchema(), request: "add phone to users" });
