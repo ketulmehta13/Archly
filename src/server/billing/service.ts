@@ -65,9 +65,49 @@ export async function pagePlans(): Promise<PlanDef[]> {
   }
 }
 
-/** The workspace's plan with the limits actually enforced (see PAID_PLANS_ENABLED). */
-export async function workspacePlan(db: Db, workspace: Pick<WorkspaceRecord, "plan">): Promise<PlanDef> {
-  return effectivePlan(findPlan(await listPlans(db), workspace.plan));
+/**
+ * The workspace's plan with the limits actually enforced: the plan's (or the
+ * demo's, see PAID_PLANS_ENABLED), then any admin override for this workspace.
+ */
+export async function workspacePlan(db: Db, workspace: Pick<WorkspaceRecord, "plan" | "limits">): Promise<PlanDef> {
+  const plan = effectivePlan(findPlan(await listPlans(db), workspace.plan));
+  const overrides = Object.fromEntries(Object.entries(workspace.limits ?? {}).filter(([, v]) => v !== undefined));
+  return Object.keys(overrides).length ? { ...plan, limits: { ...plan.limits, ...overrides } } : plan;
+}
+
+/** Admin: override some of a workspace's limits (null = unlimited); pass `reset` to go back to the plan's. */
+export async function adminSetWorkspaceLimits(
+  db: Db,
+  admin: UserRecord,
+  workspaceId: string,
+  limits: Partial<PlanLimits> | null,
+): Promise<WorkspaceRecord> {
+  const workspace = await db.workspaces.findOne({ id: workspaceId });
+  if (!workspace) throw new HttpError(404, "Workspace not found.");
+  const next = await db.workspaces.update({ id: workspaceId }, { limits: limits ?? {}, updatedAt: Date.now() });
+  await audit(
+    db,
+    admin,
+    "workspace.limits",
+    `workspace:${workspaceId}`,
+    limits && Object.keys(limits).length ? JSON.stringify(limits) : "reset to the plan's limits",
+  );
+  return next ?? workspace;
+}
+
+/** Admin: suspend (nothing in it can be opened or changed) or reactivate a workspace. */
+export async function adminSetWorkspaceStatus(
+  db: Db,
+  admin: UserRecord,
+  workspaceId: string,
+  status: "active" | "suspended",
+  reason = "",
+): Promise<WorkspaceRecord> {
+  const workspace = await db.workspaces.findOne({ id: workspaceId });
+  if (!workspace) throw new HttpError(404, "Workspace not found.");
+  const next = await db.workspaces.update({ id: workspaceId }, { status, updatedAt: Date.now() });
+  await audit(db, admin, status === "suspended" ? "workspace.suspended" : "workspace.reactivated", `workspace:${workspaceId}`, reason.slice(0, 300));
+  return next ?? workspace;
 }
 
 class PlanLimitError extends HttpError {

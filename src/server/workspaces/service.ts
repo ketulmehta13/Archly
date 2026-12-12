@@ -103,7 +103,17 @@ export async function resolveWorkspace(
   return { workspace: personal, role: (await roleIn(db, user.id, personal.id)) ?? "owner" };
 }
 
-/** Throws unless the user has `need` in the workspace. Non-members get a 404. */
+const suspendedError = () =>
+  new HttpError(403, "This workspace is suspended, so its projects can't be opened or changed. Contact support for help.", {
+    code: "workspace_suspended",
+  });
+
+/** Throws when an admin has suspended the workspace (Admin → Workspaces). */
+export async function assertNotSuspended(db: Db, workspaceId: string): Promise<void> {
+  if ((await db.workspaces.findOne({ id: workspaceId }))?.status === "suspended") throw suspendedError();
+}
+
+/** Throws unless the user has `need` in the workspace. Non-members get a 404. Changes are refused while it is suspended. */
 export async function requireWorkspace(
   db: Db,
   userId: string,
@@ -113,6 +123,7 @@ export async function requireWorkspace(
   const role = await roleIn(db, userId, workspaceId);
   const workspace = role ? await db.workspaces.findOne({ id: workspaceId }) : null;
   if (!workspace || !role) throw new HttpError(404, "Workspace not found.");
+  if (need !== "view" && workspace.status === "suspended") throw suspendedError();
   if (!can(role, need))
     throw new HttpError(
       403,
@@ -162,6 +173,7 @@ export async function projectAccess(
   }
   const role = await roleIn(db, userId, project.workspaceId!);
   if (!role) throw new HttpError(404, "Project not found.");
+  await assertNotSuspended(db, project.workspaceId!);
   if (!can(role, need)) throw new HttpError(403, "You have view-only access to this project.");
   return { project, role };
 }

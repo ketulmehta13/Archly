@@ -94,6 +94,9 @@ async function resolveShare(db: Db, token: string): Promise<{ share: ShareRecord
   const share = await db.shares.findOne({ token, revokedAt: null });
   const project = share && (await db.projects.findOne({ id: share.projectId }));
   if (!share || !project) throw new HttpError(404, "This link doesn't exist or was revoked.");
+  // A suspended workspace's projects can't be opened, through a link either.
+  const workspace = project.workspaceId ? await db.workspaces.findOne({ id: project.workspaceId }) : null;
+  if (workspace?.status === "suspended") throw new HttpError(404, "This link doesn't exist or was revoked.");
   return { share, project };
 }
 

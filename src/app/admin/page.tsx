@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 const SECTIONS: readonly AdminSection[] = [
   "overview",
   "users",
+  "workspaces",
   "upgrades",
   "support",
   "plans",
