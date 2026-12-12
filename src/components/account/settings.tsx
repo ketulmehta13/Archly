@@ -2,8 +2,11 @@
 
 import {
   ArrowLeft,
+  Check,
   Copy,
   CreditCard,
+  Download,
+  Monitor,
   LifeBuoy,
   Loader2,
   LogOut,
@@ -22,7 +25,7 @@ import type { FormEvent, ReactNode } from "react";
 import { toast, Toaster } from "sonner";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useIsDark } from "@/components/theme";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/fields";
 import { ConfirmDialog, Drawer, Menu } from "@/components/ui/overlays";
 import { TICKET_CATEGORIES, TICKET_CATEGORY_LABEL } from "@/core/site";
@@ -30,7 +33,7 @@ import type { TicketCategory } from "@/core/site";
 import { atLimit, limitLabel, PAID_PLANS_ENABLED, priceLabel } from "@/core/plans";
 import type { PlanId } from "@/core/plans";
 import { api } from "@/lib/project-api";
-import type { AccountDTO, BillingDTO, MemberDTO, MembersDTO, TicketRecord, WorkspaceRole } from "@/lib/project-api";
+import type { AccountDTO, BillingDTO, MemberDTO, MembersDTO, SessionDTO, TicketRecord, WorkspaceRole } from "@/lib/project-api";
 import { toastError } from "@/lib/toast-error";
 import { cn } from "@/lib/utils";
 import { PlanCards, VerifyNotice } from "./journey";
@@ -42,7 +45,7 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 const TAB: Record<SettingsTab, { label: string; icon: ReactNode }> = {
   profile: { label: "Profile", icon: <User /> },
-  security: { label: "Password", icon: <ShieldCheck /> },
+  security: { label: "Security", icon: <ShieldCheck /> },
   plan: { label: PAID_PLANS_ENABLED ? "Plan and usage" : "Usage", icon: <CreditCard /> },
   members: { label: "Members", icon: <Users /> },
   help: { label: "Help", icon: <LifeBuoy /> },
@@ -135,7 +138,212 @@ function ProfileTab({ account, onChange }: { account: AccountDTO; onChange: (a: 
 
 // ---------------------------------------------------------------- password
 
-function SecurityTab() {
+const ago = (ts: number) => {
+  const m = Math.round((Date.now() - ts) / 60_000);
+  if (m < 2) return "Active now";
+  if (m < 60) return `Active ${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `Active ${h} h ago`;
+  return `Active ${date(ts)}`;
+};
+
+function SessionsCard() {
+  const [sessions, setSessions] = useState<SessionDTO[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [confirmOthers, setConfirmOthers] = useState(false);
+  const load = useCallback(() => {
+    api
+      .sessions()
+      .then((r) => (setSessions(r.sessions), setError(null)))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Couldn't load your devices."));
+  }, []);
+  useEffect(load, [load]);
+
+  const end = async (id: string | "others") => {
+    setBusy(id);
+    try {
+      const r = id === "others" ? await api.endOtherSessions() : await api.endSession(id);
+      setSessions(r.sessions);
+      toast.success(id === "others" ? "Signed out of every other device" : "Device signed out");
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const others = (sessions ?? []).filter((s) => !s.current).length;
+
+  return (
+    <Section
+      title="Where you're signed in"
+      description="Browsers signed in to this account. Sign out any you don't recognise, then change your password."
+      footer={
+        <Button size="sm" variant="outline" disabled={busy !== null || !sessions} onClick={() => setConfirmOthers(true)}>
+          {busy === "others" ? <Loader2 className="animate-spin" /> : <LogOut />} Log out other devices
+        </Button>
+      }
+    >
+      {error ? (
+        <p className="text-sm text-destructive">
+          {error}{" "}
+          <button type="button" className="underline" onClick={load}>
+            Try again
+          </button>
+        </p>
+      ) : !sessions ? (
+        <Skeleton className="h-24" />
+      ) : sessions.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">
+          This browser signed in before device lists existed. Sign out and in again to see it here.
+        </p>
+      ) : (
+        <ul className="divide-y text-[13px]" aria-label="Signed-in devices">
+          {sessions.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+              <Monitor className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="font-medium">{s.device}</span>
+                {s.current && (
+                  <span className="ml-2 rounded-full bg-added/10 px-2 py-0.5 text-[11px] font-medium text-added">This browser</span>
+                )}
+                <span className="block text-xs text-muted-foreground">
+                  {s.current ? "Active now" : ago(s.lastSeenAt)} · signed in {date(s.createdAt)}
+                  {s.ip && ` · ${s.ip}`}
+                </span>
+              </span>
+              {!s.current && (
+                <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => void end(s.id)}>
+                  {busy === s.id && <Loader2 className="animate-spin" />} Sign out
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={confirmOthers}
+        onOpenChange={setConfirmOthers}
+        title="Log out other devices?"
+        description={`Every browser except this one is signed out${others ? ` (${others} listed here, plus any older sign-ins)` : ""}. They'll need your password to sign in again.`}
+        confirmLabel="Log out other devices"
+        destructive
+        onConfirm={() => void end("others")}
+      />
+    </Section>
+  );
+}
+
+function DeleteAccountCard({ email }: { email: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [exported, setExported] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const matches = typed.trim().toLowerCase() === email.toLowerCase();
+
+  const remove = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!exported || !matches || !password) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteAccount(typed.trim(), password);
+      router.replace("/?deleted=1");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't delete the account.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section
+      title="Delete account"
+      description="Permanently deletes your account, your personal workspace and every project in workspaces you own. This can't be undone."
+      footer={
+        <Button size="sm" variant="destructive" onClick={() => setOpen(true)}>
+          Delete account…
+        </Button>
+      }
+    >
+      <p className="text-[13px] text-muted-foreground">
+        You&apos;ll be asked to download your data first. If you own a workspace other people use, transfer it in Members before deleting.
+      </p>
+      <Drawer
+        open={open}
+        onOpenChange={(o) => !busy && setOpen(o)}
+        width="w-[min(100vw,480px)]"
+        title="Delete your account"
+        description="Two steps: keep a copy of your data, then confirm."
+      >
+        <form id="delete-account" onSubmit={(e) => void remove(e)} className="grid gap-5 text-[13px]">
+          <div>
+            <p className="font-medium">1. Download your data</p>
+            <p className="mt-0.5 text-muted-foreground">
+              A JSON file with your profile, projects (with every version and AI conversation), comments and support requests.
+            </p>
+            <a
+              href="/api/account/export"
+              download
+              onClick={() => setExported(true)}
+              className={cn(buttonVariants({ size: "sm", variant: exported ? "outline" : "default" }), "mt-2")}
+            >
+              {exported ? <Check /> : <Download />} {exported ? "Downloaded" : "Download my data"}
+            </a>
+          </div>
+          <fieldset disabled={!exported} className="grid gap-3 disabled:opacity-50">
+            <legend className="font-medium">2. Confirm</legend>
+            <div className="grid gap-1.5">
+              <Label htmlFor="delete-email">
+                Type your email, <span className="font-medium">{email}</span>
+              </Label>
+              <Input id="delete-email" className="h-9" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="delete-password">Password</Label>
+              <PasswordInput
+                id="delete-password"
+                className="h-9"
+                autoComplete="current-password"
+                maxLength={200}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          </fieldset>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive" disabled={busy || !exported || !matches || !password}>
+              {busy && <Loader2 className="animate-spin" />} Delete my account
+            </Button>
+          </div>
+        </form>
+      </Drawer>
+    </Section>
+  );
+}
+
+function SecurityTab({ email }: { email: string }) {
+  return (
+    <div className="space-y-4">
+      <PasswordForm />
+      <SessionsCard />
+      <DeleteAccountCard email={email} />
+    </div>
+  );
+}
+
+function PasswordForm() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -165,7 +373,7 @@ function SecurityTab() {
     <form onSubmit={(e) => void submit(e)}>
       <Section
         title="Password"
-        description="Other devices stay signed in. Forgot it? Sign out and use “Forgot password” on the sign-in page."
+        description="Other devices stay signed in (use “Log out other devices” below). Forgot it? Sign out and use “Forgot password” on the sign-in page."
         footer={
           <Button type="submit" size="sm" disabled={busy || !current || next.length < 8 || !confirm}>
             {busy && <Loader2 className="animate-spin" />} Change password
@@ -945,7 +1153,7 @@ export function SettingsPage({
         </nav>
         <div className="min-w-0">
           {tab === "profile" && <ProfileTab account={account} onChange={setAccount} />}
-          {tab === "security" && <SecurityTab />}
+          {tab === "security" && <SecurityTab email={account.email} />}
           {tab === "plan" && <PlanTab />}
           {tab === "members" && <MembersTab workspace={workspace} me={account.id} />}
           {tab === "help" && <HelpTab />}

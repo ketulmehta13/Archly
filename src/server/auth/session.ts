@@ -27,14 +27,27 @@ export function authSecret(env: Env = process.env): string {
 
 const sign = (data: string, secret: string) => createHmac("sha256", secret).update(data).digest("base64url");
 
-export function createSessionToken(uid: string, secret: string, now = Date.now()): string {
-  const payload = Buffer.from(JSON.stringify({ uid, exp: Math.floor(now / 1000) + SESSION_TTL_SECONDS })).toString(
-    "base64url",
-  );
+/**
+ * `sid` names the stored session (src/server/auth/sessions.ts) so it can be
+ * listed and revoked. Tokens signed before sessions were stored have none and
+ * stay valid until they expire or the user logs out other devices.
+ */
+export function createSessionToken(uid: string, secret: string, now = Date.now(), sid?: string): string {
+  const body = { uid, exp: Math.floor(now / 1000) + SESSION_TTL_SECONDS, ...(sid ? { sid } : {}) };
+  const payload = Buffer.from(JSON.stringify(body)).toString("base64url");
   return `${payload}.${sign(payload, secret)}`;
 }
 
-export function verifySessionToken(token: string | undefined, secret: string, now = Date.now()): string | null {
+export interface SessionClaims {
+  uid: string;
+  /** Expiry, epoch seconds. */
+  exp: number;
+  /** Issued at, epoch milliseconds (derived from exp). */
+  issuedAt: number;
+  sid?: string;
+}
+
+export function readSessionToken(token: string | undefined, secret: string, now = Date.now()): SessionClaims | null {
   if (!token || token.length > 1024) return null;
   const [payload, mac] = token.split(".");
   if (!payload || !mac) return null;
@@ -42,12 +55,16 @@ export function verifySessionToken(token: string | undefined, secret: string, no
   const given = Buffer.from(mac);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   try {
-    const { uid, exp } = JSON.parse(Buffer.from(payload, "base64url").toString()) as { uid?: unknown; exp?: unknown };
+    const { uid, exp, sid } = JSON.parse(Buffer.from(payload, "base64url").toString()) as { uid?: unknown; exp?: unknown; sid?: unknown };
     if (typeof uid !== "string" || typeof exp !== "number" || exp * 1000 < now) return null;
-    return uid;
+    return { uid, exp, issuedAt: (exp - SESSION_TTL_SECONDS) * 1000, ...(typeof sid === "string" ? { sid } : {}) };
   } catch {
     return null;
   }
+}
+
+export function verifySessionToken(token: string | undefined, secret: string, now = Date.now()): string | null {
+  return readSessionToken(token, secret, now)?.uid ?? null;
 }
 
 export function readCookie(header: string | null, name: string): string | undefined {
@@ -84,9 +101,14 @@ export function clearedSessionHeaders(env: Env = process.env): Headers {
 
 /** The first session token (current name first, then legacy names) that verifies. */
 export function pickSessionUid(read: (name: string) => string | undefined, secret: string, now = Date.now()): string | null {
+  return pickSession(read, secret, now)?.uid ?? null;
+}
+
+/** The claims of the first session token (current name first, then legacy names) that verifies. */
+export function pickSession(read: (name: string) => string | undefined, secret: string, now = Date.now()): SessionClaims | null {
   for (const name of [SESSION_COOKIE, ...LEGACY_SESSION_COOKIES]) {
-    const uid = verifySessionToken(read(name), secret, now);
-    if (uid) return uid;
+    const claims = readSessionToken(read(name), secret, now);
+    if (claims) return claims;
   }
   return null;
 }

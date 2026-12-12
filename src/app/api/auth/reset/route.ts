@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { route } from "@/server/api";
-import { authSecret, consumeToken, createSessionToken, hashPassword, publicUser, sessionCookie } from "@/server/auth";
+import { authSecret, consumeToken, hashPassword, pickSession, publicUser, revokeOtherSessions, sessionCookie, startSession } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { clientIp, enforceRateLimit, HttpError, json, readJson } from "@/server/http";
 import { createRateLimiter } from "@/server/rate-limit";
@@ -24,8 +24,9 @@ export const POST = route(async (req) => {
   if (!userId) throw new HttpError(400, EXPIRED);
   const user = await db.users.update({ id: userId }, { passwordHash: await hashPassword(body.password) });
   if (!user) throw new HttpError(400, EXPIRED);
-  return json(
-    { user: publicUser(user) },
-    { headers: { "Set-Cookie": sessionCookie(createSessionToken(user.id, authSecret())) } },
-  );
+  authSecret(); // fails early in production without AUTH_SECRET
+  const token = await startSession(db, user, req);
+  // A new password signs out every other browser.
+  await revokeOtherSessions(db, user, pickSession(() => token, authSecret())?.sid);
+  return json({ user: publicUser(user) }, { headers: { "Set-Cookie": sessionCookie(token) } });
 });

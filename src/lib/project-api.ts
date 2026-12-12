@@ -2,6 +2,7 @@ import type { EmailKind, EmailTemplate } from "@/core/emails";
 import type { ModuleId } from "@/core/modules/common";
 import type { PlanDef, PlanId } from "@/core/plans";
 import type { AccountDTO } from "@/server/account/service";
+import type { SessionDTO } from "@/server/auth/sessions";
 import type { AdminOverview, AdminUpgradeRow, AdminUserRow } from "@/server/admin/service";
 import type { Checkout } from "@/server/billing/payments";
 import type { UpgradeDTO } from "@/server/billing/service";
@@ -22,7 +23,7 @@ import type { Version, VersionSource } from "./versions";
 /** Browser-side client for the project API (shapes mirror src/server/projects/service.ts). */
 
 export type { AccountDTO, AdminOverview, AdminUpgradeRow, AdminUserRow, AuditRecord, InviteDTO, InviteInfo, MemberDTO, UpgradeDTO };
-export type { AdminShareRow, AiLogRow, AiStats, PublicSite, SiteSettings, SystemInfo, TicketRecord, TicketStatus };
+export type { AdminShareRow, AiLogRow, AiStats, PublicSite, SessionDTO, SiteSettings, SystemInfo, TicketRecord, TicketStatus };
 
 export interface BillingDTO {
   plans: PlanDef[];
@@ -154,6 +155,11 @@ export const api = {
   updateName: (name: string) => request<{ account: AccountDTO }>("PATCH", "/api/account", { name }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: true }>("PATCH", "/api/account", { currentPassword, newPassword }),
+  sessions: () => request<{ sessions: SessionDTO[] }>("GET", "/api/account/sessions"),
+  endSession: (id: string) =>
+    request<{ ended: number; sessions: SessionDTO[] }>("DELETE", `/api/account/sessions?id=${encodeURIComponent(id)}`),
+  endOtherSessions: () => request<{ ended: number; sessions: SessionDTO[] }>("DELETE", "/api/account/sessions?others=1"),
+  deleteAccount: (email: string, password: string) => request<{ ok: true }>("POST", "/api/account/delete", { email, password }),
   resendVerification: () =>
     request<{ alreadyVerified: boolean; sent: boolean; devUrl?: string }>("POST", "/api/account", {
       action: "resend-verification",
