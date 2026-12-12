@@ -2,11 +2,14 @@ import "server-only";
 import { getDb } from "@/server/db";
 import type { UserRecord } from "@/server/db";
 import { HttpError } from "@/server/http";
-import { authSecret, pickSessionUid, readCookie } from "./session";
+import { authSecret, pickSession, readCookie } from "./session";
+import { sessionIsLive } from "./sessions";
 
 export * from "./session";
 export { hashPassword, verifyPassword, DUMMY_HASH } from "./password";
 export { consumeToken, issueToken } from "./tokens";
+export { listSessions, revokeOtherSessions, revokeSession, startSession } from "./sessions";
+export type { SessionDTO } from "./sessions";
 
 export interface PublicUser {
   id: string;
@@ -18,18 +21,26 @@ export const publicUser = (u: UserRecord): PublicUser => ({ id: u.id, email: u.e
 
 /** Reads the session from the current cookie, or a legacy-named one set before the rename. */
 async function userFromCookies(read: (name: string) => string | undefined): Promise<UserRecord | null> {
-  const uid = pickSessionUid(read, authSecret());
-  if (!uid) return null;
+  const claims = pickSession(read, authSecret());
+  if (!claims) return null;
   const db = await getDb();
-  const user = await db.users.findOne({ id: uid });
+  const user = await db.users.findOne({ id: claims.uid });
   // A suspended account is signed out everywhere at its next request.
-  return user && user.status !== "suspended" ? user : null;
+  if (!user || user.status === "suspended") return null;
+  // A revoked session ("sign out this device" / "log out other devices") no longer counts.
+  return (await sessionIsLive(db, user, claims)) ? user : null;
 }
 
 /** The signed-in user for a route handler request, or null. */
 export function sessionUser(req: Request): Promise<UserRecord | null> {
   const header = req.headers.get("cookie");
   return userFromCookies((name) => readCookie(header, name));
+}
+
+/** The stored session id of this request's cookie (undefined for older cookies without one). */
+export function currentSessionId(req: Request): string | undefined {
+  const header = req.headers.get("cookie");
+  return pickSession((name) => readCookie(header, name), authSecret())?.sid;
 }
 
 export async function requireUser(req: Request): Promise<UserRecord> {

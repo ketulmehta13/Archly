@@ -3,7 +3,9 @@ import { PLAN_IDS } from "@/core/plans";
 import { sendVerification } from "@/server/account/service";
 import { assertFlag } from "@/server/admin/settings";
 import { route } from "@/server/api";
-import { authSecret, createSessionToken, hashPassword, publicUser, sessionCookie } from "@/server/auth";
+import { authSecret, hashPassword, publicUser, sessionCookie, startSession } from "@/server/auth";
+import { appBaseUrl } from "@/server/email";
+import { sendTemplateEmail } from "@/server/notify";
 import { DuplicateKeyError, getDb } from "@/server/db";
 import { clientIp, enforceRateLimit, HttpError, json, readJson } from "@/server/http";
 import { newId } from "@/server/projects/service";
@@ -37,7 +39,7 @@ export const POST = route(async (req) => {
   const body = await readJson(req, bodySchema, 4096);
   const db = await getDb();
   await assertFlag(db, "signups");
-  const secret = authSecret();
+  authSecret(); // fails early in production without AUTH_SECRET
   if (await db.users.findOne({ email: body.email })) throw new HttpError(409, TAKEN);
 
   const user = {
@@ -61,8 +63,10 @@ export const POST = route(async (req) => {
     console.error("[auth] verification email failed:", e instanceof Error ? e.message : e);
     return null;
   });
+  // The admin-editable welcome email (best effort, never blocks sign-up).
+  await sendTemplateEmail(db, "welcome", user.email, { name: user.name, link: `${appBaseUrl(req)}/projects` });
   return json(
     { user: publicUser(user), ...(verification?.devUrl ? { devVerifyUrl: verification.devUrl } : {}) },
-    { status: 201, headers: { "Set-Cookie": sessionCookie(createSessionToken(user.id, secret)) } },
+    { status: 201, headers: { "Set-Cookie": sessionCookie(await startSession(db, user, req)) } },
   );
 });
