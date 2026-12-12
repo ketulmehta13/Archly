@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/fields";
 import { Drawer, Menu } from "@/components/ui/overlays";
 import type { MenuItem } from "@/components/ui/overlays";
-import { limitLabel, PLAN_IDS, priceLabel } from "@/core/plans";
+import { limitLabel, PAID_PLANS_ENABLED, PLAN_IDS, priceLabel } from "@/core/plans";
 import type { PlanDef, PlanId, PlanLimits } from "@/core/plans";
 import { api } from "@/lib/project-api";
 import type { AdminOverview, AdminUpgradeRow, AdminUserRow, AuditRecord, UpgradeDTO } from "@/lib/project-api";
@@ -869,6 +869,13 @@ export function PlansSection() {
   return (
     <>
       <PageHeader title="Plans" description="Prices and limits are read from the database, so changes here apply everywhere." />
+      {!PAID_PLANS_ENABLED && (
+        <p className="mt-4 rounded-lg bg-modified/10 px-4 py-3 text-[13px]">
+          Paid plans are switched off for the demo: every workspace gets unlimited projects, members and AI requests, plus every export,
+          and pricing and upgrades are hidden. Edits here are kept for when plans are switched back on (PAID_PLANS_ENABLED in
+          src/core/plans.ts).
+        </p>
+      )}
       {error ? (
         <ErrorBox error={error} onRetry={reload} />
       ) : !data ? (

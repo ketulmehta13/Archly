@@ -16,7 +16,7 @@ import {
   TEAM_SIZES,
 } from "@/core/onboarding";
 import type { OnboardingGoal, OnboardingRole, TeamSize } from "@/core/onboarding";
-import { limitLabel, priceLabel } from "@/core/plans";
+import { limitLabel, PAID_PLANS_ENABLED, priceLabel } from "@/core/plans";
 import type { PlanDef, PlanId } from "@/core/plans";
 import { api } from "@/lib/project-api";
 import type { InviteInfo } from "@/lib/project-api";
@@ -279,8 +279,8 @@ export function Onboarding({
     setBusy(true);
     setError(null);
     try {
-      if (selected && selected.priceMonthly > 0) await api.requestPlan(selected.id, "Chosen during sign-up");
-      await api.finishOnboarding({ role, goal, teamSize, plan });
+      if (PAID_PLANS_ENABLED && selected && selected.priceMonthly > 0) await api.requestPlan(selected.id, "Chosen during sign-up");
+      await api.finishOnboarding({ role, goal, teamSize, ...(PAID_PLANS_ENABLED ? { plan } : {}) });
       router.replace(next);
       router.refresh();
     } catch (e) {
@@ -293,7 +293,7 @@ export function Onboarding({
   return (
     <div className="w-full max-w-2xl">
       <ol className="mb-4 flex items-center gap-2 text-xs text-muted-foreground" aria-label="Steps">
-        {["About you", "Your plan"].map((s, i) => (
+        {(PAID_PLANS_ENABLED ? ["About you", "Your plan"] : ["About you"]).map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             {i > 0 && <span className="h-px w-6 bg-border" aria-hidden />}
             <span
@@ -317,8 +317,16 @@ export function Onboarding({
           <Chips label="What brings you here?" options={ONBOARDING_GOALS} labels={GOAL_LABEL} value={goal} onChange={setGoal} />
           <Chips label="How big is your team?" options={TEAM_SIZES} labels={TEAM_SIZE_LABEL} value={teamSize} onChange={setTeamSize} />
           <div className="mt-6 flex justify-end">
-            <Button onClick={() => setStep(2)}>Continue</Button>
+            {/* Paid plans off for the demo (PAID_PLANS_ENABLED in src/core/plans.ts): the plan step is kept but skipped. */}
+            {PAID_PLANS_ENABLED ? (
+              <Button onClick={() => setStep(2)}>Continue</Button>
+            ) : (
+              <Button onClick={() => void finish()} disabled={busy}>
+                {busy && <Loader2 className="animate-spin" />} Start building
+              </Button>
+            )}
           </div>
+          {!PAID_PLANS_ENABLED && error && <Alert>{error}</Alert>}
         </Card>
       ) : (
         <Card

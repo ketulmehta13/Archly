@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { PAID_PLANS_ENABLED } from "@/core/plans";
 import * as account from "@/app/api/account/route";
 import * as adminRoute from "@/app/api/admin/[section]/route";
 import * as register from "@/app/api/auth/register/route";
@@ -76,7 +77,7 @@ describe("plans and limits", () => {
     expect((await workspacePlan(db, ws)).id).toBe("free");
   });
 
-  it("stops a Free workspace at 3 projects with a plan_limit error, and lifts it on Pro", async () => {
+  it.runIf(PAID_PLANS_ENABLED)("stops a Free workspace at 3 projects with a plan_limit error, and lifts it on Pro", async () => {
     const ws = await ensurePersonalWorkspace(db, ana);
     for (let i = 0; i < 3; i++) await createProject(db, ana, { name: `P${i}`, workspaceId: ws.id });
     expect(await code(createProject(db, ana, { name: "P4", workspaceId: ws.id }))).toEqual({ status: 402, code: "plan_limit" });
@@ -95,6 +96,16 @@ describe("plans and limits", () => {
     expect(await takeAiRequest(db, ana.id, plan, Date.UTC(2026, 5, 1))).toBe(1);
   });
 
+  it.runIf(!PAID_PLANS_ENABLED)("with paid plans off, a Free workspace has no project, member or AI limit and every export", async () => {
+    const ws = await ensurePersonalWorkspace(db, ana);
+    for (let i = 0; i < 5; i++) await createProject(db, ana, { name: `P${i}`, workspaceId: ws.id });
+    expect(await db.projects.count({ workspaceId: ws.id })).toBe(5);
+    const plan = await workspacePlan(db, ws);
+    expect(plan.id).toBe("free");
+    expect(plan.limits).toEqual({ projects: null, aiRequestsPerMonth: null, members: null, starterExport: true, githubIssues: true });
+    expect(await code(requestPlanChange(db, ana, ws, "pro"))).toEqual({ status: 403 });
+  });
+
   it("never lets the Free plan be hidden or priced", async () => {
     expect((await code(updatePlan(db, ana, "free", { active: false }))).status).toBe(400);
     expect((await code(updatePlan(db, ana, "free", { priceMonthly: 10 }))).status).toBe(400);
@@ -105,7 +116,7 @@ describe("plans and limits", () => {
 });
 
 describe("upgrade requests", () => {
-  it("keeps one pending request per workspace until an admin approves it", async () => {
+  it.runIf(PAID_PLANS_ENABLED)("keeps one pending request per workspace until an admin approves it", async () => {
     const ws = await ensurePersonalWorkspace(db, ana);
     const first = await requestPlanChange(db, ana, ws, "pro", "please");
     expect(first.applied).toBe(false);
@@ -120,7 +131,7 @@ describe("upgrade requests", () => {
     expect((await code(decidePlanRequest(db, ben, first.request!.id, false))).status).toBe(409);
   });
 
-  it("applies a move to Free at once and closes any pending request", async () => {
+  it.runIf(PAID_PLANS_ENABLED)("applies a move to Free at once and closes any pending request", async () => {
     const ws = await ensurePersonalWorkspace(db, ana);
     await db.workspaces.update({ id: ws.id }, { plan: "team" });
     const pending = await requestPlanChange(db, ana, (await db.workspaces.findOne({ id: ws.id }))!, "pro");
@@ -130,7 +141,7 @@ describe("upgrade requests", () => {
     expect((await db.upgrades.findOne({ id: pending.request!.id }))!.status).toBe("cancelled");
   });
 
-  it("lets the owner cancel a pending request", async () => {
+  it.runIf(PAID_PLANS_ENABLED)("lets the owner cancel a pending request", async () => {
     const ws = await ensurePersonalWorkspace(db, ana);
     const { request } = await requestPlanChange(db, ana, ws, "pro");
     await cancelPlanRequest(db, ana, ws, request!.id);
@@ -140,7 +151,7 @@ describe("upgrade requests", () => {
 });
 
 describe("members and invitations", () => {
-  it("refuses an invite past the Free member limit", async () => {
+  it.runIf(PAID_PLANS_ENABLED)("refuses an invite past the Free member limit", async () => {
     const team = await createWorkspace(db, ana, "Studio");
     expect(await code(inviteMember(db, ana, team.id, { email: "ben@example.com", role: "editor" }, req(), ENV))).toEqual({
       status: 402,
@@ -166,7 +177,7 @@ describe("members and invitations", () => {
     expect((await listMembers(db, ana, team.id)).members.map((m) => m.userId)).toEqual([ana.id, ben.id]);
   });
 
-  it("counts open invites toward the member limit", async () => {
+  it.runIf(PAID_PLANS_ENABLED)("counts open invites toward the member limit", async () => {
     const team = await createWorkspace(db, ana, "Studio");
     await db.workspaces.update({ id: team.id }, { plan: "pro" }); // 3 members
     await inviteMember(db, ana, team.id, { email: "x@example.com", role: "editor" }, req(), ENV);

@@ -21,7 +21,7 @@ import { EditorShot, ModuleFlow } from "@/components/landing/product-visuals";
 import { TemplateIcon } from "@/components/templates/template-icon";
 import { ThemeToggle } from "@/components/theme";
 import { buttonVariants } from "@/components/ui/button";
-import { priceLabel } from "@/core/plans";
+import { PAID_PLANS_ENABLED, priceLabel } from "@/core/plans";
 import { TEMPLATES } from "@/core/templates";
 import { cn } from "@/lib/utils";
 import { pageSettings } from "@/server/admin/settings";
@@ -94,6 +94,7 @@ export default async function Home() {
   const { headline, subheadline } = site.landing;
   const nav = buttonVariants({ variant: "ghost", size: "sm", className: "h-8 text-muted-foreground hover:text-foreground" });
   const plans = await pagePlans();
+  const showPricing = PAID_PLANS_ENABLED && plans.length > 0;
   const faq = site.faq;
   return (
     <div className="flex min-h-dvh flex-col">
@@ -110,9 +111,11 @@ export default async function Home() {
             <a href="#modules" className={nav}>
               Modules
             </a>
-            <a href="#pricing" className={nav}>
-              Pricing
-            </a>
+            {showPricing && (
+              <a href="#pricing" className={nav}>
+                Pricing
+              </a>
+            )}
             {faq.length > 0 && (
               <a href="#faq" className={nav}>
                 FAQ
@@ -154,7 +157,7 @@ export default async function Home() {
                 Try the demo
               </Link>
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">Free to start. No credit card.</p>
+            <p className="mt-3 text-xs text-muted-foreground">{PAID_PLANS_ENABLED ? "Free to start. No credit card." : "Free to use. No credit card."}</p>
           </div>
           <div className="mx-auto max-w-6xl px-6 pb-10">
             <ModuleFlow />
@@ -240,6 +243,8 @@ export default async function Home() {
           </div>
         </section>
 
+        {/* Paid plans off for the demo (PAID_PLANS_ENABLED in src/core/plans.ts): the pricing section is kept but not shown. */}
+        {showPricing && (
         <section id="pricing" className="scroll-mt-16 border-t border-border/60 py-20">
           <div className="mx-auto max-w-6xl px-6">
             <SectionHead
@@ -283,6 +288,7 @@ export default async function Home() {
             </ul>
           </div>
         </section>
+        )}
 
         {faq.length > 0 && (
           <section id="faq" className="scroll-mt-16 border-t border-border/60 py-20">
@@ -339,9 +345,11 @@ export default async function Home() {
             <Link href="/templates" className="hover:text-foreground">
               Templates
             </Link>
-            <a href="#pricing" className="hover:text-foreground">
-              Pricing
-            </a>
+            {showPricing && (
+              <a href="#pricing" className="hover:text-foreground">
+                Pricing
+              </a>
+            )}
             <Link href="/projects" className="hover:text-foreground">
               Projects
             </Link>

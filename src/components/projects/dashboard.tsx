@@ -32,6 +32,7 @@ import { Input, Label, Select, Textarea } from "@/components/ui/fields";
 import { ConfirmDialog, Menu } from "@/components/ui/overlays";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { MODULE_IDS, MODULE_LABEL } from "@/core/modules/common";
+import { PAID_PLANS_ENABLED } from "@/core/plans";
 import { DIALECT_LABEL } from "@/core/schema/dialects";
 import { DIALECTS } from "@/core/schema/types";
 import type { Dialect } from "@/core/schema/types";
@@ -613,7 +614,7 @@ export function ProjectsDashboard({
               { label: "Scratch editor (this browser)", icon: <SquareTerminal />, onSelect: () => router.push("/try") },
               "separator",
               { label: "Settings", icon: <Settings />, onSelect: () => router.push("/settings") },
-              { label: "Plan and usage", icon: <Gauge />, onSelect: () => router.push("/settings?tab=plan") },
+              { label: PAID_PLANS_ENABLED ? "Plan and usage" : "Usage", icon: <Gauge />, onSelect: () => router.push("/settings?tab=plan") },
               ...(isAdmin ? [{ label: "Admin", icon: <Shield />, onSelect: () => router.push("/admin") }] : []),
               "separator",
               { label: "Sign out", icon: <LogOut />, onSelect: () => void logout() },

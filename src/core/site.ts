@@ -5,6 +5,8 @@
  * the admin console (labels).
  */
 
+import { PAID_PLANS_ENABLED } from "./plans";
+
 export const FLAG_IDS = ["signups", "ai", "demoAi", "github", "invites"] as const;
 export type FlagId = (typeof FLAG_IDS)[number];
 
@@ -73,8 +75,15 @@ export const DEFAULT_FAQ: FaqItem[] = [
     a: "Workspaces have owner, editor and viewer roles, and any project can be shared with a view or comment link.",
   },
   {
-    q: "How does billing work?",
-    a: "The Free plan needs no card. Paid plans are billed monthly in rupees; upgrade requests are handled from your account settings.",
+    ...(PAID_PLANS_ENABLED
+      ? {
+          q: "How does billing work?",
+          a: "The Free plan needs no card. Paid plans are billed monthly in rupees; upgrade requests are handled from your account settings.",
+        }
+      : {
+          q: "Does it cost anything?",
+          a: "No. Archly is free to use right now, with no limits on projects, members or exports, and no card needed.",
+        }),
   },
 ];
 
