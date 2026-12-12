@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAID_PLANS_ENABLED } from "@/core/plans";
 import * as register from "@/app/api/auth/register/route";
 import * as projects from "@/app/api/projects/route";
 import * as manual from "@/app/api/projects/[id]/manual/route";
@@ -124,7 +125,7 @@ describe("POST /api/projects/:id/github", () => {
     for (const w of await db.workspaces.find({})) await db.workspaces.update({ id: w.id }, { plan: "pro" });
   });
 
-  it("refuses on the Free plan with a plan_limit error", async () => {
+  it.runIf(PAID_PLANS_ENABLED)("refuses on the Free plan with a plan_limit error", async () => {
     vi.stubGlobal("fetch", fakeGitHub().impl);
     for (const w of await db.workspaces.find({})) await db.workspaces.update({ id: w.id }, { plan: "free" });
     const r = await call(github.POST, { token: TOKEN, repo: "acme/shop", from: "empty" });

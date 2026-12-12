@@ -27,7 +27,7 @@ import { Input, Label, Select, Textarea } from "@/components/ui/fields";
 import { ConfirmDialog, Drawer, Menu } from "@/components/ui/overlays";
 import { TICKET_CATEGORIES, TICKET_CATEGORY_LABEL } from "@/core/site";
 import type { TicketCategory } from "@/core/site";
-import { atLimit, limitLabel, priceLabel } from "@/core/plans";
+import { atLimit, limitLabel, PAID_PLANS_ENABLED, priceLabel } from "@/core/plans";
 import type { PlanId } from "@/core/plans";
 import { api } from "@/lib/project-api";
 import type { AccountDTO, BillingDTO, MemberDTO, MembersDTO, TicketRecord, WorkspaceRole } from "@/lib/project-api";
@@ -43,7 +43,7 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number];
 const TAB: Record<SettingsTab, { label: string; icon: ReactNode }> = {
   profile: { label: "Profile", icon: <User /> },
   security: { label: "Password", icon: <ShieldCheck /> },
-  plan: { label: "Plan and usage", icon: <CreditCard /> },
+  plan: { label: PAID_PLANS_ENABLED ? "Plan and usage" : "Usage", icon: <CreditCard /> },
   members: { label: "Members", icon: <Users /> },
   help: { label: "Help", icon: <LifeBuoy /> },
 };
@@ -324,13 +324,17 @@ function PlanTab() {
   return (
     <div className="space-y-4">
       <Section
-        title={`${data.plan.name} plan`}
+        title={PAID_PLANS_ENABLED ? `${data.plan.name} plan` : "Usage"}
         description={
-          <>
-            {data.workspace.name} · {priceLabel(data.plan)}
-            {data.plan.priceMonthly > 0 ? " a month" : ""}
-            {data.workspace.planSince ? ` · since ${date(data.workspace.planSince)}` : ""}
-          </>
+          PAID_PLANS_ENABLED ? (
+            <>
+              {data.workspace.name} · {priceLabel(data.plan)}
+              {data.plan.priceMonthly > 0 ? " a month" : ""}
+              {data.workspace.planSince ? ` · since ${date(data.workspace.planSince)}` : ""}
+            </>
+          ) : (
+            `${data.workspace.name} · Archly is free to use right now: no limits on projects, members or exports.`
+          )
         }
       >
         <div className="grid gap-4 sm:grid-cols-3">
@@ -344,7 +348,8 @@ function PlanTab() {
         </p>
       </Section>
 
-      {data.pending && (
+      {/* Paid plans off for the demo (PAID_PLANS_ENABLED in src/core/plans.ts): upgrade requests, plan change and history are kept but not shown. */}
+      {PAID_PLANS_ENABLED && data.pending && (
         <div className="surface flex flex-wrap items-center gap-3 border-primary/30 bg-primary/5 p-4 text-sm">
           <CreditCard className="size-4 text-primary" aria-hidden />
           <p className="min-w-0 flex-1">
@@ -365,6 +370,7 @@ function PlanTab() {
         </div>
       )}
 
+      {PAID_PLANS_ENABLED && (
       <Section
         title="Change plan"
         description={owner ? "Upgrades start once the payment is confirmed. Moving to Free is immediate." : "Only the workspace owner can change the plan."}
@@ -389,8 +395,9 @@ function PlanTab() {
       >
         <PlanCards plans={data.plans} value={selected} onChange={(id) => owner && setChoice(id)} current={data.plan.id} />
       </Section>
+      )}
 
-      {data.history.length > 0 && (
+      {PAID_PLANS_ENABLED && data.history.length > 0 && (
         <Section title="History">
           <ul className="divide-y text-[13px]">
             {data.history.map((h) => (

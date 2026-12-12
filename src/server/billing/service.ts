@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { DEFAULT_PLANS, findPlan, limitLabel, PLAN_IDS } from "@/core/plans";
+import { DEFAULT_PLANS, effectivePlan, findPlan, limitLabel, PAID_PLANS_ENABLED, PLAN_IDS } from "@/core/plans";
 import type { PlanDef, PlanId, PlanLimits } from "@/core/plans";
 import { audit } from "@/server/admin/audit";
 import type { Actor } from "@/server/admin/audit";
@@ -65,8 +65,9 @@ export async function pagePlans(): Promise<PlanDef[]> {
   }
 }
 
+/** The workspace's plan with the limits actually enforced (see PAID_PLANS_ENABLED). */
 export async function workspacePlan(db: Db, workspace: Pick<WorkspaceRecord, "plan">): Promise<PlanDef> {
-  return findPlan(await listPlans(db), workspace.plan);
+  return effectivePlan(findPlan(await listPlans(db), workspace.plan));
 }
 
 class PlanLimitError extends HttpError {
@@ -161,7 +162,7 @@ export async function userPlan(db: Db, userId: string): Promise<PlanDef> {
   const owned = await db.workspaces.find({ ownerId: userId });
   const rank = (id: string | undefined) => (PLAN_IDS as readonly string[]).indexOf(findPlan(plans, id).id);
   const best = owned.reduce<string | undefined>((acc, w) => (rank(w.plan) > rank(acc) ? w.plan : acc), undefined);
-  return findPlan(plans, best);
+  return effectivePlan(findPlan(plans, best));
 }
 
 // ---------------------------------------------------------------- upgrades
@@ -207,6 +208,7 @@ export async function requestPlanChange(
   planId: string,
   note = "",
 ): Promise<{ applied: boolean; request: UpgradeDTO | null; checkout: Checkout | null }> {
+  if (!PAID_PLANS_ENABLED) throw new HttpError(403, "Plans aren't available right now: everything is free to use.");
   const plans = await listPlans(db);
   const target = plans.find((p) => p.id === planId && p.active);
   if (!target) throw new HttpError(400, "That plan is not available.");

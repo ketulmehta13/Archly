@@ -66,6 +66,28 @@ export const DEFAULT_PLANS: PlanDef[] = [
   },
 ];
 
+/**
+ * Paid plans switch. OFF for the demo: everyone can use everything for free,
+ * with no project, member or monthly AI limit (the global daily AI budget still
+ * applies), and the pricing, upgrade and "Plan" screens are hidden.
+ *
+ * Set to `true` to bring the ₹ plans back. Nothing else was removed: the plans
+ * table, the admin Plans and Upgrades pages, and every limit check are intact.
+ */
+export const PAID_PLANS_ENABLED = false;
+
+/** What every workspace gets while paid plans are off. */
+export const DEMO_LIMITS: PlanLimits = {
+  projects: null,
+  aiRequestsPerMonth: null,
+  members: null,
+  starterExport: true,
+  githubIssues: true,
+};
+
+/** The plan as enforced: unchanged with paid plans on, unlimited (demo) with them off. */
+export const effectivePlan = (plan: PlanDef): PlanDef => (PAID_PLANS_ENABLED ? plan : { ...plan, limits: DEMO_LIMITS });
+
 export const findPlan = (plans: readonly PlanDef[], id: string | undefined): PlanDef =>
   plans.find((p) => p.id === id) ?? plans.find((p) => p.id === "free") ?? DEFAULT_PLANS[0]!;
 
