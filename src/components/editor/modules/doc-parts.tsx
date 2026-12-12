@@ -521,31 +521,6 @@ export function RemoveButton({
   );
 }
 
-/** Remove action at the end of a drawer form. */
-export function RemoveRow({
-  label,
-  onClick,
-  disabled,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  if (disabled) return null;
-  return (
-    <div className="flex justify-end border-t pt-3">
-      <Button
-        size="sm"
-        variant="ghost"
-        className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-        onClick={onClick}
-      >
-        <Trash2 /> {label}
-      </Button>
-    </div>
-  );
-}
-
 /** Toggleable pill, used for linking items (roles, tables, features). */
 export function Chip({
   label,
