@@ -234,3 +234,15 @@ None found: no `console.log` (logging uses `console.info` / `console.error` deli
 | `src/mcp/cli.ts` | Loaded by path by the MCP build; not actually unused |
 | `CheckoutRequest`, `PaymentVerification` types in `src/server/billing/payments.ts` | Part of the Razorpay interface you asked to keep |
 | `ADMIN_SECTIONS` (`src/components/admin/console.tsx`), `ERROR_CODES` and `WARNING_CODES` (`src/core/ops/issues.ts`) | Only used to derive exported types; dropping `export` fails the no-unused-vars lint rule, so they stay exported |
+
+## Result
+
+| Category | Removed |
+| --- | --- |
+| 1. Files | 1 file (`src/core/index.ts`, 13 lines) |
+| 2. Exports and types | 17 unused names deleted (3 helpers / constants, 9 type aliases, 5 type re-exports); 4 unused re-exports removed (`parseSql`, `parsePrisma`, `FLAGS`, `toHistory`); 150 names made file-local; 3 kept exported (see check list) |
+| 3. Dependencies | 1 dev dependency (`eslint-plugin-react-hooks`) and its 27 transitive packages from `package-lock.json`; no platform bindings touched |
+| 4. Leftovers | 1 component (`RemoveRow`), 1 theme token (3 CSS lines) |
+| 5–7. Flags, assets, noise | nothing to remove |
+
+Client JavaScript (`.next/static`, 37 files): 3,454,278 bytes before, 3,454,260 bytes after. The bundler already tree-shook unused exports, so this cleanup is about the source, not the bundle. After every category: lint, typecheck, 582 unit tests and `npm run build` pass; `npm run mcp:build` also passes. A second knip run reports only the check-list items.
