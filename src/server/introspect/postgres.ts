@@ -20,7 +20,7 @@ import { HttpError } from "@/server/http";
  * live imports get the same sanitising and validation as pasted SQL.
  */
 
-export interface PgClientLike {
+interface PgClientLike {
   connect(): Promise<unknown>;
   query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
   end(): Promise<void>;
@@ -59,7 +59,7 @@ export interface IntrospectResult {
 }
 
 /** pg_class.reltuples is -1 (PostgreSQL 14+) or 0 for tables that were never vacuumed or analyzed. */
-export function rowEstimates(tables: Record<string, unknown>[]): Record<string, number> {
+function rowEstimates(tables: Record<string, unknown>[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const t of tables) {
     const n = Number(t.row_estimate);
@@ -68,7 +68,7 @@ export function rowEstimates(tables: Record<string, unknown>[]): Record<string, 
   return out;
 }
 
-export const MAX_TABLES = 300;
+const MAX_TABLES = 300;
 export const SCHEMA_NAME_RE = /^[A-Za-z_][A-Za-z0-9_$]{0,62}$/;
 
 const CONNECT_TIMEOUT_MS = 8_000;

@@ -111,7 +111,7 @@ function mapTags(spec: Spec, fn: (tags: Spec["tableTags"][string]) => Spec["tabl
 }
 
 /** Removes every reference to a role across the spec. */
-export function dropRoleRefs(spec: Spec, roleId: string): Spec {
+function dropRoleRefs(spec: Spec, roleId: string): Spec {
   const tableTags = mapTags(spec, (tags) => ({ ...tags, roles: tags.roles.filter((r) => r !== roleId) }));
   const backend = {
     ...spec.backend,
@@ -130,7 +130,7 @@ export function dropRoleRefs(spec: Spec, roleId: string): Spec {
 }
 
 /** Removes every reference to a feature across the spec. */
-export function dropFeatureRefs(spec: Spec, featureId: string): Spec {
+function dropFeatureRefs(spec: Spec, featureId: string): Spec {
   const tableTags = mapTags(spec, (tags) => ({ ...tags, features: tags.features.filter((f) => f !== featureId) }));
   return { ...spec, tableTags };
 }

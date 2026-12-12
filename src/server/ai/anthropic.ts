@@ -8,7 +8,7 @@ import type { AiProvider, CompletionRequest } from "./types";
  */
 
 const ENDPOINT = "https://api.anthropic.com/v1/messages";
-export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
+const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 const TOOLS = {
   draft: { name: "propose_schema_ops", description: "Propose the reply and the list of schema ops for the user to review." },
   ask: { name: "answer_with_sql", description: "Answer the question with one read-only SQL query and a short explanation." },

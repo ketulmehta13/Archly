@@ -6,9 +6,7 @@ import type { Dialect, Schema } from "../schema/types";
 import { parsePrisma } from "./prisma";
 import { MAX_IMPORT_BYTES, parseSql } from "./sql";
 
-export { parseSql, MAX_IMPORT_BYTES } from "./sql";
-export { parsePrisma } from "./prisma";
-export type { ParsedImport } from "./sql";
+export { MAX_IMPORT_BYTES } from "./sql";
 
 export const IMPORT_FORMATS = ["sql", "prisma"] as const;
 export type ImportFormat = (typeof IMPORT_FORMATS)[number];

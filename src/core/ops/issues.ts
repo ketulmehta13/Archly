@@ -57,7 +57,7 @@ export const WARNING_CODES = [
 ] as const;
 export type WarningCode = (typeof WARNING_CODES)[number];
 
-export interface OpIssue<C extends string = ErrorCode | WarningCode> {
+interface OpIssue<C extends string = ErrorCode | WarningCode> {
   /** Index into the submitted ops array. */
   opIndex: number;
   /** Location within the op, e.g. "ops[2].from.columns[0]". */

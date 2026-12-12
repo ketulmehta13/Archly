@@ -14,11 +14,11 @@ import type { AiProvider, ChatTurn, TokenUsage } from "./types";
  * once. The SQL is shown to the user, never executed.
  */
 
-export const askResponseSchema = z.object({
+const askResponseSchema = z.object({
   sql: z.string().max(20_000),
   explanation: z.string().max(4_000),
 });
-export type AskAnswer = z.infer<typeof askResponseSchema>;
+type AskAnswer = z.infer<typeof askResponseSchema>;
 
 export type AskResult =
   | ({ ok: true; attempts: number; usage: TokenUsage } & AskAnswer)
@@ -30,7 +30,7 @@ export type AskResult =
       usage: TokenUsage;
     };
 
-export function buildAskSystemPrompt(dialect: Dialect): string {
+function buildAskSystemPrompt(dialect: Dialect): string {
   return `You are Archly's query assistant. You answer questions about a ${DIALECT_LABEL[dialect]} database by writing ONE SQL query against the schema you are given.
 
 Rules:

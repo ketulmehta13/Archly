@@ -112,7 +112,7 @@ export function createTable(dialect: Dialect, t: Table, enums: EnumDef[]): strin
   return out.join("\n");
 }
 
-export function pgComments(t: Table): string[] {
+function pgComments(t: Table): string[] {
   const out: string[] = [];
   const tn = quoteIdent("postgres", t.name);
   if (t.comment) out.push(`COMMENT ON TABLE ${tn} IS ${quoteString(t.comment)};`);

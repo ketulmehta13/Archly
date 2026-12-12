@@ -26,7 +26,7 @@ export function estimate(r: Requirements): Estimate {
 }
 
 /** More MVP features than this usually means the MVP is not minimal. */
-export const MVP_FEATURE_LIMIT = 12;
+const MVP_FEATURE_LIMIT = 12;
 
 export function validateRequirements(r: Requirements): SpecIssue[] {
   const issues: SpecIssue[] = [];

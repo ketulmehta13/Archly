@@ -6,10 +6,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * production); development falls back to a fixed, clearly-insecure value.
  */
 
-export const SESSION_COOKIE = "archly_session";
+const SESSION_COOKIE = "archly_session";
 /** Cookie names used before the rename. Still accepted when reading, cleared on sign-out, never set. */
-export const LEGACY_SESSION_COOKIES = ["dd_session"] as const;
-export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const LEGACY_SESSION_COOKIES = ["dd_session"] as const;
+const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 export class AuthConfigError extends Error {}
 
@@ -71,7 +71,7 @@ export function sessionCookie(token: string, env: Env = process.env): string {
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}${secureFlag(env)}`;
 }
 
-export function clearedSessionCookie(env: Env = process.env, name: string = SESSION_COOKIE): string {
+function clearedSessionCookie(env: Env = process.env, name: string = SESSION_COOKIE): string {
   return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(env)}`;
 }
 

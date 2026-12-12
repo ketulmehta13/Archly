@@ -12,7 +12,7 @@ import type { Cardinality, Id, ReferentialAction, Schema } from "@/core/schema/t
 export const TABLE_WIDTH = 272;
 export const HEADER_HEIGHT = 40;
 export const ROW_HEIGHT = 28;
-export const NODE_PADDING = 8;
+const NODE_PADDING = 8;
 export const ENUM_WIDTH = 200;
 export const ENUM_ROW_HEIGHT = 24;
 
@@ -38,7 +38,7 @@ export interface ColumnView {
   change?: ChangeKind;
 }
 
-export type TableNodeData = {
+type TableNodeData = {
   tableId: Id;
   name: string;
   comment?: string;
@@ -47,7 +47,7 @@ export type TableNodeData = {
   change?: ChangeKind;
 };
 
-export type EnumNodeData = {
+type EnumNodeData = {
   enumId: Id;
   name: string;
   values: string[];
@@ -55,7 +55,7 @@ export type EnumNodeData = {
   change?: ChangeKind;
 };
 
-export type RelationEdgeData = {
+type RelationEdgeData = {
   relationId?: Id;
   name: string;
   cardinality: Cardinality;

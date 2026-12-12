@@ -20,13 +20,13 @@ import type { ColumnTypeInput, Op } from "./types";
  * Builders take ids (what the UI has) and emit name-based ops.
  */
 
-export function tableById(s: Schema, id: Id): Table {
+function tableById(s: Schema, id: Id): Table {
   const t = s.tables.find((t) => t.id === id);
   if (!t) throw new Error(`Unknown table id ${id}`);
   return t;
 }
 
-export function columnById(t: Table, id: Id): Column {
+function columnById(t: Table, id: Id): Column {
   const c = t.columns.find((c) => c.id === id);
   if (!c) throw new Error(`Unknown column id ${id} in ${t.name}`);
   return c;

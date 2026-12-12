@@ -63,7 +63,7 @@ const pageRoute = (apiPath: string) =>
   normalizeRoute(apiPath.replace(/^\/api(?:\/v\d+)?(?=\/|$)/, "") || "/");
 
 /** Pages for each backend resource: a list page, a detail page and a "new" page where the API allows it. */
-export function pagesFromEndpoints(spec: Spec): PageDraft[] {
+function pagesFromEndpoints(spec: Spec): PageDraft[] {
   const byResource = new Map<string, Endpoint[]>();
   for (const e of spec.backend.endpoints) byResource.set(e.resource, [...(byResource.get(e.resource) ?? []), e]);
   const drafts: PageDraft[] = [];
@@ -102,7 +102,7 @@ export function pagesFromEndpoints(spec: Spec): PageDraft[] {
 }
 
 /** One page per MVP feature, for apps that have no API yet. */
-export function pagesFromFeatures(spec: Spec): PageDraft[] {
+function pagesFromFeatures(spec: Spec): PageDraft[] {
   return spec.requirements.features
     .filter((f) => f.priority === "mvp")
     .map((f) => ({ name: f.name, route: `/${kebab(f.name)}`, purpose: f.description, roles: [], data: [] }));

@@ -10,7 +10,7 @@ import type { SpecOp } from "../ops/spec";
 
 export type IssueSeverity = "error" | "warning" | "info";
 
-export interface IssueTarget {
+interface IssueTarget {
   /** e.g. "feature", "role", "story", "table", "endpoint", "page", "color". */
   kind: string;
   id: string;
@@ -32,7 +32,7 @@ export interface SpecIssue {
   primary?: boolean;
 }
 
-export const SEVERITY_ORDER: Record<IssueSeverity, number> = { error: 0, warning: 1, info: 2 };
+const SEVERITY_ORDER: Record<IssueSeverity, number> = { error: 0, warning: 1, info: 2 };
 
 export const sortIssues = (issues: SpecIssue[]): SpecIssue[] =>
   [...issues].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.id.localeCompare(b.id));

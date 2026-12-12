@@ -6,9 +6,7 @@ import { createMockProvider } from "./mock";
 import type { AiProvider } from "./types";
 
 export { draftWithRetry } from "./draft";
-export type { DraftResult } from "./draft";
 export { AiConfigError, AiProviderError } from "./types";
-export type { ChatTurn } from "./types";
 
 /** The configured provider. Keys never leave the server. */
 export function getProvider(env: Record<string, string | undefined> = process.env): AiProvider {

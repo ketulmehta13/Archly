@@ -34,7 +34,7 @@ export const DESIGN_EXAMPLE = `Example. Request: "calm and trustworthy for a cli
  {"op":"setColor","token":"primary","value":"#15803d"},
  {"op":"fixContrast"}]}`;
 
-export function designToText(spec: Spec): string {
+function designToText(spec: Spec): string {
   const d = spec.design;
   const lines = [
     `Preset: ${findPreset(d.presetId)?.name ?? "custom"}.`,

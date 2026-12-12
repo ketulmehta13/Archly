@@ -19,7 +19,6 @@ import { HttpError } from "@/server/http";
 
 const wid = (prefix: string) => `${prefix}_${randomBytes(12).toString("base64url")}`;
 
-export const WORKSPACE_ROLES: readonly WorkspaceRole[] = ["viewer", "editor", "owner"];
 export type Need = "view" | "edit" | "manage";
 const RANK: Record<WorkspaceRole, number> = { viewer: 0, editor: 1, owner: 2 };
 const NEED: Record<Need, number> = { view: 0, edit: 1, manage: 2 };
@@ -34,7 +33,7 @@ export interface WorkspaceDTO {
   createdAt: number;
 }
 
-export const toWorkspaceDTO = (w: WorkspaceRecord, role: WorkspaceRole): WorkspaceDTO => ({
+const toWorkspaceDTO = (w: WorkspaceRecord, role: WorkspaceRole): WorkspaceDTO => ({
   id: w.id,
   name: w.name,
   personal: w.personal,
@@ -42,7 +41,7 @@ export const toWorkspaceDTO = (w: WorkspaceRecord, role: WorkspaceRole): Workspa
   createdAt: w.createdAt,
 });
 
-export const MAX_WORKSPACES_PER_USER = 20;
+const MAX_WORKSPACES_PER_USER = 20;
 
 const cleanName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 60);
 

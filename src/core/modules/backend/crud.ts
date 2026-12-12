@@ -48,7 +48,7 @@ export function fieldTypeOf(type: ColumnType): FieldType {
 }
 
 /** URL segment for a table: snake_case → kebab-case ("order_items" → "order-items"). */
-export const resourcePath = (table: string) => table.toLowerCase().replace(/_/g, "-");
+const resourcePath = (table: string) => table.toLowerCase().replace(/_/g, "-");
 
 const generated = (t: Table, c: Column) =>
   (t.primaryKey.includes(c.id) && c.default !== undefined) ||
@@ -118,10 +118,3 @@ export function crudEndpoints(
   return out;
 }
 
-/** The CRUD action an endpoint performs, from its method and path shape. */
-export function crudActionOf(method: HttpMethod): CrudAction {
-  if (method === "GET") return "read";
-  if (method === "POST") return "create";
-  if (method === "DELETE") return "delete";
-  return "update";
-}

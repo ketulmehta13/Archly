@@ -37,7 +37,7 @@ import { PlanCards, VerifyNotice } from "./journey";
 
 /** Account settings: profile, password, the workspace's plan and usage, its members, and support requests. */
 
-export const SETTINGS_TABS = ["profile", "security", "plan", "members", "help"] as const;
+const SETTINGS_TABS = ["profile", "security", "plan", "members", "help"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 const TAB: Record<SettingsTab, { label: string; icon: ReactNode }> = {

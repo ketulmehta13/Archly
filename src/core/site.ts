@@ -36,9 +36,9 @@ export const FLAGS: Record<FlagId, { label: string; description: string; default
   },
 };
 
-export type BannerTone = "info" | "warning";
+type BannerTone = "info" | "warning";
 
-export interface SiteBanner {
+interface SiteBanner {
   text: string;
   href: string;
   tone: BannerTone;

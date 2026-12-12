@@ -135,10 +135,10 @@ export function checkSpec(spec: Spec): SpecIssue[] {
 
 // --- Health score ----------------------------------------------------------
 
-export const PENALTY: Record<IssueSeverity, number> = { error: 12, warning: 4, info: 1 };
+const PENALTY: Record<IssueSeverity, number> = { error: 12, warning: 4, info: 1 };
 const COMPLETION: Record<ModuleStatus, number> = { empty: 0, started: 50, done: 100 };
 
-export interface ModuleHealth {
+interface ModuleHealth {
   module: ModuleId;
   status: ModuleStatus;
   /** 0–100. An empty module scores 0: there is nothing to build from. */
@@ -156,7 +156,7 @@ export interface Health {
   issues: SpecIssue[];
 }
 
-export const GRADE_LABEL: Record<Health["grade"], string> = {
+const GRADE_LABEL: Record<Health["grade"], string> = {
   ready: "Ready to build",
   good: "Good",
   "needs-work": "Needs work",

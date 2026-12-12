@@ -28,7 +28,7 @@ interface AskState {
 
 let nextId = 1;
 
-export const useAsk = create<AskState>()((set, get) => ({
+const useAsk = create<AskState>()((set, get) => ({
   entries: [],
   ask: async (question) => {
     const q = question.trim();

@@ -14,13 +14,13 @@ import { deepEqual } from "@/core/util";
  * root; nothing outside it is read or written.
  */
 
-export const SCHEMA_FILE = "archly.schema.json";
-export const STATE_DIR = ".archly";
+const SCHEMA_FILE = "archly.schema.json";
+const STATE_DIR = ".archly";
 /** File names used before Archly was renamed Archly. */
-export const LEGACY_SCHEMA_FILE = "draftdb.schema.json";
-export const LEGACY_STATE_DIR = ".draftdb";
+const LEGACY_SCHEMA_FILE = "draftdb.schema.json";
+const LEGACY_STATE_DIR = ".draftdb";
 /** Largest file the server will read (schema, version or import source). */
-export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 /** An expected failure, reported to the client as a tool error rather than thrown as a protocol error. */
 export class ToolError extends Error {}

@@ -12,13 +12,13 @@ import type { Spec } from "../spec/types";
  * from the same blocks, so they never disagree.
  */
 
-export type Block =
+type Block =
   | { kind: "p"; text: string }
   | { kind: "list"; items: string[] }
   | { kind: "table"; head: string[]; rows: string[][] }
   | { kind: "h3"; text: string };
 
-export interface DocSection {
+interface DocSection {
   title: string;
   blocks: Block[];
 }

@@ -41,7 +41,7 @@ export type JobTrigger = (typeof JOB_TRIGGERS)[number];
 
 const name = z.string().min(1).max(120);
 
-export const fieldSchema = z.strictObject({
+const fieldSchema = z.strictObject({
   name: z.string().min(1).max(80),
   type: z.enum(FIELD_TYPES),
   required: z.boolean(),
@@ -50,7 +50,7 @@ export const fieldSchema = z.strictObject({
   source: z.strictObject({ tableId: idString, columnId: idString }).nullable(),
 });
 
-export const endpointSchema = z.strictObject({
+const endpointSchema = z.strictObject({
   id: idString,
   method: z.enum(HTTP_METHODS),
   path: z.string().min(1).max(200),
@@ -66,13 +66,13 @@ export const endpointSchema = z.strictObject({
   tables: z.array(idString).max(50),
 });
 
-export const permissionSchema = z.strictObject({
+const permissionSchema = z.strictObject({
   roleId: idString,
   resource: z.string().min(1).max(80),
   actions: z.array(z.enum(CRUD_ACTIONS)).max(4),
 });
 
-export const jobSchema = z.strictObject({
+const jobSchema = z.strictObject({
   id: idString,
   name,
   trigger: z.enum(JOB_TRIGGERS),
@@ -82,7 +82,7 @@ export const jobSchema = z.strictObject({
   tables: z.array(idString).max(50),
 });
 
-export const envVarSchema = z.strictObject({
+const envVarSchema = z.strictObject({
   id: idString,
   name: z.string().min(1).max(80),
   description: z.string().max(300),
@@ -103,9 +103,7 @@ export const backendSchema = z.strictObject({
 
 export type Field = z.infer<typeof fieldSchema>;
 export type Endpoint = z.infer<typeof endpointSchema>;
-export type Permission = z.infer<typeof permissionSchema>;
 export type Job = z.infer<typeof jobSchema>;
-export type EnvVar = z.infer<typeof envVarSchema>;
 export type Backend = z.infer<typeof backendSchema>;
 
 export function emptyBackend(): Backend {

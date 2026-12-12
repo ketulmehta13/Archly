@@ -40,7 +40,7 @@ export type ModuleDraftResult =
 
 const responseSchema = z.object({ reply: z.string().max(4000), ops: z.array(z.unknown()) });
 
-export function moduleSystemPrompt(module: ModuleId, agent: ModuleAgent, instructions?: string): string {
+function moduleSystemPrompt(module: ModuleId, agent: ModuleAgent, instructions?: string): string {
   const label = MODULE_LABEL[module];
   return `You are Archly's ${label} agent, ${agent.role}. You edit ONLY the ${label} part of an app blueprint by proposing a list of operations ("ops"). The user reviews your ops before anything is applied. Other parts of the blueprint may be shown to you as read-only context: never try to change them.
 
@@ -58,7 +58,7 @@ ${agent.reference}
 ${agent.example}`;
 }
 
-export function moduleJsonSchema(module: ModuleId): Record<string, unknown> {
+function moduleJsonSchema(module: ModuleId): Record<string, unknown> {
   return {
     type: "object",
     properties: {

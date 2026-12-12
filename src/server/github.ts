@@ -13,7 +13,7 @@ export const REPO_RE = /^(?!\.+\/)[A-Za-z0-9_.-]{1,100}\/(?!\.+$)[A-Za-z0-9_.-]{
 export const BRANCH_RE = /^(?!.*\.\.)(?!\/)(?!.*\/$)[A-Za-z0-9._/-]{1,100}$/;
 export const PATH_RE = /^(?!.*\.\.)(?!\/)[A-Za-z0-9_./-]{1,200}$/;
 
-export interface PrFile {
+interface PrFile {
   path: string;
   content: string;
 }

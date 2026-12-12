@@ -47,7 +47,7 @@ export const CATEGORIES = [
   "scoped",
   "schema-wide",
 ] as const;
-export type Category = (typeof CATEGORIES)[number];
+type Category = (typeof CATEGORIES)[number];
 
 export interface EvalCase {
   id: string;
@@ -178,7 +178,7 @@ export interface CaseResult {
   retryProblems?: string[];
 }
 
-export interface CategoryStats {
+interface CategoryStats {
   cases: number;
   passed: number;
   accuracy: number;
@@ -211,7 +211,7 @@ export interface Summary {
 }
 
 /** USD per 1M tokens, as stored in evals/pricing.json. */
-export interface ModelPrice {
+interface ModelPrice {
   input: number;
   output: number;
   cachedInput?: number;

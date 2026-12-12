@@ -1,6 +1,6 @@
 import type { Id } from "./types";
 
-export type IdPrefix =
+type IdPrefix =
   | "tbl"
   | "col"
   | "rel"

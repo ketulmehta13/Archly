@@ -12,7 +12,7 @@ import { HttpError } from "@/server/http";
  */
 
 export const MAX_OPEN_TICKETS = 5;
-export const MAX_MESSAGES = 50;
+const MAX_MESSAGES = 50;
 const tid = () => `tkt_${randomBytes(9).toString("base64url")}`;
 
 function clean(body: string): string {

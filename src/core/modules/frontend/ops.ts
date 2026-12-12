@@ -79,7 +79,7 @@ type DataInput = z.infer<typeof dataInput>;
 export const FRONTEND_OP_KINDS: readonly string[] = frontendOpSchema.options.map((o) => o.shape.op.value);
 
 /** A page by id, name or route. */
-export function findPage(f: Frontend, ref: string, field = "page"): Page {
+function findPage(f: Frontend, ref: string, field = "page"): Page {
   const byIdOrName = f.pages.find((p) => p.id === ref) ?? f.pages.find((p) => sameItemName(p.name, ref));
   if (byIdOrName) return byIdOrName;
   if (/^[/:{[a-z0-9]/i.test(ref.trim()) && ref.includes("/")) {

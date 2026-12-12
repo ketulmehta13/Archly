@@ -20,7 +20,7 @@ Counted per name (knip lists 64 lines of exports and 32 of types; several names 
 | File | Name | Kind | Action | Why |
 | --- | --- | --- | --- | --- |
 | `src/components/account/settings.tsx` | `SETTINGS_TABS` | value | **unexport** | used only inside its own file |
-| `src/components/admin/console.tsx` | `ADMIN_SECTIONS` | value | **unexport** | used only inside its own file |
+| `src/components/admin/console.tsx` | `ADMIN_SECTIONS` | value | **check** (kept exported) | only used to derive an exported type (`typeof ADMIN_SECTIONS[number]`); unexporting fails the no-unused-vars lint rule |
 | `src/components/comments/comment-ui.tsx` | `targetLabel` | value | **unexport** | used only inside its own file |
 | `src/components/comments/comment-ui.tsx` | `CommentItem` | value | **unexport** | used only inside its own file |
 | `src/components/editor/chat/ai-command-bar.tsx` | `usePendingDraft` | value | **unexport** | used only inside its own file |
@@ -73,8 +73,8 @@ Counted per name (knip lists 64 lines of exports and 32 of types; several names 
 | `src/core/ops/builders.ts` | `tableById` | value | **unexport** | used only inside its own file |
 | `src/core/ops/builders.ts` | `columnById` | value | **unexport** | used only inside its own file |
 | `src/core/ops/describe.ts` | `describeTypeInput` | value | **unexport** | used only inside its own file |
-| `src/core/ops/issues.ts` | `ERROR_CODES` | value | **unexport** | used only inside its own file |
-| `src/core/ops/issues.ts` | `WARNING_CODES` | value | **unexport** | used only inside its own file |
+| `src/core/ops/issues.ts` | `ERROR_CODES` | value | **check** (kept exported) | only used to derive an exported type (`typeof ERROR_CODES[number]`); unexporting fails the no-unused-vars lint rule |
+| `src/core/ops/issues.ts` | `WARNING_CODES` | value | **check** (kept exported) | only used to derive an exported type (`typeof WARNING_CODES[number]`); unexporting fails the no-unused-vars lint rule |
 | `src/core/ops/spec.ts` | `APPLY_ORDER` | value | **unexport** | used only inside its own file |
 | `src/core/ops/spec.ts` | `specOpSchema` | value | **unexport** | used only inside its own file |
 | `src/core/ops/types.ts` | `columnTypeInputSchema` | value | **unexport** | used only inside its own file |
@@ -233,3 +233,4 @@ None found: no `console.log` (logging uses `console.info` / `console.error` deli
 | --- | --- |
 | `src/mcp/cli.ts` | Loaded by path by the MCP build; not actually unused |
 | `CheckoutRequest`, `PaymentVerification` types in `src/server/billing/payments.ts` | Part of the Razorpay interface you asked to keep |
+| `ADMIN_SECTIONS` (`src/components/admin/console.tsx`), `ERROR_CODES` and `WARNING_CODES` (`src/core/ops/issues.ts`) | Only used to derive exported types; dropping `export` fails the no-unused-vars lint rule, so they stay exported |

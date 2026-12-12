@@ -94,7 +94,7 @@ export function SettingsPopover({
 }
 
 /** Faded sample rows: what a list module looks like once filled, behind its empty state. */
-export function SkeletonList({
+function SkeletonList({
   rows = 4,
   badge,
 }: {

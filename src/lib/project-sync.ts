@@ -139,4 +139,3 @@ export function stop(reset = true) {
   }
 }
 
-export const currentProjectId = () => projectId;

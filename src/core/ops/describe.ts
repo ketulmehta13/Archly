@@ -2,7 +2,7 @@ import type { ColumnTypeInput, Op } from "./types";
 
 /** One-line, human-readable summaries of ops for chat, review and history. */
 
-export function describeTypeInput(t: ColumnTypeInput): string {
+function describeTypeInput(t: ColumnTypeInput): string {
   switch (t.kind) {
     case "string":
       return `string(${t.length})`;

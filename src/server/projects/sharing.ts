@@ -17,8 +17,8 @@ import { newId, ownedProject } from "./service";
  */
 
 export type ShareRole = ShareRecord["role"];
-export const MAX_SHARES_PER_PROJECT = 20;
-export const MAX_COMMENTS_PER_PROJECT = 2000;
+const MAX_SHARES_PER_PROJECT = 20;
+const MAX_COMMENTS_PER_PROJECT = 2000;
 
 export interface ShareDTO {
   id: string;
@@ -48,7 +48,7 @@ export interface SharedProjectDTO {
 
 const toShareDTO = (s: ShareRecord): ShareDTO => ({ id: s.id, token: s.token, role: s.role, createdAt: s.createdAt });
 
-export const toCommentDTO = (c: CommentRecord, viewerId: string | null, owner = false): CommentDTO => ({
+const toCommentDTO = (c: CommentRecord, viewerId: string | null, owner = false): CommentDTO => ({
   id: c.id,
   authorName: c.authorName,
   mine: owner || (viewerId !== null && c.authorId === viewerId),
@@ -89,7 +89,7 @@ export async function revokeShare(db: Db, userId: string, projectId: string, sha
 const TOKEN = /^[A-Za-z0-9_-]{32}$/;
 
 /** The project behind an active share token, or 404. */
-export async function resolveShare(db: Db, token: string): Promise<{ share: ShareRecord; project: ProjectRecord }> {
+async function resolveShare(db: Db, token: string): Promise<{ share: ShareRecord; project: ProjectRecord }> {
   if (!TOKEN.test(token)) throw new HttpError(404, "This link doesn't exist or was revoked.");
   const share = await db.shares.findOne({ token, revokedAt: null });
   const project = share && (await db.projects.findOne({ id: share.projectId }));
@@ -97,7 +97,7 @@ export async function resolveShare(db: Db, token: string): Promise<{ share: Shar
   return { share, project };
 }
 
-export const toSharedProject = (p: ProjectRecord): SharedProjectDTO => ({
+const toSharedProject = (p: ProjectRecord): SharedProjectDTO => ({
   name: p.name,
   dialect: p.dialect,
   schema: p.currentSchema,

@@ -48,7 +48,7 @@ Example. Request: "users can write posts". Response:
 }
 
 /** The request turn: current schema plus the user's message. */
-export function buildRequestTurn(schema: Schema, request: string, focus?: string): string {
+function buildRequestTurn(schema: Schema, request: string, focus?: string): string {
   const scope = focus ? `\n\n${scopeInstruction(focus)}` : "";
   return `Current schema:\n${schemaToText(schema)}${scope}\n\nRequest: ${request}`;
 }

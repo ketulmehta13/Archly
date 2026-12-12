@@ -58,7 +58,7 @@ export function fixedToken(c: ColorTokens, token: ColorToken): string {
 }
 
 /** Fixes every failing pair of a mode by nudging the foreground tokens. */
-export function fixContrastTokens(c: ColorTokens): ColorTokens {
+function fixContrastTokens(c: ColorTokens): ColorTokens {
   let next = { ...c };
   // Twice: fixing primary for links can affect the button label check, and vice versa.
   for (let pass = 0; pass < 2; pass++)
