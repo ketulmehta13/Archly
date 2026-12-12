@@ -63,7 +63,10 @@ export async function POST(req: Request): Promise<Response> {
     } catch (e) {
       if (e instanceof AiProviderError) {
         console.error(`[ai] ${provider.name} failed:`, e.message);
-        throw new HttpError(e.status === 429 ? 429 : 502, "The AI provider failed to respond. Try again.");
+        throw new HttpError(
+          e.status === 429 ? 429 : 502,
+          e.status && e.status >= 500 ? "The AI service is busy right now. Wait a moment and try again." : "The AI provider failed to respond. Try again.",
+        );
       }
       if (signal.aborted) throw new HttpError(504, "The AI took too long to respond.");
       throw e;

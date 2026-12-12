@@ -62,7 +62,9 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
         status,
         status === 429
           ? "The AI provider is rate limiting requests. Try again shortly."
-          : "The AI provider failed to respond. Try again.",
+          : e.status && e.status >= 500
+            ? "The AI service is busy right now. Wait a moment and try again; your project is unchanged."
+            : "The AI provider failed to respond. Try again.",
       );
     }
     if (signal.aborted) throw new HttpError(504, "The AI took too long to respond. Try a smaller request.");

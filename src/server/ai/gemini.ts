@@ -15,11 +15,57 @@ interface GeminiResponse {
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number };
 }
 
-export function createGeminiProvider(apiKey: string, model = DEFAULT_GEMINI_MODEL): AiProvider {
+/** Tried when the main model stays overloaded (a stable, widely available model). */
+const FALLBACK_GEMINI_MODEL = "gemini-2.5-flash-lite";
+/** Gemini's "busy" answers (e.g. 503 "model is currently experiencing high demand"): worth retrying. */
+const BUSY = new Set([500, 502, 503, 504]);
+const BACKOFF_MS = [800, 2000];
+
+const wait = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => (clearTimeout(t), reject(signal.reason)), { once: true });
+  });
+
+/**
+ * Gemini with overload handling: a busy answer is retried with a short
+ * backoff, then sent once to the fallback model. Other errors fail at once.
+ */
+export function createGeminiProvider(
+  apiKey: string,
+  model = DEFAULT_GEMINI_MODEL,
+  fallbackModel: string | null = FALLBACK_GEMINI_MODEL,
+  backoffMs: readonly number[] = BACKOFF_MS,
+): AiProvider {
+  const single = createSingleModel(apiKey, model);
+  const fallback = fallbackModel && fallbackModel !== model ? createSingleModel(apiKey, fallbackModel) : null;
   return {
     name: "gemini",
     model,
     async complete(req: CompletionRequest): Promise<string> {
+      let last: unknown;
+      for (let attempt = 0; attempt <= backoffMs.length; attempt++) {
+        try {
+          return await single(req);
+        } catch (e) {
+          if (!(e instanceof AiProviderError) || !e.status || !BUSY.has(e.status)) throw e;
+          last = e;
+          if (attempt < backoffMs.length) await wait(backoffMs[attempt]!, req.signal);
+        }
+      }
+      if (fallback) {
+        console.warn(`[ai] gemini ${model} is busy; trying ${fallbackModel}`);
+        return fallback(req);
+      }
+      throw last;
+    },
+  };
+}
+
+function createSingleModel(apiKey: string, model: string) {
+  return async (req: CompletionRequest): Promise<string> => {
+    {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const body = {
         systemInstruction: { parts: [{ text: req.system }] },
@@ -59,6 +105,6 @@ export function createGeminiProvider(apiKey: string, model = DEFAULT_GEMINI_MODE
       const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
       if (!text) throw new AiProviderError("Gemini returned an empty response.");
       return text;
-    },
+    }
   };
 }
