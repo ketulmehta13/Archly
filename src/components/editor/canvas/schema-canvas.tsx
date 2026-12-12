@@ -155,7 +155,8 @@ export function SchemaCanvas() {
     return Boolean(a && b && a !== b);
   }, []);
 
-  const empty = schema.tables.length === 0 && schema.enums.length === 0;
+  // What's on the canvas, previewed draft included: no empty state over draft tables.
+  const empty = displaySchema.tables.length === 0 && displaySchema.enums.length === 0;
 
   return (
     <div className="relative h-full w-full">
@@ -206,7 +207,7 @@ export function SchemaCanvas() {
           pannable
           zoomable
           nodeClassName={(n) => (n.type === "enum" ? "dd-mini-enum" : "dd-mini-table")}
-          className="!overflow-hidden !rounded-lg !border !shadow-surface"
+          className="!overflow-hidden !rounded-lg !border !shadow-surface max-md:!hidden"
           ariaLabel="Diagram overview"
         />
       </ReactFlow>

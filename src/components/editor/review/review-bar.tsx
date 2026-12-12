@@ -28,7 +28,13 @@ export function ReviewBar({
   const summary = preview.ok ? summarizeDiff(preview.before, preview.after, preview.changes) : null;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4",
+        // Stay clear of the open AI drawer, like the module review bar.
+        chatOpen && "md:pr-[424px]",
+      )}
+    >
       <div
         role="region"
         aria-label="Draft review"

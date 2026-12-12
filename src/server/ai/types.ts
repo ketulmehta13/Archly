@@ -27,6 +27,8 @@ export interface CompletionRequest {
     /** Set for a module agent's draft (requirements, backend, frontend, design). */
     module?: ModuleId;
     spec?: Spec;
+    /** The app's requirements, sent with a database draft. */
+    requirements?: Spec["requirements"];
   };
   signal?: AbortSignal;
   /** Called by providers that report token usage, once per completion. */

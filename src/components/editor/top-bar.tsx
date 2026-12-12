@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, PanelRight, Redo2, Undo2 } from "lucide-react";
+import { PanelRight, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -93,7 +93,6 @@ export function TopBar({ ready }: { ready: boolean }) {
   const canUndo = useWorkspace(selectCanUndo);
   const canRedo = useWorkspace(selectCanRedo);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
-  const exportOpen = useUi((s) => s.exportOpen);
   const workspaceName = useWorkspaceName(projectId);
   const ws = useWorkspace.getState;
   const home = projectId ? "/projects" : "/";
@@ -107,11 +106,11 @@ export function TopBar({ ready }: { ready: boolean }) {
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-0.5 text-[13px]">
           <Link
             href={home}
-            className="max-w-36 truncate rounded px-1 text-muted-foreground transition-colors hover:text-foreground"
+            className="max-w-36 truncate rounded px-1 text-muted-foreground max-md:hidden transition-colors hover:text-foreground"
           >
             {workspaceName}
           </Link>
-          <span className="text-muted-foreground/40" aria-hidden>
+          <span className="text-muted-foreground/40 max-md:hidden" aria-hidden>
             /
           </span>
           <CommitInput
@@ -126,7 +125,7 @@ export function TopBar({ ready }: { ready: boolean }) {
 
       {ready && <ModuleBar />}
 
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+      <div className="flex flex-1 items-center justify-end gap-1">
         <SaveStatus />
         {!readOnly && (
           <span className="flex items-center">
@@ -140,15 +139,7 @@ export function TopBar({ ready }: { ready: boolean }) {
         )}
         {ready && <HealthPill />}
         <ShareButton />
-        <Button
-          variant={exportOpen ? "secondary" : "outline"}
-          size="sm"
-          className="h-8"
-          aria-pressed={exportOpen}
-          onClick={() => useUi.getState().openExport()}
-        >
-          <Download /> Export
-        </Button>
+        {/* Export is the stepper's last step; no second Export button here. */}
         <ToolButton
           label={inspectorOpen ? "Close side panel" : "Open side panel"}
           pressed={inspectorOpen}

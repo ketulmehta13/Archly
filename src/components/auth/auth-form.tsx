@@ -13,6 +13,9 @@ import { PasswordInput } from "./password-input";
 
 type Mode = "login" | "register";
 
+/** sessionStorage key for the dev-only verification link returned at sign-up (email off). */
+export const DEV_VERIFY_KEY = "archly:dev-verify-url";
+
 const COPY: Record<Mode, { title: string; action: string; alt: string; altLink: string; altHref: string }> = {
   login: {
     title: "Sign in to Archly",
@@ -59,8 +62,10 @@ export function AuthForm({ mode, next, plan }: { mode: Mode; next?: string; plan
       } catch {
         throw new Error("Couldn't reach the server.");
       }
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; devVerifyUrl?: string };
       if (!res.ok) throw new Error(data.error ?? `Something went wrong (${res.status}).`);
+      // With email off in development, onboarding shows this link straight away.
+      if (data.devVerifyUrl) sessionStorage.setItem(DEV_VERIFY_KEY, data.devVerifyUrl);
       // New accounts answer a few questions (and see the plan they picked) before their first project.
       router.replace(
         mode === "register" ? `/onboarding${target === "/projects" ? "" : `?next=${encodeURIComponent(target)}`}` : target,

@@ -55,7 +55,8 @@ interface CurrentWorkspace {
   role: WorkspaceRole;
 }
 
-const date = (ts: number) => new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+// A fixed locale so the server render and the browser agree (no hydration mismatch).
+const date = (ts: number) => new Date(ts).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 function Section({ title, description, children, footer }: { title: string; description?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -231,7 +232,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
         <span>{label}</span>
         <span className={cn("tabular-nums text-muted-foreground", full && "font-medium text-destructive")}>
-          {used.toLocaleString()} / {limitLabel(limit)}
+          {used.toLocaleString("en-IN")} / {limitLabel(limit)}
         </span>
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -870,7 +871,7 @@ function HelpTab() {
               >
                 <p className="flex justify-between gap-2 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{m.from === "admin" ? "Archly support" : "You"}</span>
-                  {new Date(m.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  {new Date(m.at).toLocaleString("en-US", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                 </p>
                 <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
               </li>

@@ -63,7 +63,13 @@ export function AiDock() {
 
   return (
     <>
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4">
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4",
+          // Centre the review bar in the space the open AI drawer leaves free.
+          open && !viewer && "md:pr-[424px]",
+        )}
+      >
         <DraftBar />
         {!open && !viewer && <CommandPill />}
       </div>

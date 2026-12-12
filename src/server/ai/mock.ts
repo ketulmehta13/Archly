@@ -2,6 +2,7 @@ import { dropColumnOps, dropTableOps, typeToInput } from "@/core/ops/builders";
 import type { ColumnSpec, ColumnTypeInput, Op } from "@/core/ops/types";
 import { junctionInfo } from "@/core/schema/cardinality";
 import { isReservedWord, sameName, singularize } from "@/core/schema/naming";
+import type { Requirements } from "@/core/modules/requirements/schema";
 import type { Schema, Table } from "@/core/schema/types";
 import { mockModuleDraft } from "./mock-modules";
 import type { AiProvider, CompletionRequest } from "./types";
@@ -327,8 +328,20 @@ export const MOCK_HELP =
   '"rename users to accounts", "drop table tags", "add timestamps to every table", "add soft delete" or "build a blog". ' +
   "Set an API key and AI_PROVIDER for full natural-language drafting.";
 
-export function mockDraft(schema: Schema, request: string): { reply: string; ops: Op[] } {
+/** One table per MVP feature (plus users), so "generate the database from the requirements" works offline. */
+function fromRequirements(ctx: Ctx, requirements: Requirements) {
+  if (!resolveTable(ctx, "users")) addTable(ctx, "users", ["email", "name"]);
+  for (const f of requirements.features.filter((f) => f.priority === "mvp"))
+    if (!resolveTable(ctx, f.name)) addTable(ctx, f.name, ["user_id", "name"]);
+}
+
+export function mockDraft(schema: Schema, request: string, requirements?: Requirements): { reply: string; ops: Op[] } {
   const ctx: Ctx = { schema, tz: schema.dialect === "postgres", ops: [], notes: [], created: new Map() };
+  if (requirements?.features.length && /\brequirements?\b/i.test(request)) {
+    fromRequirements(ctx, requirements);
+    const summary = ctx.notes.join("; ") || "no changes were needed";
+    return { reply: `Mock draft from the requirements: ${summary}.`, ops: ctx.ops };
+  }
   const clauses = request
     .toLowerCase()
     .split(/[\n;]+|\.\s+|\bthen\b|,\s*(?=(?:add|create|drop|remove|rename|link)\b)/)
@@ -450,7 +463,9 @@ export function createMockProvider(): AiProvider {
         return Promise.resolve(JSON.stringify(mockModuleDraft(module, spec, req.context.request)));
       if (req.context.task === "ask")
         return Promise.resolve(JSON.stringify(mockAsk(req.context.schema, req.context.request)));
-      return Promise.resolve(JSON.stringify(mockDraft(req.context.schema, req.context.request)));
+      return Promise.resolve(
+        JSON.stringify(mockDraft(req.context.schema, req.context.request, req.context.requirements)),
+      );
     },
   };
 }

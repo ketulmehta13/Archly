@@ -212,7 +212,7 @@ export function Editor({ initial, template }: { initial?: InitialProject; templa
         <div className="flex h-dvh flex-col">
           <TopBar ready={hydrated} />
           <div className="relative flex min-h-0 flex-1">
-            <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col outline-none" aria-busy={!hydrated}>
+            <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none" aria-busy={!hydrated}>
               {hydrated ? (
                 exportOpen ? (
                   <ExportView />

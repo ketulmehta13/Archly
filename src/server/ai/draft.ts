@@ -3,6 +3,8 @@ import { formatIssuesForLlm } from "@/core/ops/issues";
 import type { OpError, OpWarning } from "@/core/ops/issues";
 import { scopeViolations } from "@/core/ops/scope";
 import type { Op } from "@/core/ops/types";
+import { requirementsToText } from "@/core/modules/requirements/prompt";
+import type { Requirements } from "@/core/modules/requirements/schema";
 import type { Schema } from "@/core/schema/types";
 import { extractJson } from "./json";
 import { buildMessages, buildRetryTurn, buildSystemPrompt, draftJsonSchema, shapeHints } from "./prompt";
@@ -28,6 +30,14 @@ export interface DraftRequest {
   signal?: AbortSignal;
   /** Admin's extra instructions (prompt manager). */
   instructions?: string;
+  /** The app's requirements, sent with the request so tables follow the approved features. */
+  requirements?: Requirements;
+}
+
+/** Readable requirements for the database agent (no internal ids), or nothing when empty. */
+function requirementsBrief(r: Requirements | undefined): string | undefined {
+  if (!r || r.features.length === 0) return undefined;
+  return requirementsToText({ ...r, stories: r.stories.slice(0, 15), notes: [] }, false);
 }
 
 export interface AttemptLog {
@@ -66,7 +76,7 @@ export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> 
   const maxRetries = input.maxRetries ?? DEFAULT_MAX_RETRIES;
   const system = buildSystemPrompt(schema.dialect, input.instructions);
   const outputSchema = draftJsonSchema();
-  let messages = buildMessages(schema, request, input.history ?? [], focus);
+  let messages = buildMessages(schema, request, input.history ?? [], focus, requirementsBrief(input.requirements));
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
   const onUsage = (u: TokenUsage) => {
     usage.inputTokens += u.inputTokens;
@@ -86,7 +96,7 @@ export async function draftWithRetry(input: DraftRequest): Promise<DraftResult> 
       system,
       messages,
       outputSchema,
-      context: { schema, request, attempt },
+      context: { schema, request, attempt, ...(input.requirements ? { requirements: input.requirements } : {}) },
       signal: input.signal,
       onUsage,
     });
